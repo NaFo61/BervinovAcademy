@@ -1,319 +1,89 @@
 {
   "meta": {
-    "topic": "Задание 2 ЕГЭ: Логика",
+    "topic": "ЕГЭ информатика, задание 2",
     "images_dir": "images/",
     "scheme": {
-      "theory": 6,
-      "checkbox": 0,
-      "radio": 0,
-      "short_answer": 21,
-      "total": 27
+      "theory": 1,
+      "checkbox": 1,
+      "radio": 1,
+      "short_answer": 2,
+      "total": 5
     }
   },
   "lessons": [
     {
       "type": "theory",
-      "title": "2.1 Теория. Сколько единиц",
-      "content": "<h2>Что дают в задании 2</h2>\n<p>Дают логическое выражение. Буквы A, B и C принимают 0 или 1. Иногда на экзамене те же буквы называют x, y и z: считать нужно так же.</p>\n<p>Три действия и одна стрелка.</p>\n<ul><li><strong>И</strong>, знак ∧. Истина, только если оба условия да.</li><li><strong>ИЛИ</strong>, знак ∨. Истина, если хотя бы одно да.</li><li><strong>НЕ</strong>, знак ¬. Меняет 0 и 1 местами.</li><li><strong>Если A, то B</strong>, знак →. Ложь только в одном случае: A да, а B нет.</li></ul>\n<figure class=\"shot\"><img src=\"images/n2-and.svg\" alt=\"Таблица для И\"></figure>\n<figure class=\"shot\"><img src=\"images/n2-or.svg\" alt=\"Таблица для ИЛИ\"></figure>\n<figure class=\"shot\"><img src=\"images/n2-not.svg\" alt=\"Таблица для НЕ\"></figure>\n<figure class=\"shot\"><img src=\"images/n2-impl.svg\" alt=\"Таблица для стрелки, ложная строка выделена\"></figure>\n<p>Для двух букв строк четыре. Для трёх букв строк восемь: каждый новый разряд удваивает таблицу. Скобки считают первыми, потом НЕ, потом И, потом ИЛИ. Стрелку удобно сразу заменить: A → B это то же самое, что ¬A ∨ B.</p>\n<h2>Приём 1. Сколько единиц</h2>\n<p>Строят все восемь строк и считают, где результат равен 1. На картинке столбец F пустой: его заполняют сами.</p>\n<p><strong>Пример.</strong> (A ∨ B) ∧ ¬C.</p>\n<figure class=\"shot\"><img src=\"images/n2-demo-a.svg\" alt=\"Пустая таблица примера\"></figure>\n<table><thead><tr><th>A</th><th>B</th><th>C</th><th>F</th></tr></thead><tbody><tr><td>0</td><td>0</td><td>0</td><td><strong>0</strong></td></tr><tr><td>0</td><td>0</td><td>1</td><td><strong>0</strong></td></tr><tr><td>0</td><td>1</td><td>0</td><td><strong>1</strong></td></tr><tr><td>0</td><td>1</td><td>1</td><td><strong>0</strong></td></tr><tr><td>1</td><td>0</td><td>0</td><td><strong>1</strong></td></tr><tr><td>1</td><td>0</td><td>1</td><td><strong>0</strong></td></tr><tr><td>1</td><td>1</td><td>0</td><td><strong>1</strong></td></tr><tr><td>1</td><td>1</td><td>1</td><td><strong>0</strong></td></tr></tbody></table><p>Единиц в столбце F: <strong>3</strong>.</p>\n<p>Программа делает те же восемь строк. Кнопка «В интерпретатор» откроет её.</p>\n<pre><code>def F(A, B, C):\n    return 1 if ((A or B) and  not C) else 0\n\ncount = 0\nfor A in (0, 1):\n    for B in (0, 1):\n        for C in (0, 1):\n            if F(A, B, C):\n                count += 1\nprint(count)</code></pre>",
-      "comment": "2.1 Теория. Сколько единиц",
-      "images": [
-        "n2-and.svg",
-        "n2-or.svg",
-        "n2-not.svg",
-        "n2-impl.svg",
-        "n2-demo-a.svg"
-      ]
+      "title": "Задание 2 ЕГЭ: таблица истинности",
+      "content": "<h1>Задание 2 ЕГЭ: таблица истинности</h1>\n<p class=\"intro\">На экзамене дают функцию от четырёх букв: w, x, y, z. Каждая буква равна 0 или 1. Миша успел записать только три разные строки. Столбцы буквами не подписаны. Нужно понять, какая буква в каком столбце, и записать четыре буквы подряд, слева направо.</p>\n<p class=\"intro\">В условии есть образец на двух буквах. Функция ¬x ∨ y, во фрагменте первая клетка 0, вторая 1, F равна 0. Тогда первый столбец — y, второй — x, и в ответе пишут yx. С четырьмя буквами так же: первая буква ответа — это первый столбец.</p>\n\n<h2>Знаки, которые здесь нужны</h2>\n<ul>\n  <li><strong>И</strong>, знак ∧. Единица, только если оба числа равны 1.</li>\n  <li><strong>ИЛИ</strong>, знак ∨. Ноль, только если оба числа равны 0.</li>\n  <li><strong>НЕ</strong>, знак ¬. Меняет 0 и 1 местами.</li>\n  <li><strong>Если A, то B</strong>, стрелка →. Ноль только в одном случае: A равно 1, а B равно 0.</li>\n  <li><strong>Равно</strong>, знак ≡. Единица, когда две буквы одинаковые.</li>\n</ul>\n<div class=\"box\">\n  <p>Пустая клетка — это не ноль. Её ещё не заполнили. Если сверху стоит И и в строке F = 1, каждый множитель тоже равен 1. Если сверху стоит ИЛИ и в строке F = 0, каждое слагаемое тоже равно 0. Две одинаковые строки во фрагменте не оставляют: в условии сказано, что строки разные.</p>\n</div>\n\n<h2>Пример 1. Обычный фрагмент, везде F = 1</h2>\n<div class=\"example\">\n<p class=\"question\"><strong>Вопрос.</strong> Функция (x ∨ y) ∧ ¬(y ≡ z) ∧ ¬w. Три разные строки, в каждой F = 1. Какая буква в каком столбце?</p>\n<table class=\"code-table\"><tr><th>1</th><th>2</th><th>3</th><th>4</th><th>F</th></tr><tr><td>1</td><td></td><td>1</td><td></td><td>1</td></tr><tr><td>0</td><td>1</td><td></td><td>0</td><td>1</td></tr><tr><td></td><td>1</td><td>1</td><td>0</td><td>1</td></tr></table>\n<p>Сверху стоит И. Раз F = 1, каждая из трёх частей тоже равна 1. ¬w = 1, значит w = 0. Буквы y и z не равны. Хотя бы одна из x и y равна 1.</p>\n<p>В первом столбце уже есть единица, во втором есть, в третьем есть. У w единицы быть не может. Четвёртый столбец единиц не показывает. Это w, и пустая клетка там тоже ноль.</p>\n<p>Остались z, y и x. Если поставить их в порядке y, z, x, вторая и третья строки становятся одним набором: 0, 1, 1, 0. Так нельзя. Ставим z, y, x.</p>\n<table class=\"code-table\"><tr><th>z</th><th>y</th><th>x</th><th>w</th><th>F</th></tr><tr><td>1</td><td>0</td><td>1</td><td>0</td><td><span class=\"mark\">1</span></td></tr><tr><td>0</td><td>1</td><td>0</td><td>0</td><td><span class=\"mark\">1</span></td></tr><tr><td>0</td><td>1</td><td>1</td><td>0</td><td><span class=\"mark\">1</span></td></tr></table>\n<p>Первая строка: x ∨ y = 1 ∨ 0 = 1, y и z разные, ¬w = 1. Вместе единица. Вторая строка: 0 ∨ 1 = 1, y и z снова разные. Третья: 1 ∨ 1 = 1. Три строки разные.</p>\n<div class=\"answer\">Порядок столбцов: <strong>zyxw</strong></div>\n</div>\n\n<h2>Пример 2. Когда F равна 0</h2>\n<div class=\"example\">\n<p class=\"question\"><strong>Вопрос.</strong> Функция ((x ≡ ¬y) → ¬(z → x)) ∨ ¬w. Во всех трёх строках F = 0. Какая буква в каком столбце?</p>\n<table class=\"code-table\"><tr><th>1</th><th>2</th><th>3</th><th>4</th><th>F</th></tr><tr><td></td><td>0</td><td>0</td><td></td><td>0</td></tr><tr><td></td><td></td><td>0</td><td>0</td><td>0</td></tr><tr><td></td><td>1</td><td></td><td></td><td>0</td></tr></table>\n<p>Сверху стоит ИЛИ. F = 0 только когда обе части равны 0. ¬w = 0, значит w = 1. Стрелка слева равна 0 только так: слева единица, справа ноль. Значит x и y разные, а стрелка z → x истинна. Пары «z = 1, x = 0» нет.</p>\n<p>Строк, где F = 0, ровно три. Буква w в каждой из них равна 1. Во фрагменте ноль уже стоит во втором, третьем и четвёртом столбцах. Туда w не встаёт. Первый столбец пустой во всех строках. Это w, и там единицы.</p>\n<p>Второй столбец — не y. Иначе во второй и третьей строках получится один набор: w = 1, y = 1, x = 0, z = 0. Второй столбец — и не z. Тогда x и y остаются на третьем и четвёртом, а во второй строке оба уже равны 0. x и y совпали бы, а должны различаться. Значит второй столбец — x.</p>\n<p>Если третий столбец — y, в первой строке x = 0 и y = 0. Снова совпали. Третий столбец — z, четвёртый — y. В третьей строке z = 1: при z = 0 она повторила бы вторую.</p>\n<table class=\"code-table\"><tr><th>w</th><th>x</th><th>z</th><th>y</th><th>F</th></tr><tr><td>1</td><td>0</td><td>0</td><td>1</td><td><span class=\"mark\">0</span></td></tr><tr><td>1</td><td>1</td><td>0</td><td>0</td><td><span class=\"mark\">0</span></td></tr><tr><td>1</td><td>1</td><td>1</td><td>0</td><td><span class=\"mark\">0</span></td></tr></table>\n<p>Третья строка: x = 1, y = 0, они разные. Стрелка z → x равна 1. Её отрицание 0, левая стрелка получает 1 → 0 и сама равна 0. ¬w = 0. Вместе F = 0. Первые две строки считаются так же, и все три разные.</p>\n<div class=\"answer\">Порядок столбцов: <strong>wxzy</strong></div>\n</div>\n\n<h2>Пример 3. Вложенная стрелка</h2>\n<div class=\"example\">\n<p class=\"question\"><strong>Вопрос.</strong> Функция ((w → y) → x) ∨ ¬z. Снова везде F = 0. Какая буква в каком столбце?</p>\n<table class=\"code-table\"><tr><th>1</th><th>2</th><th>3</th><th>4</th><th>F</th></tr><tr><td></td><td></td><td>1</td><td></td><td>0</td></tr><tr><td></td><td>0</td><td></td><td></td><td>0</td></tr><tr><td></td><td>1</td><td>0</td><td>0</td><td>0</td></tr></table>\n<p>Формула другого вида. Стрелка стоит внутри стрелки, а ¬z висит снаружи через ИЛИ. F = 0, значит обе части равны 0. ¬z = 0, поэтому z = 1. Стрелка (w → y) → x равна 0 только когда слева 1, а справа 0. Значит x = 0, и стрелка w → y истинна.</p>\n<p>Ноль уже виден во втором, третьем и четвёртом столбцах. Буква z везде равна 1, туда она не встаёт. Первый столбец пустой. Это z.</p>\n<p>Буква x везде 0. Во втором столбце в третьей строке стоит 1, в третьем столбце в первой строке стоит 1. Это не x. Четвёртый столбец в третьей строке уже 0. Это x.</p>\n<p>Остались y и w. Если второй столбец — w, а третий — y, третья строка даёт w = 1 и y = 0. Стрелка w → y тогда ложна, а нужна истинная. Значит второй столбец — y, третий — w.</p>\n<table class=\"code-table\"><tr><th>z</th><th>y</th><th>w</th><th>x</th><th>F</th></tr><tr><td>1</td><td>1</td><td>1</td><td>0</td><td><span class=\"mark\">0</span></td></tr><tr><td>1</td><td>0</td><td>0</td><td>0</td><td><span class=\"mark\">0</span></td></tr><tr><td>1</td><td>1</td><td>0</td><td>0</td><td><span class=\"mark\">0</span></td></tr></table>\n<p>Третья строка: w → y = 0 → 1, это истина. Дальше 1 → 0, стрелка равна 0. ¬z = 0. Вместе F = 0. В первой строке w → y = 1 → 1. Во второй w → y = 0 → 0. Обе истинны, и строки разные.</p>\n<div class=\"answer\">Порядок столбцов: <strong>zywx</strong></div>\n</div>\n\n<h2>Коротко, чтобы запомнить</h2>\n<ol>\n  <li>Ответ — четыре буквы подряд, слева направо. Образец из условия: yx.</li>\n  <li>Пустая клетка — не ноль. Ноль пишут, только когда он уже стоит или когда его вывели.</li>\n  <li>Сверху И и F = 1: каждый множитель равен 1. Сверху ИЛИ и F = 0: каждое слагаемое равно 0.</li>\n  <li>Порядок, при котором две строки стали одинаковыми, вычёркивают.</li>\n</ol>\n<table class=\"code-table summary-table\">\n  <tr><th>Пример</th><th>Что спросили</th><th>Ответ</th></tr>\n  <tr><td>1</td><td>обычный фрагмент, везде F = 1</td><td><strong>zyxw</strong></td></tr>\n  <tr><td>2</td><td>сверху ИЛИ, везде F = 0</td><td><strong>wxzy</strong></td></tr>\n  <tr><td>3</td><td>вложенная стрелка, везде F = 0</td><td><strong>zywx</strong></td></tr>\n</table>\n\n<!-- python-lesson -->\n<h2>Проверка фрагмента программой</h2>\n<p>Программа перебирает порядок букв и пустые клетки. Печатает четыре буквы, если при этом порядке все три строки дают нужную F и не повторяются. Меняют формулу и числа во фрагменте. None — пустая клетка.</p>\n<h3>Рабочие программы к этому уроку</h3>\n<p>Каждый фрагмент запускается отдельно. В конце он печатает ответ. Комментарии на русском говорят, какая строка за что отвечает.</p>\n<h3>n2-f1</h3>\n<pre><code>from itertools import product, permutations\n\ndef F(w, x, y, z):\n    return int((x or y) and (y != z) and (not w))  # МЕНЯТЬ: формула\n\nrows = [  # МЕНЯТЬ: фрагмент, None — пустая клетка\n    [1, None, 1, None, 1],\n    [0, 1, None, 0, 1],\n    [None, 1, 1, 0, 1],\n]\nanswer = None\nfor perm in permutations(\"wxyz\"):\n    blanks = [(i, j) for i, row in enumerate(rows) for j, value in enumerate(row) if value is None]\n    for bits in product((0, 1), repeat=len(blanks)):\n        table = [row[:] for row in rows]\n        for (i, j), bit in zip(blanks, bits):\n            table[i][j] = bit\n        bodies = [tuple(line[:4]) for line in table]\n        if len(set(bodies)) != len(bodies):\n            continue\n        if all(F(**dict(zip(perm, line[:4]))) == line[4] for line in table):\n            answer = \"\".join(perm)\n            break\n    if answer:\n        break\nprint(answer)</code></pre>\n<p><strong>Что менять, если условие другое.</strong></p>\n<ul><li>return int((x or y) and (y != z) and (not w))  # МЕНЯТЬ: формула</li><li>Печать в конце оставляют: это и есть ответ.</li></ul>\n<p>Программа печатает <strong>zyxw</strong>.</p>\n<h3>n2-f0</h3>\n<pre><code>from itertools import product, permutations\n\ndef F(w, x, y, z):\n    left = int(x == (1 - y))  # x ≡ ¬y\n    right = int(not (z <= x))  # ¬(z → x)\n    return int((left <= right) or (not w))  # МЕНЯТЬ: формула\n\nrows = [\n    [None, 0, 0, None, 0],\n    [None, None, 0, 0, 0],\n    [None, 1, None, None, 0],\n]\nanswer = None\nfor perm in permutations(\"wxyz\"):\n    blanks = [(i, j) for i, row in enumerate(rows) for j, value in enumerate(row) if value is None]\n    for bits in product((0, 1), repeat=len(blanks)):\n        table = [row[:] for row in rows]\n        for (i, j), bit in zip(blanks, bits):\n            table[i][j] = bit\n        bodies = [tuple(line[:4]) for line in table]\n        if len(set(bodies)) != len(bodies):\n            continue\n        if all(F(**dict(zip(perm, line[:4]))) == line[4] for line in table):\n            answer = \"\".join(perm)\n            break\n    if answer:\n        break\nprint(answer)</code></pre>\n<p><strong>Что менять, если условие другое.</strong></p>\n<ul><li>return int((left <= right) or (not w))  # МЕНЯТЬ: формула</li><li>Печать в конце оставляют: это и есть ответ.</li></ul>\n<p>Программа печатает <strong>wxzy</strong>.</p>\n<h3>n2-nest</h3>\n<pre><code>from itertools import product, permutations\n\ndef F(w, x, y, z):\n    return int(((w <= y) <= x) or (not z))  # (w → y) → x, затем ИЛИ ¬z\n\nrows = [\n    [None, None, 1, None, 0],\n    [None, 0, None, None, 0],\n    [None, 1, 0, 0, 0],\n]\nanswer = None\nfor perm in permutations(\"wxyz\"):\n    blanks = [(i, j) for i, row in enumerate(rows) for j, value in enumerate(row) if value is None]\n    for bits in product((0, 1), repeat=len(blanks)):\n        table = [row[:] for row in rows]\n        for (i, j), bit in zip(blanks, bits):\n            table[i][j] = bit\n        bodies = [tuple(line[:4]) for line in table]\n        if len(set(bodies)) != len(bodies):\n            continue\n        if all(F(**dict(zip(perm, line[:4]))) == line[4] for line in table):\n            answer = \"\".join(perm)\n            break\n    if answer:\n        break\nprint(answer)</code></pre>\n<p><strong>Что менять, если условие другое.</strong></p>\n<ul><li>return int(((w <= y) <= x) or (not z))  # (w → y) → x, затем ИЛИ ¬z</li><li>Печать в конце оставляют: это и есть ответ.</li></ul>\n<p>Программа печатает <strong>zywx</strong>.</p>\n<!-- /python-lesson -->",
+      "comment": "Таблица истинности. Порядок столбцов w, x, y, z."
+    },
+    {
+      "type": "checkbox",
+      "title": "Практика 2. Как читают фрагмент",
+      "question_text": "Миша записал три строки таблицы. Что верно?",
+      "points": 4,
+      "answers": [
+        [
+          "Четыре буквы пишут подряд, слева направо",
+          true
+        ],
+        [
+          "Три строки фрагмента должны быть разными",
+          true
+        ],
+        [
+          "Пустая клетка означает ноль",
+          false
+        ],
+        [
+          "Если сверху стоит И и в строке F = 1, каждый множитель тоже равен 1",
+          true
+        ]
+      ],
+      "solution_text": "<ol><li>Так устроен ответ: образец в условии — yx.</li><li>В условии сказано, что строки различные.</li><li>Пустую клетку ещё не заполнили. Этот пункт лишний.</li><li>И даёт единицу, только когда единицы все множители.</li></ol><p>Ответ: <strong>отмечены верные пункты</strong>.</p>"
+    },
+    {
+      "type": "radio",
+      "title": "Практика 2. Сколько строк с нулём",
+      "question_text": "Сколько разных наборов w, x, y, z дают F = 0 для формулы ((x ≡ ¬y) → ¬(z → x)) ∨ ¬w?",
+      "points": 2,
+      "answers": [
+        [
+          "3",
+          true
+        ],
+        [
+          "2",
+          false
+        ],
+        [
+          "8",
+          false
+        ],
+        [
+          "16",
+          false
+        ]
+      ],
+      "solution_text": "<ol><li>Сверху ИЛИ, F = 0 только когда обе части равны 0.</li><li>Подходят три набора: (w, x, y, z) равны (1, 0, 1, 0), (1, 1, 0, 0) и (1, 1, 0, 1).</li></ol><p>Ответ: <strong>3</strong>.</p>"
     },
     {
       "type": "short_answer",
-      "title": "2.1 Вопрос 1",
-      "question_text": "Таблица всех комбинаций стоит над вопросом, столбец F пустой. Выражение: ¬A ∧ (B ∨ C). Сколько строк, где F равно 1? Только число.",
-      "correct_answer": "3",
+      "title": "Практика 2. Порядок букв, F = 1",
+      "question_text": "Функция (x ∨ y) ∧ ¬(y ≡ z) ∧ ¬w. Во фрагменте везде F = 1. Строки: 1, пусто, 1, пусто; 0, 1, пусто, 0; пусто, 1, 1, 0. Четыре буквы подряд, слева направо.",
+      "correct_answer": "zyxw",
       "answer_normalize": "strip_casefold",
       "points": 3,
-      "solution_text": "<p>Выражение: ¬A ∧ (B ∨ C).</p><table><thead><tr><th>A</th><th>B</th><th>C</th><th>F</th></tr></thead><tbody><tr><td>0</td><td>0</td><td>0</td><td><strong>0</strong></td></tr><tr><td>0</td><td>0</td><td>1</td><td><strong>1</strong></td></tr><tr><td>0</td><td>1</td><td>0</td><td><strong>1</strong></td></tr><tr><td>0</td><td>1</td><td>1</td><td><strong>1</strong></td></tr><tr><td>1</td><td>0</td><td>0</td><td><strong>0</strong></td></tr><tr><td>1</td><td>0</td><td>1</td><td><strong>0</strong></td></tr><tr><td>1</td><td>1</td><td>0</td><td><strong>0</strong></td></tr><tr><td>1</td><td>1</td><td>1</td><td><strong>0</strong></td></tr></tbody></table><p>Единиц в столбце F: <strong>3</strong>.</p><p>Та же программа печатает ответ. Её можно открыть в интерпретаторе.</p><pre><code>def F(A, B, C):\n    return 1 if ( not A and (B or C)) else 0\n\ncount = 0\nfor A in (0, 1):\n    for B in (0, 1):\n        for C in (0, 1):\n            if F(A, B, C):\n                count += 1\nprint(count)</code></pre>",
-      "images": [
-        "n2-a-2.svg"
-      ]
+      "solution_text": "<ol><li>w = 0 и стоит в четвёртом столбце.</li><li>Порядок y, z, x повторяет строку. Подходит z, y, x.</li></ol><p>Ответ: <strong>zyxw</strong>.</p>"
     },
     {
       "type": "short_answer",
-      "title": "2.1 Вопрос 2",
-      "question_text": "Таблица всех комбинаций стоит над вопросом, столбец F пустой. Выражение: (A ∧ ¬B) ∨ C. Сколько строк, где F равно 1? Только число.",
-      "correct_answer": "5",
+      "title": "Практика 2. Порядок букв, F = 0",
+      "question_text": "Функция ((x ≡ ¬y) → ¬(z → x)) ∨ ¬w. Во фрагменте везде F = 0. Строки: пусто, 0, 0, пусто; пусто, пусто, 0, 0; пусто, 1, пусто, пусто. Четыре буквы подряд, слева направо.",
+      "correct_answer": "wxzy",
       "answer_normalize": "strip_casefold",
       "points": 3,
-      "solution_text": "<p>Выражение: (A ∧ ¬B) ∨ C.</p><table><thead><tr><th>A</th><th>B</th><th>C</th><th>F</th></tr></thead><tbody><tr><td>0</td><td>0</td><td>0</td><td><strong>0</strong></td></tr><tr><td>0</td><td>0</td><td>1</td><td><strong>1</strong></td></tr><tr><td>0</td><td>1</td><td>0</td><td><strong>0</strong></td></tr><tr><td>0</td><td>1</td><td>1</td><td><strong>1</strong></td></tr><tr><td>1</td><td>0</td><td>0</td><td><strong>1</strong></td></tr><tr><td>1</td><td>0</td><td>1</td><td><strong>1</strong></td></tr><tr><td>1</td><td>1</td><td>0</td><td><strong>0</strong></td></tr><tr><td>1</td><td>1</td><td>1</td><td><strong>1</strong></td></tr></tbody></table><p>Единиц в столбце F: <strong>5</strong>.</p><p>Та же программа печатает ответ. Её можно открыть в интерпретаторе.</p><pre><code>def F(A, B, C):\n    return 1 if ((A and  not B) or C) else 0\n\ncount = 0\nfor A in (0, 1):\n    for B in (0, 1):\n        for C in (0, 1):\n            if F(A, B, C):\n                count += 1\nprint(count)</code></pre>",
-      "images": [
-        "n2-a-3.svg"
-      ]
-    },
-    {
-      "type": "short_answer",
-      "title": "2.1 Вопрос 3",
-      "question_text": "Таблица всех комбинаций стоит над вопросом, столбец F пустой. Выражение: ¬(A ∧ B) ∧ C. Сколько строк, где F равно 1? Только число.",
-      "correct_answer": "3",
-      "answer_normalize": "strip_casefold",
-      "points": 3,
-      "solution_text": "<p>Выражение: ¬(A ∧ B) ∧ C.</p><table><thead><tr><th>A</th><th>B</th><th>C</th><th>F</th></tr></thead><tbody><tr><td>0</td><td>0</td><td>0</td><td><strong>0</strong></td></tr><tr><td>0</td><td>0</td><td>1</td><td><strong>1</strong></td></tr><tr><td>0</td><td>1</td><td>0</td><td><strong>0</strong></td></tr><tr><td>0</td><td>1</td><td>1</td><td><strong>1</strong></td></tr><tr><td>1</td><td>0</td><td>0</td><td><strong>0</strong></td></tr><tr><td>1</td><td>0</td><td>1</td><td><strong>1</strong></td></tr><tr><td>1</td><td>1</td><td>0</td><td><strong>0</strong></td></tr><tr><td>1</td><td>1</td><td>1</td><td><strong>0</strong></td></tr></tbody></table><p>Единиц в столбце F: <strong>3</strong>.</p><p>Та же программа печатает ответ. Её можно открыть в интерпретаторе.</p><pre><code>def F(A, B, C):\n    return 1 if ( not (A and B) and C) else 0\n\ncount = 0\nfor A in (0, 1):\n    for B in (0, 1):\n        for C in (0, 1):\n            if F(A, B, C):\n                count += 1\nprint(count)</code></pre>",
-      "images": [
-        "n2-a-4.svg"
-      ]
-    },
-    {
-      "type": "short_answer",
-      "title": "2.1 Вопрос 4",
-      "question_text": "Таблица всех комбинаций стоит над вопросом, столбец F пустой. Выражение: (A ∨ C) ∧ (¬B ∨ C). Сколько строк, где F равно 1? Только число.",
-      "correct_answer": "5",
-      "answer_normalize": "strip_casefold",
-      "points": 3,
-      "solution_text": "<p>Выражение: (A ∨ C) ∧ (¬B ∨ C).</p><table><thead><tr><th>A</th><th>B</th><th>C</th><th>F</th></tr></thead><tbody><tr><td>0</td><td>0</td><td>0</td><td><strong>0</strong></td></tr><tr><td>0</td><td>0</td><td>1</td><td><strong>1</strong></td></tr><tr><td>0</td><td>1</td><td>0</td><td><strong>0</strong></td></tr><tr><td>0</td><td>1</td><td>1</td><td><strong>1</strong></td></tr><tr><td>1</td><td>0</td><td>0</td><td><strong>1</strong></td></tr><tr><td>1</td><td>0</td><td>1</td><td><strong>1</strong></td></tr><tr><td>1</td><td>1</td><td>0</td><td><strong>0</strong></td></tr><tr><td>1</td><td>1</td><td>1</td><td><strong>1</strong></td></tr></tbody></table><p>Единиц в столбце F: <strong>5</strong>.</p><p>Та же программа печатает ответ. Её можно открыть в интерпретаторе.</p><pre><code>def F(A, B, C):\n    return 1 if ((A or C) and ( not B or C)) else 0\n\ncount = 0\nfor A in (0, 1):\n    for B in (0, 1):\n        for C in (0, 1):\n            if F(A, B, C):\n                count += 1\nprint(count)</code></pre>",
-      "images": [
-        "n2-a-5.svg"
-      ]
-    },
-    {
-      "type": "short_answer",
-      "title": "2.1 Вопрос 5",
-      "question_text": "Таблица всех комбинаций стоит над вопросом, столбец F пустой. Выражение: (¬A ∨ B) ∧ ¬C. Сколько строк, где F равно 1? Только число.",
-      "correct_answer": "3",
-      "answer_normalize": "strip_casefold",
-      "points": 3,
-      "solution_text": "<p>Выражение: (¬A ∨ B) ∧ ¬C.</p><table><thead><tr><th>A</th><th>B</th><th>C</th><th>F</th></tr></thead><tbody><tr><td>0</td><td>0</td><td>0</td><td><strong>1</strong></td></tr><tr><td>0</td><td>0</td><td>1</td><td><strong>0</strong></td></tr><tr><td>0</td><td>1</td><td>0</td><td><strong>1</strong></td></tr><tr><td>0</td><td>1</td><td>1</td><td><strong>0</strong></td></tr><tr><td>1</td><td>0</td><td>0</td><td><strong>0</strong></td></tr><tr><td>1</td><td>0</td><td>1</td><td><strong>0</strong></td></tr><tr><td>1</td><td>1</td><td>0</td><td><strong>1</strong></td></tr><tr><td>1</td><td>1</td><td>1</td><td><strong>0</strong></td></tr></tbody></table><p>Единиц в столбце F: <strong>3</strong>.</p><p>Та же программа печатает ответ. Её можно открыть в интерпретаторе.</p><pre><code>def F(A, B, C):\n    return 1 if (( not A or B) and  not C) else 0\n\ncount = 0\nfor A in (0, 1):\n    for B in (0, 1):\n        for C in (0, 1):\n            if F(A, B, C):\n                count += 1\nprint(count)</code></pre>",
-      "images": [
-        "n2-a-6.svg"
-      ]
-    },
-    {
-      "type": "short_answer",
-      "title": "2.1 Вопрос 6",
-      "question_text": "Таблица всех комбинаций стоит над вопросом, столбец F пустой. Выражение: A ∧ (B ∨ ¬C). Сколько строк, где F равно 1? Только число.",
-      "correct_answer": "3",
-      "answer_normalize": "strip_casefold",
-      "points": 3,
-      "solution_text": "<p>Выражение: A ∧ (B ∨ ¬C).</p><table><thead><tr><th>A</th><th>B</th><th>C</th><th>F</th></tr></thead><tbody><tr><td>0</td><td>0</td><td>0</td><td><strong>0</strong></td></tr><tr><td>0</td><td>0</td><td>1</td><td><strong>0</strong></td></tr><tr><td>0</td><td>1</td><td>0</td><td><strong>0</strong></td></tr><tr><td>0</td><td>1</td><td>1</td><td><strong>0</strong></td></tr><tr><td>1</td><td>0</td><td>0</td><td><strong>1</strong></td></tr><tr><td>1</td><td>0</td><td>1</td><td><strong>0</strong></td></tr><tr><td>1</td><td>1</td><td>0</td><td><strong>1</strong></td></tr><tr><td>1</td><td>1</td><td>1</td><td><strong>1</strong></td></tr></tbody></table><p>Единиц в столбце F: <strong>3</strong>.</p><p>Та же программа печатает ответ. Её можно открыть в интерпретаторе.</p><pre><code>def F(A, B, C):\n    return 1 if (A and (B or  not C)) else 0\n\ncount = 0\nfor A in (0, 1):\n    for B in (0, 1):\n        for C in (0, 1):\n            if F(A, B, C):\n                count += 1\nprint(count)</code></pre>",
-      "images": [
-        "n2-a-7.svg"
-      ]
-    },
-    {
-      "type": "short_answer",
-      "title": "2.1 Вопрос 7",
-      "question_text": "Таблица всех комбинаций стоит над вопросом, столбец F пустой. Выражение: ¬A ∨ ¬B ∨ C. Сколько строк, где F равно 1? Только число.",
-      "correct_answer": "7",
-      "answer_normalize": "strip_casefold",
-      "points": 3,
-      "solution_text": "<p>Выражение: ¬A ∨ ¬B ∨ C.</p><table><thead><tr><th>A</th><th>B</th><th>C</th><th>F</th></tr></thead><tbody><tr><td>0</td><td>0</td><td>0</td><td><strong>1</strong></td></tr><tr><td>0</td><td>0</td><td>1</td><td><strong>1</strong></td></tr><tr><td>0</td><td>1</td><td>0</td><td><strong>1</strong></td></tr><tr><td>0</td><td>1</td><td>1</td><td><strong>1</strong></td></tr><tr><td>1</td><td>0</td><td>0</td><td><strong>1</strong></td></tr><tr><td>1</td><td>0</td><td>1</td><td><strong>1</strong></td></tr><tr><td>1</td><td>1</td><td>0</td><td><strong>0</strong></td></tr><tr><td>1</td><td>1</td><td>1</td><td><strong>1</strong></td></tr></tbody></table><p>Единиц в столбце F: <strong>7</strong>.</p><p>Та же программа печатает ответ. Её можно открыть в интерпретаторе.</p><pre><code>def F(A, B, C):\n    return 1 if ( not A or  not B or C) else 0\n\ncount = 0\nfor A in (0, 1):\n    for B in (0, 1):\n        for C in (0, 1):\n            if F(A, B, C):\n                count += 1\nprint(count)</code></pre>",
-      "images": [
-        "n2-a-8.svg"
-      ]
-    },
-    {
-      "type": "theory",
-      "title": "2.1 Код",
-      "content": "<h2>Программа</h2><p>Нажмите «В интерпретатор» под кодом. Программу можно менять и запускать заново.</p><pre><code>def F(A, B, C):\n    return 1 if ((A or B) and  not C) else 0\n\ncount = 0\nfor A in (0, 1):\n    for B in (0, 1):\n        for C in (0, 1):\n            if F(A, B, C):\n                count += 1\nprint(count)</code></pre>",
-      "comment": "2.1 Код",
-      "images": []
-    },
-    {
-      "type": "theory",
-      "title": "2.2 Теория. Стрелка «если, то»",
-      "content": "<h2>Приём 2. Есть стрелка</h2>\n<p>Сначала вспоминают единственную ложную строку стрелки: 1 и 0. Потом считают её вместе с остальным выражением, снова по восьми строкам.</p>\n<p><strong>Пример.</strong> (A → B) ∧ C.</p>\n<figure class=\"shot\"><img src=\"images/n2-demo-b.svg\" alt=\"Пустая таблица примера со стрелкой\"></figure>\n<table><thead><tr><th>A</th><th>B</th><th>C</th><th>F</th></tr></thead><tbody><tr><td>0</td><td>0</td><td>0</td><td><strong>0</strong></td></tr><tr><td>0</td><td>0</td><td>1</td><td><strong>1</strong></td></tr><tr><td>0</td><td>1</td><td>0</td><td><strong>0</strong></td></tr><tr><td>0</td><td>1</td><td>1</td><td><strong>1</strong></td></tr><tr><td>1</td><td>0</td><td>0</td><td><strong>0</strong></td></tr><tr><td>1</td><td>0</td><td>1</td><td><strong>0</strong></td></tr><tr><td>1</td><td>1</td><td>0</td><td><strong>0</strong></td></tr><tr><td>1</td><td>1</td><td>1</td><td><strong>1</strong></td></tr></tbody></table><p>Единиц в столбце F: <strong>3</strong>.</p>\n<pre><code>def F(A, B, C):\n    return 1 if ((((not A) or B)) and C) else 0\n\ncount = 0\nfor A in (0, 1):\n    for B in (0, 1):\n        for C in (0, 1):\n            if F(A, B, C):\n                count += 1\nprint(count)</code></pre>",
-      "comment": "2.2 Теория. Стрелка «если, то»",
-      "images": [
-        "n2-demo-b.svg"
-      ]
-    },
-    {
-      "type": "short_answer",
-      "title": "2.2 Вопрос 1",
-      "question_text": "Таблица всех комбинаций стоит над вопросом, столбец F пустой. Выражение: A → (B ∧ C). Сколько строк, где F равно 1? Только число.",
-      "correct_answer": "5",
-      "answer_normalize": "strip_casefold",
-      "points": 3,
-      "solution_text": "<p>Выражение: A → (B ∧ C).</p><table><thead><tr><th>A</th><th>B</th><th>C</th><th>F</th></tr></thead><tbody><tr><td>0</td><td>0</td><td>0</td><td><strong>1</strong></td></tr><tr><td>0</td><td>0</td><td>1</td><td><strong>1</strong></td></tr><tr><td>0</td><td>1</td><td>0</td><td><strong>1</strong></td></tr><tr><td>0</td><td>1</td><td>1</td><td><strong>1</strong></td></tr><tr><td>1</td><td>0</td><td>0</td><td><strong>0</strong></td></tr><tr><td>1</td><td>0</td><td>1</td><td><strong>0</strong></td></tr><tr><td>1</td><td>1</td><td>0</td><td><strong>0</strong></td></tr><tr><td>1</td><td>1</td><td>1</td><td><strong>1</strong></td></tr></tbody></table><p>Единиц в столбце F: <strong>5</strong>.</p><p>Та же программа печатает ответ. Её можно открыть в интерпретаторе.</p><pre><code>def F(A, B, C):\n    return 1 if (((not A) or (B and C))) else 0\n\ncount = 0\nfor A in (0, 1):\n    for B in (0, 1):\n        for C in (0, 1):\n            if F(A, B, C):\n                count += 1\nprint(count)</code></pre>",
-      "images": [
-        "n2-b-2.svg"
-      ]
-    },
-    {
-      "type": "short_answer",
-      "title": "2.2 Вопрос 2",
-      "question_text": "Таблица всех комбинаций стоит над вопросом, столбец F пустой. Выражение: ¬(A → B). Сколько строк, где F равно 1? Только число.",
-      "correct_answer": "2",
-      "answer_normalize": "strip_casefold",
-      "points": 3,
-      "solution_text": "<p>Выражение: ¬(A → B).</p><table><thead><tr><th>A</th><th>B</th><th>C</th><th>F</th></tr></thead><tbody><tr><td>0</td><td>0</td><td>0</td><td><strong>0</strong></td></tr><tr><td>0</td><td>0</td><td>1</td><td><strong>0</strong></td></tr><tr><td>0</td><td>1</td><td>0</td><td><strong>0</strong></td></tr><tr><td>0</td><td>1</td><td>1</td><td><strong>0</strong></td></tr><tr><td>1</td><td>0</td><td>0</td><td><strong>1</strong></td></tr><tr><td>1</td><td>0</td><td>1</td><td><strong>1</strong></td></tr><tr><td>1</td><td>1</td><td>0</td><td><strong>0</strong></td></tr><tr><td>1</td><td>1</td><td>1</td><td><strong>0</strong></td></tr></tbody></table><p>Единиц в столбце F: <strong>2</strong>.</p><p>Та же программа печатает ответ. Её можно открыть в интерпретаторе.</p><pre><code>def F(A, B, C):\n    return 1 if ( not (((not A) or B))) else 0\n\ncount = 0\nfor A in (0, 1):\n    for B in (0, 1):\n        for C in (0, 1):\n            if F(A, B, C):\n                count += 1\nprint(count)</code></pre>",
-      "images": [
-        "n2-b-3.svg"
-      ]
-    },
-    {
-      "type": "short_answer",
-      "title": "2.2 Вопрос 3",
-      "question_text": "Таблица всех комбинаций стоит над вопросом, столбец F пустой. Выражение: (A → B) ∨ ¬C. Сколько строк, где F равно 1? Только число.",
-      "correct_answer": "7",
-      "answer_normalize": "strip_casefold",
-      "points": 3,
-      "solution_text": "<p>Выражение: (A → B) ∨ ¬C.</p><table><thead><tr><th>A</th><th>B</th><th>C</th><th>F</th></tr></thead><tbody><tr><td>0</td><td>0</td><td>0</td><td><strong>1</strong></td></tr><tr><td>0</td><td>0</td><td>1</td><td><strong>1</strong></td></tr><tr><td>0</td><td>1</td><td>0</td><td><strong>1</strong></td></tr><tr><td>0</td><td>1</td><td>1</td><td><strong>1</strong></td></tr><tr><td>1</td><td>0</td><td>0</td><td><strong>1</strong></td></tr><tr><td>1</td><td>0</td><td>1</td><td><strong>0</strong></td></tr><tr><td>1</td><td>1</td><td>0</td><td><strong>1</strong></td></tr><tr><td>1</td><td>1</td><td>1</td><td><strong>1</strong></td></tr></tbody></table><p>Единиц в столбце F: <strong>7</strong>.</p><p>Та же программа печатает ответ. Её можно открыть в интерпретаторе.</p><pre><code>def F(A, B, C):\n    return 1 if ((((not A) or B)) or  not C) else 0\n\ncount = 0\nfor A in (0, 1):\n    for B in (0, 1):\n        for C in (0, 1):\n            if F(A, B, C):\n                count += 1\nprint(count)</code></pre>",
-      "images": [
-        "n2-b-4.svg"
-      ]
-    },
-    {
-      "type": "short_answer",
-      "title": "2.2 Вопрос 4",
-      "question_text": "Таблица всех комбинаций стоит над вопросом, столбец F пустой. Выражение: (A → ¬B) ∧ (B → C). Сколько строк, где F равно 1? Только число.",
-      "correct_answer": "5",
-      "answer_normalize": "strip_casefold",
-      "points": 3,
-      "solution_text": "<p>Выражение: (A → ¬B) ∧ (B → C).</p><table><thead><tr><th>A</th><th>B</th><th>C</th><th>F</th></tr></thead><tbody><tr><td>0</td><td>0</td><td>0</td><td><strong>1</strong></td></tr><tr><td>0</td><td>0</td><td>1</td><td><strong>1</strong></td></tr><tr><td>0</td><td>1</td><td>0</td><td><strong>0</strong></td></tr><tr><td>0</td><td>1</td><td>1</td><td><strong>1</strong></td></tr><tr><td>1</td><td>0</td><td>0</td><td><strong>1</strong></td></tr><tr><td>1</td><td>0</td><td>1</td><td><strong>1</strong></td></tr><tr><td>1</td><td>1</td><td>0</td><td><strong>0</strong></td></tr><tr><td>1</td><td>1</td><td>1</td><td><strong>0</strong></td></tr></tbody></table><p>Единиц в столбце F: <strong>5</strong>.</p><p>Та же программа печатает ответ. Её можно открыть в интерпретаторе.</p><pre><code>def F(A, B, C):\n    return 1 if ((((not A) or  not B)) and (((not B) or C))) else 0\n\ncount = 0\nfor A in (0, 1):\n    for B in (0, 1):\n        for C in (0, 1):\n            if F(A, B, C):\n                count += 1\nprint(count)</code></pre>",
-      "images": [
-        "n2-b-5.svg"
-      ]
-    },
-    {
-      "type": "short_answer",
-      "title": "2.2 Вопрос 5",
-      "question_text": "Таблица всех комбинаций стоит над вопросом, столбец F пустой. Выражение: ¬A → (B ∨ C). Сколько строк, где F равно 1? Только число.",
-      "correct_answer": "7",
-      "answer_normalize": "strip_casefold",
-      "points": 3,
-      "solution_text": "<p>Выражение: ¬A → (B ∨ C).</p><table><thead><tr><th>A</th><th>B</th><th>C</th><th>F</th></tr></thead><tbody><tr><td>0</td><td>0</td><td>0</td><td><strong>0</strong></td></tr><tr><td>0</td><td>0</td><td>1</td><td><strong>1</strong></td></tr><tr><td>0</td><td>1</td><td>0</td><td><strong>1</strong></td></tr><tr><td>0</td><td>1</td><td>1</td><td><strong>1</strong></td></tr><tr><td>1</td><td>0</td><td>0</td><td><strong>1</strong></td></tr><tr><td>1</td><td>0</td><td>1</td><td><strong>1</strong></td></tr><tr><td>1</td><td>1</td><td>0</td><td><strong>1</strong></td></tr><tr><td>1</td><td>1</td><td>1</td><td><strong>1</strong></td></tr></tbody></table><p>Единиц в столбце F: <strong>7</strong>.</p><p>Та же программа печатает ответ. Её можно открыть в интерпретаторе.</p><pre><code>def F(A, B, C):\n    return 1 if (((not  not A) or (B or C))) else 0\n\ncount = 0\nfor A in (0, 1):\n    for B in (0, 1):\n        for C in (0, 1):\n            if F(A, B, C):\n                count += 1\nprint(count)</code></pre>",
-      "images": [
-        "n2-b-6.svg"
-      ]
-    },
-    {
-      "type": "short_answer",
-      "title": "2.2 Вопрос 6",
-      "question_text": "Таблица всех комбинаций стоит над вопросом, столбец F пустой. Выражение: (A ∧ B) → C. Сколько строк, где F равно 1? Только число.",
-      "correct_answer": "7",
-      "answer_normalize": "strip_casefold",
-      "points": 3,
-      "solution_text": "<p>Выражение: (A ∧ B) → C.</p><table><thead><tr><th>A</th><th>B</th><th>C</th><th>F</th></tr></thead><tbody><tr><td>0</td><td>0</td><td>0</td><td><strong>1</strong></td></tr><tr><td>0</td><td>0</td><td>1</td><td><strong>1</strong></td></tr><tr><td>0</td><td>1</td><td>0</td><td><strong>1</strong></td></tr><tr><td>0</td><td>1</td><td>1</td><td><strong>1</strong></td></tr><tr><td>1</td><td>0</td><td>0</td><td><strong>1</strong></td></tr><tr><td>1</td><td>0</td><td>1</td><td><strong>1</strong></td></tr><tr><td>1</td><td>1</td><td>0</td><td><strong>0</strong></td></tr><tr><td>1</td><td>1</td><td>1</td><td><strong>1</strong></td></tr></tbody></table><p>Единиц в столбце F: <strong>7</strong>.</p><p>Та же программа печатает ответ. Её можно открыть в интерпретаторе.</p><pre><code>def F(A, B, C):\n    return 1 if (((not (A and B)) or C)) else 0\n\ncount = 0\nfor A in (0, 1):\n    for B in (0, 1):\n        for C in (0, 1):\n            if F(A, B, C):\n                count += 1\nprint(count)</code></pre>",
-      "images": [
-        "n2-b-7.svg"
-      ]
-    },
-    {
-      "type": "short_answer",
-      "title": "2.2 Вопрос 7",
-      "question_text": "Таблица всех комбинаций стоит над вопросом, столбец F пустой. Выражение: (A → B) ∧ (C → A). Сколько строк, где F равно 1? Только число.",
-      "correct_answer": "4",
-      "answer_normalize": "strip_casefold",
-      "points": 3,
-      "solution_text": "<p>Выражение: (A → B) ∧ (C → A).</p><table><thead><tr><th>A</th><th>B</th><th>C</th><th>F</th></tr></thead><tbody><tr><td>0</td><td>0</td><td>0</td><td><strong>1</strong></td></tr><tr><td>0</td><td>0</td><td>1</td><td><strong>0</strong></td></tr><tr><td>0</td><td>1</td><td>0</td><td><strong>1</strong></td></tr><tr><td>0</td><td>1</td><td>1</td><td><strong>0</strong></td></tr><tr><td>1</td><td>0</td><td>0</td><td><strong>0</strong></td></tr><tr><td>1</td><td>0</td><td>1</td><td><strong>0</strong></td></tr><tr><td>1</td><td>1</td><td>0</td><td><strong>1</strong></td></tr><tr><td>1</td><td>1</td><td>1</td><td><strong>1</strong></td></tr></tbody></table><p>Единиц в столбце F: <strong>4</strong>.</p><p>Та же программа печатает ответ. Её можно открыть в интерпретаторе.</p><pre><code>def F(A, B, C):\n    return 1 if ((((not A) or B)) and (((not C) or A))) else 0\n\ncount = 0\nfor A in (0, 1):\n    for B in (0, 1):\n        for C in (0, 1):\n            if F(A, B, C):\n                count += 1\nprint(count)</code></pre>",
-      "images": [
-        "n2-b-8.svg"
-      ]
-    },
-    {
-      "type": "theory",
-      "title": "2.2 Код",
-      "content": "<h2>Программа</h2><p>Нажмите «В интерпретатор» под кодом. Программу можно менять и запускать заново.</p><pre><code>def F(A, B, C):\n    return 1 if ((((not A) or B)) and C) else 0\n\ncount = 0\nfor A in (0, 1):\n    for B in (0, 1):\n        for C in (0, 1):\n            if F(A, B, C):\n                count += 1\nprint(count)</code></pre>",
-      "comment": "2.2 Код",
-      "images": []
-    },
-    {
-      "type": "theory",
-      "title": "2.3 Теория. Буквы столбцов",
-      "content": "<h2>Приём 3. Буквы столбцов</h2>\n<p>Дают не всю таблицу, а несколько строк. Столбцы подписаны номерами, а не буквами. Нужно понять, где A, где B и где C. В ответе три буквы подряд, слева направо. Подходит только тот порядок, при котором выражение даёт написанную F в каждой строке фрагмента.</p>\n<p><strong>Пример.</strong> (A ∧ ¬B) ∨ C. Столбцы на рисунке.</p>\n<figure class=\"shot\"><img src=\"images/n2-demo-c.svg\" alt=\"Фрагмент с неизвестными буквами\"></figure>\n<ol><li>Подставляем буквы A, C, B в столбцы 1, 2 и 3.</li><li>В каждой строке фрагмента выражение даёт ту же F, что написана справа.</li><li>Порядок abc не подходит: в строке 0 0 1 получается 1, а в фрагменте стоит 0.</li><li>Подходит один порядок. Ответ: acb.</li></ol>\n<p>Ответ: <strong>acb</strong>.</p>\n<pre><code>import itertools\n\ndef F(A, B, C):\n    return 1 if ((A and  not B) or C) else 0\n\nfragment = [\n    ((0, 0, 0), 0),\n    ((0, 0, 1), 0),\n    ((0, 1, 1), 1)\n]\ngood = []\nfor perm in itertools.permutations(\"ABC\"):\n    ok = True\n    for shown, value in fragment:\n        env = dict(zip(perm, shown))\n        if F(env[\"A\"], env[\"B\"], env[\"C\"]) != value:\n            ok = False\n            break\n    if ok:\n        good.append(\"\".join(perm).lower())\nprint(good[0])</code></pre>\n<p>Дальше в заданиях картинка над вопросом, разбор открывается после ответа.</p>",
-      "comment": "2.3 Теория. Буквы столбцов",
-      "images": [
-        "n2-demo-c.svg"
-      ]
-    },
-    {
-      "type": "short_answer",
-      "title": "2.3 Вопрос 1",
-      "question_text": "Над вопросом фрагмент таблицы. Столбцы 1, 2 и 3 — это буквы A, B и C в неизвестном порядке. Выражение: (A ∨ C) ∧ (¬B ∨ C). Запишите три буквы подряд в порядке столбцов, например abc.",
-      "correct_answer": "acb",
-      "answer_normalize": "strip_casefold",
-      "points": 3,
-      "solution_text": "<p>Выражение: (A ∨ C) ∧ (¬B ∨ C).</p><ol><li>Подставляем буквы A, C, B в столбцы 1, 2 и 3.</li><li>В каждой строке фрагмента выражение даёт ту же F, что написана справа.</li><li>Порядок abc не подходит: в строке 0 0 1 получается 1, а в фрагменте стоит 0.</li><li>Подходит один порядок. Ответ: acb.</li></ol><p>Программа перебирает шесть перестановок и печатает подходящую.</p><pre><code>import itertools\n\ndef F(A, B, C):\n    return 1 if ((A or C) and ( not B or C)) else 0\n\nfragment = [\n    ((0, 0, 0), 0),\n    ((0, 0, 1), 0),\n    ((0, 1, 1), 1)\n]\ngood = []\nfor perm in itertools.permutations(\"ABC\"):\n    ok = True\n    for shown, value in fragment:\n        env = dict(zip(perm, shown))\n        if F(env[\"A\"], env[\"B\"], env[\"C\"]) != value:\n            ok = False\n            break\n    if ok:\n        good.append(\"\".join(perm).lower())\nprint(good[0])</code></pre>",
-      "images": [
-        "n2-c-2.svg"
-      ]
-    },
-    {
-      "type": "short_answer",
-      "title": "2.3 Вопрос 2",
-      "question_text": "Над вопросом фрагмент таблицы. Столбцы 1, 2 и 3 — это буквы A, B и C в неизвестном порядке. Выражение: (¬A ∨ B) ∧ ¬C. Запишите три буквы подряд в порядке столбцов, например abc.",
-      "correct_answer": "bac",
-      "answer_normalize": "strip_casefold",
-      "points": 3,
-      "solution_text": "<p>Выражение: (¬A ∨ B) ∧ ¬C.</p><ol><li>Подставляем буквы B, A, C в столбцы 1, 2 и 3.</li><li>В каждой строке фрагмента выражение даёт ту же F, что написана справа.</li><li>Порядок abc не подходит: в строке 1 0 0 получается 0, а в фрагменте стоит 1.</li><li>Подходит один порядок. Ответ: bac.</li></ol><p>Программа перебирает шесть перестановок и печатает подходящую.</p><pre><code>import itertools\n\ndef F(A, B, C):\n    return 1 if (( not A or B) and  not C) else 0\n\nfragment = [\n    ((0, 0, 0), 1),\n    ((1, 0, 0), 1),\n    ((1, 0, 1), 0)\n]\ngood = []\nfor perm in itertools.permutations(\"ABC\"):\n    ok = True\n    for shown, value in fragment:\n        env = dict(zip(perm, shown))\n        if F(env[\"A\"], env[\"B\"], env[\"C\"]) != value:\n            ok = False\n            break\n    if ok:\n        good.append(\"\".join(perm).lower())\nprint(good[0])</code></pre>",
-      "images": [
-        "n2-c-3.svg"
-      ]
-    },
-    {
-      "type": "short_answer",
-      "title": "2.3 Вопрос 3",
-      "question_text": "Над вопросом фрагмент таблицы. Столбцы 1, 2 и 3 — это буквы A, B и C в неизвестном порядке. Выражение: A ∧ (B ∨ ¬C). Запишите три буквы подряд в порядке столбцов, например abc.",
-      "correct_answer": "bac",
-      "answer_normalize": "strip_casefold",
-      "points": 3,
-      "solution_text": "<p>Выражение: A ∧ (B ∨ ¬C).</p><ol><li>Подставляем буквы B, A, C в столбцы 1, 2 и 3.</li><li>В каждой строке фрагмента выражение даёт ту же F, что написана справа.</li><li>Порядок abc не подходит: в строке 1 0 0 получается 1, а в фрагменте стоит 0.</li><li>Подходит один порядок. Ответ: bac.</li></ol><p>Программа перебирает шесть перестановок и печатает подходящую.</p><pre><code>import itertools\n\ndef F(A, B, C):\n    return 1 if (A and (B or  not C)) else 0\n\nfragment = [\n    ((0, 0, 0), 0),\n    ((1, 0, 0), 0),\n    ((1, 1, 0), 1)\n]\ngood = []\nfor perm in itertools.permutations(\"ABC\"):\n    ok = True\n    for shown, value in fragment:\n        env = dict(zip(perm, shown))\n        if F(env[\"A\"], env[\"B\"], env[\"C\"]) != value:\n            ok = False\n            break\n    if ok:\n        good.append(\"\".join(perm).lower())\nprint(good[0])</code></pre>",
-      "images": [
-        "n2-c-4.svg"
-      ]
-    },
-    {
-      "type": "short_answer",
-      "title": "2.3 Вопрос 4",
-      "question_text": "Над вопросом фрагмент таблицы. Столбцы 1, 2 и 3 — это буквы A, B и C в неизвестном порядке. Выражение: (A → B) ∧ C. Запишите три буквы подряд в порядке столбцов, например abc.",
-      "correct_answer": "bca",
-      "answer_normalize": "strip_casefold",
-      "points": 3,
-      "solution_text": "<p>Выражение: (A → B) ∧ C.</p><ol><li>Подставляем буквы B, C, A в столбцы 1, 2 и 3.</li><li>В каждой строке фрагмента выражение даёт ту же F, что написана справа.</li><li>Порядок abc не подходит: в строке 0 1 0 получается 0, а в фрагменте стоит 1.</li><li>Подходит один порядок. Ответ: bca.</li></ol><p>Программа перебирает шесть перестановок и печатает подходящую.</p><pre><code>import itertools\n\ndef F(A, B, C):\n    return 1 if ((((not A) or B)) and C) else 0\n\nfragment = [\n    ((0, 0, 0), 0),\n    ((0, 1, 0), 1),\n    ((1, 1, 0), 1)\n]\ngood = []\nfor perm in itertools.permutations(\"ABC\"):\n    ok = True\n    for shown, value in fragment:\n        env = dict(zip(perm, shown))\n        if F(env[\"A\"], env[\"B\"], env[\"C\"]) != value:\n            ok = False\n            break\n    if ok:\n        good.append(\"\".join(perm).lower())\nprint(good[0])</code></pre>",
-      "images": [
-        "n2-c-5.svg"
-      ]
-    },
-    {
-      "type": "short_answer",
-      "title": "2.3 Вопрос 5",
-      "question_text": "Над вопросом фрагмент таблицы. Столбцы 1, 2 и 3 — это буквы A, B и C в неизвестном порядке. Выражение: ¬(A → B). Запишите три буквы подряд в порядке столбцов, например abc.",
-      "correct_answer": "bca",
-      "answer_normalize": "strip_casefold",
-      "points": 3,
-      "solution_text": "<p>Выражение: ¬(A → B).</p><ol><li>Подставляем буквы B, C, A в столбцы 1, 2 и 3.</li><li>В каждой строке фрагмента выражение даёт ту же F, что написана справа.</li><li>Порядок abc не подходит: в строке 0 1 1 получается 0, а в фрагменте стоит 1.</li><li>Подходит один порядок. Ответ: bca.</li></ol><p>Программа перебирает шесть перестановок и печатает подходящую.</p><pre><code>import itertools\n\ndef F(A, B, C):\n    return 1 if ( not (((not A) or B))) else 0\n\nfragment = [\n    ((0, 0, 0), 0),\n    ((0, 1, 0), 0),\n    ((0, 1, 1), 1)\n]\ngood = []\nfor perm in itertools.permutations(\"ABC\"):\n    ok = True\n    for shown, value in fragment:\n        env = dict(zip(perm, shown))\n        if F(env[\"A\"], env[\"B\"], env[\"C\"]) != value:\n            ok = False\n            break\n    if ok:\n        good.append(\"\".join(perm).lower())\nprint(good[0])</code></pre>",
-      "images": [
-        "n2-c-6.svg"
-      ]
-    },
-    {
-      "type": "short_answer",
-      "title": "2.3 Вопрос 6",
-      "question_text": "Над вопросом фрагмент таблицы. Столбцы 1, 2 и 3 — это буквы A, B и C в неизвестном порядке. Выражение: (A → ¬B) ∧ (B → C). Запишите три буквы подряд в порядке столбцов, например abc.",
-      "correct_answer": "cab",
-      "answer_normalize": "strip_casefold",
-      "points": 3,
-      "solution_text": "<p>Выражение: (A → ¬B) ∧ (B → C).</p><ol><li>Подставляем буквы C, A, B в столбцы 1, 2 и 3.</li><li>В каждой строке фрагмента выражение даёт ту же F, что написана справа.</li><li>Порядок abc не подходит: в строке 0 0 1 получается 1, а в фрагменте стоит 0.</li><li>Подходит один порядок. Ответ: cab.</li></ol><p>Программа перебирает шесть перестановок и печатает подходящую.</p><pre><code>import itertools\n\ndef F(A, B, C):\n    return 1 if ((((not A) or  not B)) and (((not B) or C))) else 0\n\nfragment = [\n    ((0, 0, 0), 1),\n    ((0, 0, 1), 0),\n    ((1, 0, 1), 1)\n]\ngood = []\nfor perm in itertools.permutations(\"ABC\"):\n    ok = True\n    for shown, value in fragment:\n        env = dict(zip(perm, shown))\n        if F(env[\"A\"], env[\"B\"], env[\"C\"]) != value:\n            ok = False\n            break\n    if ok:\n        good.append(\"\".join(perm).lower())\nprint(good[0])</code></pre>",
-      "images": [
-        "n2-c-7.svg"
-      ]
-    },
-    {
-      "type": "short_answer",
-      "title": "2.3 Вопрос 7",
-      "question_text": "Над вопросом фрагмент таблицы. Столбцы 1, 2 и 3 — это буквы A, B и C в неизвестном порядке. Выражение: (A → B) ∧ (C → A). Запишите три буквы подряд в порядке столбцов, например abc.",
-      "correct_answer": "cab",
-      "answer_normalize": "strip_casefold",
-      "points": 3,
-      "solution_text": "<p>Выражение: (A → B) ∧ (C → A).</p><ol><li>Подставляем буквы C, A, B в столбцы 1, 2 и 3.</li><li>В каждой строке фрагмента выражение даёт ту же F, что написана справа.</li><li>Порядок abc не подходит: в строке 0 0 1 получается 0, а в фрагменте стоит 1.</li><li>Подходит один порядок. Ответ: cab.</li></ol><p>Программа перебирает шесть перестановок и печатает подходящую.</p><pre><code>import itertools\n\ndef F(A, B, C):\n    return 1 if ((((not A) or B)) and (((not C) or A))) else 0\n\nfragment = [\n    ((0, 0, 0), 1),\n    ((0, 0, 1), 1),\n    ((1, 0, 1), 0)\n]\ngood = []\nfor perm in itertools.permutations(\"ABC\"):\n    ok = True\n    for shown, value in fragment:\n        env = dict(zip(perm, shown))\n        if F(env[\"A\"], env[\"B\"], env[\"C\"]) != value:\n            ok = False\n            break\n    if ok:\n        good.append(\"\".join(perm).lower())\nprint(good[0])</code></pre>",
-      "images": [
-        "n2-c-8.svg"
-      ]
-    },
-    {
-      "type": "theory",
-      "title": "2.3 Код",
-      "content": "<h2>Программа</h2><p>Нажмите «В интерпретатор» под кодом. Программу можно менять и запускать заново.</p><pre><code>import itertools\n\ndef F(A, B, C):\n    return 1 if ((A and  not B) or C) else 0\n\nfragment = [\n    ((0, 0, 0), 0),\n    ((0, 0, 1), 0),\n    ((0, 1, 1), 1)\n]\ngood = []\nfor perm in itertools.permutations(\"ABC\"):\n    ok = True\n    for shown, value in fragment:\n        env = dict(zip(perm, shown))\n        if F(env[\"A\"], env[\"B\"], env[\"C\"]) != value:\n            ok = False\n            break\n    if ok:\n        good.append(\"\".join(perm).lower())\nprint(good[0])</code></pre>",
-      "comment": "2.3 Код",
-      "images": []
+      "solution_text": "<ol><li>w = 1 и стоит в первом столбце.</li><li>Дальше столбцы x, z, y.</li></ol><p>Ответ: <strong>wxzy</strong>.</p>"
     }
   ]
 }

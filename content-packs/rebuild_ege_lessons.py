@@ -2763,6 +2763,10 @@ def main() -> None:
     if EXPECT["n23-cut"] != run_py(SNIPPETS["n23-cut"]):
         raise SystemExit("рекурсия f(2, 39) разъехалась")
     for number in range(1, 28):
+        # Задание 2: блок программы уже вшит в урок, как у задания 25.
+        # Старые фрагменты на две и три буквы сюда не подставляем.
+        if number == 2:
+            continue
         inject_theory(ROOT / f"ege-n{number}" / "theory.html", number)
     patched, checked = patch_questions()
     print(f"snippets={len(SNIPPETS)}")

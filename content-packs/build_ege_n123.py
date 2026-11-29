@@ -1754,32 +1754,8 @@ def main():
         {k: v for k, v in store1.items() if k.startswith("n1-")},
         body1,
     )
-    store2: dict[str, str] = {}
-    lessons2, body2 = build_task2(store2)
-    for row in lessons2:
-        if row["type"] != "short_answer":
-            continue
-        if row["images"] and row["images"][0].startswith("n2-c"):
-            src = row["solution_text"]
-            if "<pre><code>" not in src:
-                raise SystemExit("нет программы во фрагменте")
-        printed_ok = True
-    dump_pack(
-        "ege-n2",
-        "ege-n2-import.zip",
-        "02-ege-n2-import.zip",
-        {
-            "pack_id": "ege-n2-questions",
-            "course_slug": "ege-informatika",
-            "module_title": "Задание 2 ЕГЭ: Логика",
-            "create_module": True,
-            "replace_missing": True,
-            "module_description": "Три урока: 2.1 сколько единиц, 2.2 стрелка, 2.3 буквы столбцов.",
-        },
-        lessons2,
-        store2,
-        body2,
-    )
+    # Задание 2 собрано вручную в ege-n2, как задание 25.
+    # build_task2() отсюда не вызывается: он затирал бы урок формулами на A, B и C.
     store3: dict[str, str] = {}
     lessons3, body3 = build_task3(store3)
     dump_pack(
