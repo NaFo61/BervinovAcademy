@@ -460,6 +460,66 @@
     border: 1px dashed rgba(11, 18, 38, 0.22);
     background: rgba(11, 18, 38, 0.03);
   }
+  .learn-section {
+    padding: 0.9rem 1rem 0.2rem;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.35;
+    color: #0B1226;
+  }
+  .learn-lesson {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0.38rem 0.9rem 0.38rem 1.35rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    text-align: left;
+    font-size: 13px;
+    line-height: 1.35;
+    color: rgba(11, 18, 38, 0.72);
+  }
+  .learn-lesson:hover { background: rgba(11, 18, 38, 0.035); }
+  .learn-lesson.is-open {
+    background: rgba(37, 99, 235, 0.1);
+    color: #1d4ed8;
+    font-weight: 600;
+  }
+  .learn-lesson.is-muted {
+    color: rgba(11, 18, 38, 0.4);
+    cursor: default;
+  }
+  .learn-lesson.is-muted:hover { background: transparent; }
+  .step-strip {
+    display: flex;
+    gap: 3px;
+    margin: 0 0 1.25rem;
+  }
+  .step-strip button {
+    position: relative;
+    flex: 1 1 0;
+    height: 18px;
+    min-width: 8px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    padding: 0;
+  }
+  .step-strip button::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 5px;
+    height: 7px;
+    border-radius: 999px;
+    background: rgba(11, 18, 38, 0.14);
+  }
+  .step-strip button.is-done::before { background: #22c55e; }
+  .step-strip button.is-current::before { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #2563eb; }
+  .step-strip button.is-locked { cursor: not-allowed; }
+  .step-strip button.is-locked::before { background: rgba(11, 18, 38, 0.06); }
   .cross-dot {
     width: 16px; height: 16px; border-radius: 999px;
     background: linear-gradient(135deg, #EF4444, #DC2626);

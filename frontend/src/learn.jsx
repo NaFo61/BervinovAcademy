@@ -708,14 +708,9 @@ function LearnPage({ navigate, hashParams }) {
     navigate(Routes.LEARN, { course: courseId, module: lesson.modId, lesson: lessonKey(lesson.type, lesson.id) });
     setSidebarOpen(false);
   };
-  const openModule = (mod) => {
-    const first = (lessonGroupsOf(mod)[0] || {}).lessons?.[0];
-    if (first) {
-      goTo(first);
-      return;
-    }
-    navigate(Routes.LEARN, { course: courseId, module: mod.public_id });
-    setSidebarOpen(false);
+  const openLessonGroup = (group) => {
+    const target = (group.lessons || []).find((lesson) => !lesson.locked) || (group.lessons || [])[0];
+    if (target) goTo(target);
   };
   const openedWithoutLesson = React.useRef(!lessonParam);
   React.useEffect(() => {
@@ -869,6 +864,16 @@ function LearnPage({ navigate, hashParams }) {
   const totalLessons  = allLessons.length;
   const doneCount     = allLessons.filter(l => completed.has(lessonKey(l.type, l.id))).length;
   const progressPct   = totalLessons ? Math.round((doneCount / totalLessons) * 100) : 0;
+  const stepLessons = (() => {
+    if (inExamMode || !currentLesson) return [];
+    const mod = (courseData.modules || []).find((item) => item.public_id === currentLesson.modId);
+    if (!mod) return [];
+    const groups = lessonGroupsOf(mod);
+    const key = lessonUnitKey(currentLesson.title) || 'all';
+    const group = groups.find((item) => item.key === key)
+      || groups.find((item) => item.lessons.some((lesson) => lesson.type === currentLesson.type && lesson.id === currentLesson.id));
+    return group ? group.lessons : [];
+  })();
 
   return (
     <div className="flex overflow-hidden" style={{ height: 'calc(100dvh - 3.5rem)' }}>
@@ -913,67 +918,51 @@ function LearnPage({ navigate, hashParams }) {
           </div>
         </div>
 
-        {/* modules + exams */}
-        <div className="flex-1 overflow-y-auto scrollbar-thin py-2">
-          <div className="px-4 pt-3 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-ink/35">Модули</div>
+        <div className="flex-1 overflow-y-auto scrollbar-thin py-1">
           {((courseData && courseData.modules) || []).map((mod) => {
-            const active = !inExamMode && (currentLesson?.modId === mod.public_id || moduleParam === mod.public_id);
-            const count = moduleLessonsFlat(mod).length;
+            const groups = lessonGroupsOf(mod);
             return (
-              <button
-                key={`mod-${mod.public_id}`}
-                type="button"
-                onClick={() => openModule(mod)}
-                aria-pressed={active}
-                className={`w-full px-4 py-2.5 flex items-center gap-2 text-left transition-colors
-                  ${active ? 'bg-violet-500/[0.07]' : 'hover:bg-black/[0.025]'}`}
-              >
-                <span className={`min-w-0 flex-1 text-[13px] leading-snug ${active ? 'font-semibold text-violet-700' : 'font-semibold text-ink'}`}>
-                  {mod.title}
-                </span>
-                <span className="shrink-0 text-[10px] text-ink/35">{count || '—'}</span>
-              </button>
+              <div key={`mod-${mod.public_id}`}>
+                <div className="learn-section">{mod.title}</div>
+                {groups.length === 0 ? (
+                  <div className="learn-lesson is-muted">Пока пусто</div>
+                ) : groups.map((group) => {
+                  const on = !inExamMode && group.lessons.some((lesson) => currentLesson && lesson.type === currentLesson.type && lesson.id === currentLesson.id);
+                  return (
+                    <button
+                      key={`${mod.public_id}-${group.key}`}
+                      type="button"
+                      onClick={() => openLessonGroup(group)}
+                      aria-current={on ? 'true' : undefined}
+                      className={`learn-lesson ${on ? 'is-open' : ''}`}
+                    >
+                      {group.label}
+                    </button>
+                  );
+                })}
+              </div>
             );
           })}
-          {contentOutline.map((item) => {
-            if (item.kind !== 'exam') return null;
-            const ex = item.data;
-            const examItems = buildExamLessonItems(ex);
+          {((courseData && courseData.exams) || []).map((ex) => {
             const active = inExamMode && examParam === ex.public_id;
             return (
-              <button
-                key={`exam-${ex.public_id}`}
-                type="button"
-                onClick={() => {
-                  navigate(Routes.LEARN, { course: courseId, exam: ex.public_id });
-                  setSidebarOpen(false);
-                }}
-                className={`w-full px-4 py-3 flex items-center gap-3 text-left transition-colors
-                  ${active ? 'bg-amber-500/[0.08]' : 'hover:bg-black/[0.025]'}`}
-              >
-                <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0
-                  ${active ? 'bg-amber-500 text-white' : 'bg-amber-500/10 text-amber-700'}`}>
-                  <I.Clock className="w-3.5 h-3.5"/>
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0
-                      ${active ? 'bg-amber-500/20 text-amber-800' : 'bg-amber-500/10 text-amber-700'}`}>
-                      КР
-                    </span>
-                    <span className={`text-[13px] leading-snug truncate ${active ? 'font-semibold text-amber-900' : 'font-semibold text-ink'}`}>
-                      {ex.title}
-                    </span>
-                  </div>
-                  <div className="text-[10px] text-ink/40 mt-0.5">
-                    {ex.duration_minutes} мин · {examItems.length} заданий
-                  </div>
-                </div>
-                {active && <div className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"/>}
-              </button>
+              <div key={`exam-${ex.public_id}`}>
+                <div className="learn-section">Контрольная</div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigate(Routes.LEARN, { course: courseId, exam: ex.public_id });
+                    setSidebarOpen(false);
+                  }}
+                  aria-current={active ? 'true' : undefined}
+                  className={`learn-lesson ${active ? 'is-open' : ''}`}
+                >
+                  {ex.title}
+                </button>
+              </div>
             );
           })}
-          {contentOutline.length === 0 && (
+          {((courseData.modules || []).length + (courseData.exams || []).length) === 0 && (
             <div className="px-5 py-10 text-sm text-ink/35 text-center">
               В этом курсе пока нет материалов
             </div>
@@ -1043,21 +1032,27 @@ function LearnPage({ navigate, hashParams }) {
               </button>
             )}
 
-            <CourseModuleFlow
-              modules={(courseData && courseData.modules) || []}
-              exams={(courseData && courseData.exams) || []}
-              currentLesson={currentLesson}
-              completed={completed}
-              inExamMode={inExamMode}
-              examId={examParam}
-              showModuleList={false}
-              openOnSelect
-              onOpenLesson={goTo}
-              onOpenExam={(exam) => {
-                navigate(Routes.LEARN, { course: courseId, exam: exam.public_id });
-                setSidebarOpen(false);
-              }}
-            />
+            {stepLessons.length > 1 && (
+              <div className="step-strip" role="tablist" aria-label="Шаги урока">
+                {stepLessons.map((step, idx) => {
+                  const state = taskVisualState(step, completed);
+                  const active = currentLesson && currentLesson.type === step.type && currentLesson.id === step.id;
+                  return (
+                    <button
+                      key={lessonKey(step.type, step.id) || `step-${idx}`}
+                      type="button"
+                      role="tab"
+                      disabled={state === 'locked'}
+                      aria-current={active ? 'step' : undefined}
+                      aria-label={`${idx + 1}. ${step.title || 'Шаг'}`}
+                      title={`${idx + 1}. ${step.title || 'Шаг'}`}
+                      className={`${state === 'done' ? 'is-done' : ''} ${state === 'locked' ? 'is-locked' : ''} ${active ? 'is-current' : ''}`}
+                      onClick={() => { if (state !== 'locked') goTo(step); }}
+                    />
+                  );
+                })}
+              </div>
+            )}
 
             <div id="lesson-work">
             {lessonLoading ? (
