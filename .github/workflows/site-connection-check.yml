@@ -1,7 +1,7 @@
 name: Site connection check
 
-# Read-only look at a live ERR_CONNECTION_CLOSED report.
-# Does not wipe volumes. Restarts the stack only if local health is down.
+# Read-only. Looks at nginx access lines around the reported outage.
+# Does not restart anything and does not touch the database.
 on:
   workflow_dispatch:
   pull_request:
@@ -26,66 +26,11 @@ jobs:
           script_stop: false
           script: |
             set +e
-            cd /opt/bervinov-academy
-            echo BEGIN
+            echo BEGIN_LOGS
             echo "utc $(date -u '+%Y-%m-%d %H:%M:%S')"
-            echo "local $(date '+%Y-%m-%d %H:%M:%S %Z')"
-            echo "--- resources ---"
-            free -h
-            uptime
-            df -h /
-            echo "--- listeners ---"
-            ss -ltnp | grep -E ':80|:443|:18080|:22' || true
-            echo "--- host nginx ---"
-            systemctl is-active nginx
-            systemctl is-active docker
-            nginx -v
-            echo "--- compose ps ---"
-            docker compose ps -a
-            echo "--- health from host ---"
-            health_ok=0
-            for i in 1 2 3 4 5; do
-              code=$(curl -sS -m 4 -o /tmp/hbody.txt -w '%{http_code}' http://127.0.0.1:18080/health/ || echo ERR)
-              echo "try $i $code $(head -c 180 /tmp/hbody.txt | tr '\n' ' ')"
-              if [ "$code" = "200" ]; then
-                health_ok=1
-              fi
-            done
-            echo "--- host nginx errors since 11:00 UTC ---"
-            journalctl -u nginx --since '2026-11-30 11:00:00 UTC' --no-pager | tail -n 80
-            echo "--- nginx log files ---"
-            ls -la /var/log/nginx 2>/dev/null | head -n 40
-            echo "--- error.log tail ---"
-            tail -n 60 /var/log/nginx/error.log
-            echo "--- access codes 11:20-11:35 UTC ---"
-            awk '$4 ~ /30\/Nov\/2026:1[14]:2[0-9]/ || $4 ~ /30\/Nov\/2026:1[14]:3[0-5]/' /var/log/nginx/access.log 2>/dev/null | awk '{print $9}' | sort | uniq -c | sort -nr | head -n 20
-            echo "--- fail2ban ---"
-            fail2ban-client status 2>&1 | head -n 30
-            jails=$(fail2ban-client status 2>/dev/null | sed -n 's/.*Jail list://p' | tr ',' ' ')
-            for j in $jails; do
-              echo "JAIL $j"
-              fail2ban-client status "$j" 2>&1 | grep -E 'Currently banned|Currently failed|Total banned|Banned IP' | head -n 8
-              fail2ban-client status "$j" 2>&1 | grep -F '178.155.114.9' || true
-            done
-            echo "--- iptables home ip ---"
-            iptables -L -n 2>/dev/null | grep -F '178.155.114.9' || echo 'home ip not in filter table'
-            echo "--- container nginx errors ---"
-            docker compose logs --since 90m nginx 2>&1 | grep -E 'emerg|error|upstream|502' | tail -n 40
-            echo "--- backend restarts ---"
-            docker inspect bervinov-academy-backend-1 --format 'status={{.State.Status}} health={{if .State.Health}}{{.State.Health.Status}}{{end}} restarts={{.RestartCount}} oom={{.State.OOMKilled}} started={{.State.StartedAt}}'
-            docker inspect bervinov-academy-nginx-1 --format 'status={{.State.Status}} restarts={{.RestartCount}} oom={{.State.OOMKilled}} started={{.State.StartedAt}}'
-            if [ "$health_ok" != "1" ]; then
-              echo "HEALTH_DOWN starting restart.sh"
-              ./restart.sh
-              echo "RESTART_EXIT $?"
-            else
-              echo "HEALTH_OK no restart"
-            fi
-            if ! systemctl is-active --quiet nginx; then
-              echo "HOST_NGINX_DOWN starting"
-              systemctl start nginx
-              echo "NGINX_START $?"
-            else
-              echo "HOST_NGINX_ACTIVE"
-            fi
-            echo END
+            echo "--- home ip lines today ---"
+            grep -F '178.155.114.9' /var/log/nginx/access.log | tail -n 20
+            echo "HOME_COUNT $(grep -c -F '178.155.114.9' /var/log/nginx/access.log)"
+            echo "--- lines at 11:26-11:28 UTC ---"
+            grep -E '30/Nov/2026:11:2[6-8]' /var/log/nginx/access.log | awk '{print $1, $4, $6, $7, $9}'
+            echo END_LOGS
