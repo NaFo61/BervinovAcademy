@@ -248,31 +248,48 @@ function openPlaygroundWithCode(navigate, code, stdin, file) {
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
 
+function alignedColumnOutput(text) {
+  const raw = String(text || '').replace(/\u00a0/g, ' ').replace(/[ \t]+$/gm, '').replace(/\s+$/g, '');
+  const lines = raw.split('\n').map((line) => line.trim()).filter(Boolean);
+  if (lines.length < 2) return null;
+  if (/[=()[\]{}:#]|\b(def|return|import|print|for|while|if|else|elif|lambda|class|from)\b/.test(raw)) return null;
+  const rows = lines.map((line) => line.split(/\s+/));
+  const cols = rows[0].length;
+  if (cols < 2 || rows.some((row) => row.length !== cols)) return null;
+  const plain = rows.every((row) => row.every((cell) => /^[0-9A-Za-z?]{1,4}$/.test(cell)));
+  if (!plain) return null;
+  const widths = rows[0].map((_, index) => Math.max(...rows.map((row) => row[index].length)));
+  return rows.map((row) => row.map((cell, index) => cell.padEnd(widths[index], ' ')).join('  ')).join('\n');
+}
+
 function enhancePythonBlocks(root, navigate) {
   if (!root || !root.querySelectorAll) return;
   root.querySelectorAll('pre').forEach((pre) => {
-    if (pre.dataset.playgroundReady === '1') return;
-    const code = String(pre.innerText || '').replace(/\u00a0/g, ' ').replace(/\s+$/g, '');
-    if (!code.trim()) return;
+    if (pre.dataset.playgroundReady === '1' || pre.closest('.theory-code')) return;
+    const original = String(pre.innerText || '').replace(/\u00a0/g, ' ').replace(/\s+$/g, '');
+    if (!original.trim()) return;
     pre.dataset.playgroundReady = '1';
+    const aligned = alignedColumnOutput(original);
     const wrap = document.createElement('div');
-    wrap.style.cssText = 'margin:14px 0;border-radius:12px;overflow:hidden;border:1px solid rgba(15,23,42,.12);';
-    const bar = document.createElement('div');
-    bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;background:#0f172a;padding:6px 10px;';
-    const label = document.createElement('span');
-    label.textContent = 'Python';
-    label.style.cssText = 'color:#94a3b8;font-size:11px;font-weight:700;letter-spacing:.06em;font-style:normal;font-family:sans-serif;';
+    wrap.className = aligned ? 'theory-code theory-code--output' : 'theory-code';
+    pre.parentNode.insertBefore(wrap, pre);
+    wrap.appendChild(pre);
+    pre.classList.add('theory-code__pre');
+    pre.style.cssText = '';
+    if (aligned) {
+      const holder = pre.querySelector('code') || pre;
+      holder.textContent = aligned;
+      return;
+    }
+    const actions = document.createElement('div');
+    actions.className = 'theory-code__actions';
     const btn = document.createElement('button');
     btn.type = 'button';
+    btn.className = 'theory-code__run';
     btn.textContent = 'В интерпретатор';
-    btn.style.cssText = 'background:#164e63;color:#cffafe;border:0;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;font-family:sans-serif;font-style:normal;';
-    btn.addEventListener('click', () => openPlaygroundWithCode(navigate, code));
-    bar.appendChild(label);
-    bar.appendChild(btn);
-    pre.parentNode.insertBefore(wrap, pre);
-    wrap.appendChild(bar);
-    pre.style.cssText = 'margin:0;padding:12px 14px;background:#0f172a;color:#e2e8f0;font-family:Consolas,monospace;font-style:normal;white-space:pre-wrap;font-size:13px;line-height:1.5;overflow-x:auto;';
-    wrap.appendChild(pre);
+    btn.addEventListener('click', () => openPlaygroundWithCode(navigate, original));
+    actions.appendChild(btn);
+    wrap.appendChild(actions);
   });
 }
 
