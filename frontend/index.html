@@ -555,10 +555,18 @@
     line-height: 1.65; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
   .theory-content pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
-  .theory-content .theory-code { margin: 1.15rem 0; }
+  .theory-content .theory-code {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    margin: 1.15rem 0;
+  }
   .theory-content .theory-code pre {
+    order: 1;
+    width: 100%;
+    box-sizing: border-box;
     margin: 0;
-    padding: 16px 18px;
+    padding: 16px;
     border-radius: 12px;
     background: #0B1226;
     color: #E2E8F0;
@@ -584,7 +592,9 @@
   .theory-code__actions {
     display: flex;
     justify-content: flex-start;
-    margin-top: 8px;
+    order: 2;
+    position: static;
+    margin-top: 10px;
   }
   .theory-code__run {
     height: 32px;
@@ -841,8 +851,8 @@
 <!-- WHITEBOARD_ASSETS_END -->
 
 <script type="text/babel" src="src/shared.jsx"></script>
-<script type="text/babel" src="src/theory-blocks.jsx"></script>
-<script type="text/babel" src="src/code-editor.jsx"></script>
+<script type="text/babel" src="src/theory-blocks.jsx?v=20261130b"></script>
+<script type="text/babel" src="src/code-editor.jsx?v=20261130b"></script>
 <script type="text/babel" src="src/landing.jsx"></script>
 <script type="text/babel" src="src/catalog.jsx"></script>
 <script type="text/babel" src="src/problem.jsx"></script>

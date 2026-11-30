@@ -262,10 +262,65 @@ function alignedColumnOutput(text) {
   return rows.map((row) => row.map((cell, index) => cell.padEnd(widths[index], ' ')).join('  ')).join('\n');
 }
 
+function plainBlockText(node) {
+  return String(node?.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
+function isOldCodeChrome(node) {
+  if (!node || node.nodeType !== 1 || node.tagName === 'PRE') return false;
+  if (node.classList.contains('theory-code') || node.classList.contains('theory-code__actions')) return false;
+  if (node.querySelector('pre, .theory-code, p, h1, h2, h3, li, table, img')) return false;
+  const compact = plainBlockText(node).replace(/\s+/g, '').toLowerCase();
+  return compact === 'python' || compact === 'винтерпретатор' || compact === 'pythonвинтерпретатор';
+}
+
+function theoryCodeIsClean(pre) {
+  const wrap = pre.parentElement;
+  if (!wrap || !wrap.classList.contains('theory-code')) return false;
+  if (pre.dataset.playgroundReady !== '1') return false;
+  const kids = Array.from(wrap.children);
+  if (kids[0] !== pre) return false;
+  if (wrap.classList.contains('theory-code--output')) return kids.length === 1;
+  return kids.length === 2 && kids[1].classList.contains('theory-code__actions');
+}
+
+function unwrapTheoryCode(pre) {
+  const wrap = pre.closest('.theory-code');
+  if (!wrap || !wrap.parentNode) return;
+  wrap.parentNode.insertBefore(pre, wrap);
+  wrap.remove();
+}
+
+function stripCodeChrome(pre) {
+  let parent = pre.parentElement;
+  for (let i = 0; i < 4 && parent && parent !== document.body; i += 1) {
+    const kids = Array.from(parent.children).filter((child) => child !== pre && !child.contains(pre));
+    const chrome = kids.filter(isOldCodeChrome);
+    if (!chrome.length) break;
+    chrome.forEach((node) => node.remove());
+    if (
+      parent.childElementCount === 1
+      && parent.firstElementChild === pre
+      && parent.parentNode
+      && !parent.classList.contains('theory-content')
+    ) {
+      const next = parent.parentElement;
+      parent.parentNode.insertBefore(pre, parent);
+      parent.remove();
+      parent = next;
+      continue;
+    }
+    break;
+  }
+  pre.style.cssText = '';
+}
+
 function enhancePythonBlocks(root, navigate) {
   if (!root || !root.querySelectorAll) return;
   root.querySelectorAll('pre').forEach((pre) => {
-    if (pre.dataset.playgroundReady === '1' || pre.closest('.theory-code')) return;
+    if (theoryCodeIsClean(pre)) return;
+    unwrapTheoryCode(pre);
+    stripCodeChrome(pre);
     const original = String(pre.innerText || '').replace(/\u00a0/g, ' ').replace(/\s+$/g, '');
     if (!original.trim()) return;
     pre.dataset.playgroundReady = '1';
