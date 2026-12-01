@@ -137,8 +137,8 @@ class TestSolutionVideoGate:
 
 
 @pytest.mark.django_db
-class TestMentorChatGate:
-    def test_student_without_pro_blocked(self, student, mentor):
+class TestMentorChatAccess:
+    def test_student_without_pro_can_open(self, student, mentor):
         course = Course.objects.create(
             title="Chat course",
             slug="sub-chat",
@@ -146,15 +146,13 @@ class TestMentorChatGate:
             mentor=mentor,
             is_active=True,
         )
-        enroll_user(student, course)
         client = APIClient()
         client.force_authenticate(user=student)
         resp = client.get(
             "/api/communication/chat/threads/open/",
             {"course": str(course.public_id)},
         )
-        assert resp.status_code == status.HTTP_403_FORBIDDEN
-        assert "Про" in str(resp.data)
+        assert resp.status_code == status.HTTP_200_OK
 
     def test_student_with_pro_can_open(self, student, mentor):
         course = Course.objects.create(

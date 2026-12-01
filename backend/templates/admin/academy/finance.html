@@ -1,0 +1,158 @@
+{% extends "admin/academy/shell.html" %}
+{% load l10n static %}
+
+{% block academy_content %}
+<header class="ba-heading">
+  <div>
+    <h1>Занятия и финансы</h1>
+    <p class="ba-heading-meta">
+      <span class="ba-source{% if use_ice %} is-ice{% endif %}"><i></i>{% if use_ice %}Pivovarov ICE{% else %}Касса Academy{% endif %}</span>
+      <span title="Часовой пояс {{ finance_timezone }}">{{ finance_period.label }}</span>
+    </p>
+  </div>
+  <div class="ba-heading-actions ba-finance-controls">
+    {% if teachers %}
+      <form class="ba-teacher-form" method="get" action="{% url 'academy_admin_finance' %}">
+        <input type="hidden" name="period" value="{{ finance_period.mode }}">
+        <input type="hidden" name="offset" value="{{ finance_period.offset|unlocalize }}">
+        <label class="ba-sr-only" for="academy-teacher">Преподаватель</label>
+        <select id="academy-teacher" name="mentor" data-submit-select>
+          {% for item in teachers %}
+            <option value="{{ item.public_id }}" {% if item == teacher %}selected{% endif %}>
+              {% if item.first_name or item.last_name %}{{ item.first_name }} {{ item.last_name }}{% else %}{{ item }}{% endif %}
+              {% if item == request.user %} · вы{% endif %}
+            </option>
+          {% endfor %}
+        </select>
+        <button class="ba-button" type="submit" data-select-submit>Открыть</button>
+      </form>
+    {% endif %}
+    <div class="ba-period-navigation">
+      {% if finance_period.modes|length > 1 %}
+        <nav class="ba-segments" aria-label="Масштаб периода">
+          {% for mode in finance_period.modes %}
+            <a href="{{ mode.url }}" {% if mode.selected %}aria-current="true"{% endif %}>{{ mode.label }}</a>
+          {% endfor %}
+        </nav>
+      {% endif %}
+      <nav class="ba-steppers" aria-label="Листание периода">
+        {% if finance_period.previous %}
+          <a class="ba-icon-button" href="{{ finance_period.previous }}" aria-label="Предыдущий период">
+            <svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#chevron_left"></use></svg>
+          </a>
+        {% endif %}
+        {% if finance_period.next %}
+          <a class="ba-icon-button" href="{{ finance_period.next }}" aria-label="Следующий период">
+            <svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#chevron_right"></use></svg>
+          </a>
+        {% else %}
+          <button class="ba-icon-button" type="button" disabled aria-label="Текущий период">
+            <svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#chevron_right"></use></svg>
+          </button>
+        {% endif %}
+      </nav>
+    </div>
+  </div>
+</header>
+
+{% if failure %}
+  <section class="ba-panel ba-state" aria-labelledby="finance-error">
+    <svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#cloud_off"></use></svg>
+    <h2 id="finance-error">{{ failure }}</h2>
+    <a class="ba-button" href="{{ request.get_full_path }}">Повторить</a>
+  </section>
+{% elif finance %}
+  <div class="ba-upper">
+    <section class="ba-panel ba-hero ba-finance-hero" aria-labelledby="money-heading">
+      <div class="ba-hero-top">
+        <div>
+          <h2 id="money-heading">{% if finance.has_share %}Расчётная доля в оплатах{% else %}Получено{% endif %}</h2>
+          <div class="ba-hero-metric"><strong>{{ finance.received }}</strong></div>
+          <p>
+            {% if finance.has_share %}Всего оплат учеников {{ finance.gross_received }}
+            {% elif use_ice %}Общая сумма оплат · доля преподавателя недоступна
+            {% else %}Оплаты учеников за месяц{% endif %}
+          </p>
+        </div>
+        <span class="ba-icon-tile ba-hero-icon"><svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#account_balance_wallet"></use></svg></span>
+      </div>
+      {% include "admin/academy/chart.html" with chart=finance.chart %}
+    </section>
+
+    <section class="ba-panel ba-attention" aria-labelledby="claims-heading">
+      <div class="ba-panel-heading">
+        <span class="ba-icon-tile is-amber"><svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#receipt_long"></use></svg></span>
+        <div><h2 id="claims-heading">Заявки на оплату</h2><p>Ожидают решения сейчас</p></div>
+      </div>
+      {% for row in finance.claims|slice:":5" %}
+        {% if row.url %}<a class="ba-finance-row" href="{{ row.url }}">{% else %}<div class="ba-finance-row">{% endif %}
+          <span>{{ row.name }}</span><strong>{{ row.amount }}</strong>
+          {% if row.url %}<svg class="ba-icon ba-chevron" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#chevron_right"></use></svg>{% endif %}
+        {% if row.url %}</a>{% else %}</div>{% endif %}
+      {% empty %}
+        <p class="ba-empty">Новых заявок нет.</p>
+      {% endfor %}
+      {% if finance_action_url %}
+        <a class="ba-finance-jump" href="{{ finance_action_url }}">
+          <span class="ba-icon-tile"><svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#{% if use_ice %}send{% else %}receipt_long{% endif %}"></use></svg></span>
+          <span><strong>{% if use_ice %}Открыть бота ICE{% else %}Все заявки{% endif %}</strong></span>
+          <svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#arrow_outward"></use></svg>
+        </a>
+      {% endif %}
+    </section>
+  </div>
+
+  <section class="ba-kpis ba-finance-kpis" aria-label="Суммы и занятия">
+    <div class="ba-panel ba-kpi">
+      <span class="ba-icon-tile"><svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#receipt"></use></svg></span>
+      <div class="ba-kpi-metric"><strong>{{ finance.charged }}</strong></div>
+      <h2>{% if finance.has_share %}Доля в начислениях{% else %}Начислено{% endif %}</h2>
+      {% if finance.has_share %}<p>Всего начислено {{ finance.gross_charged }}</p>{% endif %}
+    </div>
+    <div class="ba-panel ba-kpi">
+      <span class="ba-icon-tile is-amber"><svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#show_chart"></use></svg></span>
+      <div class="ba-kpi-metric"><strong>{{ finance.forecast }}</strong></div>
+      <h2>Прогноз до конца периода</h2>
+      <p>По подтверждённым будущим занятиям</p>
+    </div>
+    <div class="ba-panel ba-kpi">
+      <span class="ba-icon-tile"><svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#event_available"></use></svg></span>
+      <div class="ba-kpi-metric"><strong>{{ finance.completed }}</strong></div>
+      <h2>Проведено занятий</h2>
+      <p>{{ finance.cancelled }} отменено · {{ finance.no_show }} неявок</p>
+    </div>
+  </section>
+
+  <div class="ba-lower">
+    <section class="ba-panel" aria-labelledby="students-heading">
+      <div class="ba-panel-heading">
+        <span class="ba-icon-tile"><svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#group"></use></svg></span>
+        <div><h2 id="students-heading">По ученикам</h2><p>{% if finance.has_share %}Доля преподавателя за период{% else %}Движение денег за период{% endif %}</p></div>
+      </div>
+      {% if finance.students %}
+        <div class="ba-table-wrap">
+          <table class="ba-table">
+            <thead><tr><th scope="col">Ученик</th><th scope="col">Начислено</th><th scope="col">Получено</th></tr></thead>
+            <tbody>{% for row in finance.students %}
+              <tr><th scope="row">{{ row.name }}</th><td>{{ row.charged }}</td><td>{{ row.received }}</td></tr>
+            {% endfor %}</tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="ba-empty">За этот период операций нет.</p>
+      {% endif %}
+    </section>
+    <section class="ba-panel" aria-labelledby="debts-heading">
+      <div class="ba-panel-heading">
+        <span class="ba-icon-tile is-rose"><svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#payments"></use></svg></span>
+        <div><h2 id="debts-heading">Задолженность</h2><p>Баланс на сейчас</p></div>
+      </div>
+      {% for row in finance.debts %}
+        <div class="ba-finance-row"><span>{{ row.name }}</span><strong>{{ row.amount }}</strong></div>
+      {% empty %}
+        <p class="ba-empty">Задолженностей нет.</p>
+      {% endfor %}
+    </section>
+  </div>
+{% endif %}
+{% endblock %}

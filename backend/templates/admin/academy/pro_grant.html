@@ -1,0 +1,22 @@
+{% extends "admin/base.html" %}
+{% block extrahead %}{{ form.media }}{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+{% block content_title %}{% endblock %}
+{% block content %}
+<header class="ba-heading">
+  <div><h1>Выдать Pro</h1><p>Если подписка уже действует, срок прибавится к текущей дате окончания.</p></div>
+  {% if access_url %}<a class="ba-button" href="{{ access_url }}">Все выдачи</a>{% endif %}
+</header>
+<form method="post" class="ba-panel ba-grant-form">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  {% for field in form %}
+    <div class="ba-grant-field">
+      {{ field.label_tag }}
+      {{ field }}
+      {{ field.errors }}
+    </div>
+  {% endfor %}
+  <button class="ba-button" type="submit">Выдать или продлить Pro</button>
+</form>
+{% endblock %}

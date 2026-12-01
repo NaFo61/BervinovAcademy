@@ -78,7 +78,7 @@ function ProPage({ navigate }) {
             </h1>
             <p className="mt-4 text-lg text-ink/65 max-w-2xl leading-relaxed">
               {plan.description
-                || 'Чат с ментором, видео-разборы эталонных решений и созвоны. Курсы при этом остаются бесплатными.'}
+                || 'Видео-разборы эталонных решений и созвоны. Курсы и сообщения доступны всем ученикам.'}
             </p>
           </M.div>
         </div>
@@ -90,8 +90,7 @@ function ProPage({ navigate }) {
             <div key={f.code}
               className="rounded-2xl bg-white ring-1 ring-black/[0.05] shadow-soft p-5">
               <div className="w-10 h-10 rounded-xl bg-violet-500/10 text-violet-700 flex items-center justify-center mb-3">
-                {f.code === 'mentor_chat' ? <I.Chat className="w-5 h-5"/>
-                  : f.code === 'conference' ? <I.Video className="w-5 h-5"/>
+                {f.code === 'conference' ? <I.Video className="w-5 h-5"/>
                     : <I.Play className="w-5 h-5"/>}
               </div>
               <div className="font-bold text-[15px]">{f.title}</div>

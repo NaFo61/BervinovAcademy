@@ -1,10 +1,9 @@
 from django.contrib import admin
+from django.contrib.admin import ModelAdmin, display
 from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from exams.models import ExamAccessGrant, ExamAttempt, ExamFocusEvent
-from unfold.admin import ModelAdmin
-from unfold.decorators import display
 
 from content.admin import (
     CodingChallengeInline,
@@ -197,7 +196,7 @@ class ExamAdmin(ModelAdmin):
             "<ol style='margin:0;padding-left:1.25rem'>{}</ol>", "".join(rows)
         )
 
-    @display(description=_("Открыть"), label=True)
+    @display(description=_("Открыть"))
     def actions_column(self, obj):
 
         return _open_link(reverse("admin:content_exam_change", args=[obj.id]))

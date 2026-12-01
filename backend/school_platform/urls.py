@@ -9,6 +9,8 @@ from drf_spectacular.views import (
     SpectacularSwaggerView,
 )
 from rest_framework.permissions import IsAdminUser
+from school_platform.admin import operations as academy_operations
+from school_platform.admin import views as academy_admin
 
 
 def health_check(request):
@@ -28,6 +30,26 @@ _schema_permission = [IsAdminUser] if not settings.DEBUG else []
 urlpatterns = [
     path("", home_view, name="home"),
     path("i18n/", include("django.conf.urls.i18n")),
+    path(
+        "admin/analytics/",
+        admin.site.admin_view(academy_operations.analytics_view),
+        name="academy_admin_analytics",
+    ),
+    path(
+        "admin/pro/grant/",
+        admin.site.admin_view(academy_operations.pro_grant_view),
+        name="academy_admin_pro_grant",
+    ),
+    path(
+        "admin/activity/",
+        admin.site.admin_view(academy_admin.activity_view),
+        name="academy_admin_activity",
+    ),
+    path(
+        "admin/finance/",
+        admin.site.admin_view(academy_admin.finance_view),
+        name="academy_admin_finance",
+    ),
     path("admin/", admin.site.urls),
     path("health/", health_check, name="health"),
     path("api/", include("users.urls")),

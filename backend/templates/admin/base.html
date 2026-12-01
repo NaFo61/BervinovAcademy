@@ -1,0 +1,145 @@
+{% load i18n static %}
+{% get_current_language as LANGUAGE_CODE %}
+{% get_current_language_bidi as LANGUAGE_BIDI %}
+<!doctype html>
+<html lang="{{ LANGUAGE_CODE|default:'ru' }}" dir="{{ LANGUAGE_BIDI|yesno:'rtl,ltr,auto' }}" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <title>{% block title %}{{ title }} · Bervinov Academy{% endblock %}</title>
+  <link rel="icon" href="{% static 'img/logo.ico' %}">
+  <link rel="stylesheet" href="{% block stylesheet %}{% static 'admin/css/base.css' %}{% endblock %}">
+  {% if LANGUAGE_BIDI %}<link rel="stylesheet" href="{% static 'admin/css/rtl.css' %}">{% endif %}
+  {% block extrastyle %}{% endblock %}
+  {% block extrahead %}{% endblock %}
+  {% block responsive %}
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="{% static 'admin/css/responsive.css' %}">
+    {% if LANGUAGE_BIDI %}<link rel="stylesheet" href="{% static 'admin/css/responsive_rtl.css' %}">{% endif %}
+  {% endblock %}
+  <link rel="stylesheet" href="{% static 'admin/css/index.css' %}">
+  <script src="{% static 'admin/js/index.js' %}" defer></script>
+  {% block blockbots %}<meta name="robots" content="NONE,NOARCHIVE">{% endblock %}
+</head>
+<body class="ba-body{% if is_popup %} popup{% endif %} {% block bodyclass %}{% endblock %}"
+      data-admin-utc-offset="{% now 'Z' %}">
+<a class="ba-skip" href="#content-start">К содержимому</a>
+{% if has_permission and not is_popup %}
+  <div class="ba-shell">
+    <aside class="ba-rail" aria-label="Навигация администратора">
+    <a class="ba-mark" href="{% url 'admin:index' %}" aria-label="Обзор Bervinov Academy">
+      <svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#school"></use></svg>
+    </a>
+    <nav class="ba-rail-nav" aria-label="Рабочие разделы">
+      {% for link in dashboard_nav %}
+        <a class="ba-rail-link{% if link.key == dashboard_section %} is-current{% endif %}"
+           href="{{ link.url }}" {% if link.key == dashboard_section %}aria-current="page"{% endif %}>
+          <svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#{{ link.icon }}"></use></svg>
+          <span class="ba-rail-label">{{ link.label }}</span>
+        </a>
+      {% endfor %}
+    </nav>
+    <div class="ba-rail-bottom">
+      <button class="ba-rail-link" type="button" data-dialog-open="academy-sections" aria-haspopup="dialog">
+        <svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#apps"></use></svg>
+        <span class="ba-rail-label">Все разделы</span>
+      </button>
+    </div>
+  </aside>
+    <div class="ba-workspace">
+      <header class="ba-topbar">
+      <a href="{% url 'admin:index' %}" class="ba-brand">Bervinov <span>Academy</span></a>
+      <div class="ba-top-actions">
+        <a class="ba-site-link" href="{{ site_url|default:'/' }}">
+          <span>На сайт</span>
+          <svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#north_east"></use></svg>
+        </a>
+        <button type="button" class="ba-avatar" data-dialog-open="academy-account" aria-haspopup="dialog" aria-label="Меню профиля">
+          {{ request.user.first_name|default:request.user.email|first|upper|default:"A" }}
+        </button>
+      </div>
+    </header>
+{% else %}
+  <div class="ba-standalone">
+    <div class="ba-workspace">
+      {% if not is_popup %}
+        <header class="ba-topbar">
+          <a class="ba-brand" href="{% url 'admin:index' %}">Bervinov <span>Academy</span></a>
+          <a class="ba-site-link" href="{{ site_url|default:'/' }}">На сайт ↗</a>
+        </header>
+      {% endif %}
+{% endif %}
+  <main id="content-start" class="ba-main" tabindex="-1">
+    {% if not is_popup %}
+      {% block nav-breadcrumbs %}
+        <nav class="ba-crumbs" aria-label="{% translate 'Breadcrumbs' %}">
+          {% block breadcrumbs %}
+            <div class="breadcrumbs"><a href="{% url 'admin:index' %}">Обзор</a>{% if title %} › {{ title }}{% endif %}</div>
+          {% endblock %}
+        </nav>
+      {% endblock %}
+    {% endif %}
+    {% block messages %}
+      {% if messages %}
+        <ul class="messagelist">{% for message in messages %}<li{% if message.tags %} class="{{ message.tags }}"{% endif %}>{{ message|capfirst }}</li>{% endfor %}</ul>
+      {% endif %}
+    {% endblock %}
+    <div id="content" class="{% block coltype %}colM{% endblock %}">
+      {% block pretitle %}{% endblock %}
+      {% block content_title %}{% if title %}<h1>{{ title }}</h1>{% endif %}{% endblock %}
+      {% block content_subtitle %}{% if subtitle %}<h2>{{ subtitle }}</h2>{% endif %}{% endblock %}
+      {% block content %}{% block object-tools %}{% endblock %}{{ content }}{% endblock %}
+      {% block sidebar %}{% endblock %}
+    </div>
+    {% block footer %}{% endblock %}
+  </main>
+  </div>
+</div>
+
+{% if has_permission and not is_popup %}
+<dialog id="academy-sections" class="ba-drawer" aria-labelledby="academy-sections-title">
+  <div class="ba-drawer-head">
+    <h2 id="academy-sections-title">Все разделы</h2>
+    <form method="dialog">
+      <button class="ba-icon-button" type="submit" aria-label="Закрыть">
+        <svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#close"></use></svg>
+      </button>
+    </form>
+  </div>
+  <input class="ba-search" data-section-search type="search" placeholder="Найти раздел" aria-label="Найти раздел" autofocus>
+  <p class="ba-empty" data-section-empty hidden>Подходящих разделов нет.</p>
+  {% for app in available_apps %}
+    <section class="ba-app-group">
+      <h3>{{ app.name }}</h3>
+      {% for model in app.models %}
+        {% if model.admin_url %}
+          <a class="ba-detail-link" href="{{ model.admin_url }}" data-section-link>
+            {{ model.name }}
+            <svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#arrow_outward"></use></svg>
+          </a>
+        {% endif %}
+      {% endfor %}
+    </section>
+  {% endfor %}
+</dialog>
+
+<dialog id="academy-account" class="ba-drawer" aria-labelledby="academy-account-title">
+  <div class="ba-drawer-head">
+    <h2 id="academy-account-title">Профиль</h2>
+    <form method="dialog">
+      <button class="ba-icon-button" type="submit" aria-label="Закрыть">
+        <svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#close"></use></svg>
+      </button>
+    </form>
+  </div>
+  <p class="ba-drawer-note">{{ request.user }}</p>
+  {% if request.user.has_usable_password %}
+    <a class="ba-detail-link" href="{% url 'admin:password_change' %}">Сменить пароль</a>
+  {% endif %}
+  <form method="post" action="{% url 'admin:logout' %}">
+    {% csrf_token %}
+    <button class="ba-button" type="submit">Выйти</button>
+  </form>
+</dialog>
+{% endif %}
+</body>
+</html>

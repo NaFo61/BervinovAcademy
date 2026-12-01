@@ -1,0 +1,5 @@
+<nav class="ba-segments" aria-label="Период обзора">
+  {% for days in period_choices %}
+    <a href="?days={{ days }}" {% if days == period.days %}aria-current="true"{% endif %}>{{ days }} дней</a>
+  {% endfor %}
+</nav>

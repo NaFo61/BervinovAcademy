@@ -1,9 +1,8 @@
 from typing import Any
 
 from django.contrib import admin
+from django.contrib.admin import ModelAdmin, action
 from django.utils.translation import gettext_lazy as _
-from unfold.admin import ModelAdmin
-from unfold.decorators import action
 
 from translations.models import TranslationMemory
 

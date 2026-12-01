@@ -1,6 +1,6 @@
 from django.contrib import admin, messages
+from django.contrib.admin import ModelAdmin, TabularInline
 from django.utils.translation import gettext_lazy as _
-from unfold.admin import ModelAdmin, TabularInline
 
 from .models import Entitlement, Plan, PromoCode, PromoRedemption
 
@@ -36,6 +36,12 @@ class EntitlementAdmin(ModelAdmin):
     autocomplete_fields = ("user", "plan", "granted_by")
     readonly_fields = ("public_id",)
     actions = ("revoke_selected",)
+
+    def lookup_allowed(self, lookup, value):
+        return lookup in {
+            "plan__code",
+            "plan__is_active",
+        } or super().lookup_allowed(lookup, value)
 
     @admin.action(description=_("Отозвать выбранные выдачи"))
     def revoke_selected(self, request, queryset):

@@ -1,0 +1,30 @@
+{% load static %}
+{% if chart %}
+  <div class="ba-legend" aria-hidden="true">
+    {% for item in chart.series %}
+      <span><i class="ba-series-dot is-{{ item.color }}"></i>{{ item.label }}</span>
+    {% endfor %}
+  </div>
+  {% if chart.empty %}
+    <div class="ba-chart-empty">
+      <svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#monitoring"></use></svg>
+      <p>За этот период данных пока нет.</p>
+    </div>
+  {% else %}
+    <div class="ba-chart"><canvas data-academy-chart aria-hidden="true"></canvas></div>
+    <details class="ba-chart-data" open>
+      <summary>Значения графика</summary>
+      <div class="ba-table-wrap">
+        <table class="ba-table">
+          <thead><tr><th scope="col">Дата</th>{% for item in chart.series %}<th scope="col">{{ item.label }}</th>{% endfor %}</tr></thead>
+          <tbody>
+          {% for label, values in chart.rows %}
+            <tr><th scope="row">{{ label }}</th>{% for value in values %}<td>{{ value }}</td>{% endfor %}</tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    {{ chart|json_script:"academy-chart-data" }}
+  {% endif %}
+{% endif %}

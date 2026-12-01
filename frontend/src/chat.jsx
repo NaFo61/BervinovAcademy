@@ -284,8 +284,57 @@ function ChatThreadView({ thread, onBack, compact = false, embedded = false, inC
     <ForwardModal open={!!forwardMsg} threads={threads} currentThreadId={thread?.public_id} busy={forwardBusy} onClose={() => setForwardMsg(null)} onPick={forwardTo} />
   </div>;
 }
+
+function ChatContacts({ onPick }) {
+  const [query, setQuery] = React.useState('');
+  const [page, setPage] = React.useState(1);
+  const [state, setState] = React.useState({ loading: true, rows: [] });
+
+  React.useEffect(() => {
+    let cancelled = false;
+    setState({ loading: true, rows: [] });
+    const timer = setTimeout(async () => {
+      try {
+        const q = new URLSearchParams({ q: query.trim(), page });
+        const data = await window.fetchApiJson(`/api/communication/chat/threads/contacts/?${q}`, { auth: true });
+        if (!cancelled) setState({ rows: data.results || [], next: Boolean(data.next) });
+      } catch (e) {
+        if (!cancelled) setState({ rows: [], error: e.message || 'Не удалось загрузить контакты.' });
+      }
+    }, query ? 240 : 0);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [query, page]);
+
+  return <section className="space-y-2 bg-sky-50 px-4 py-3" aria-label="Команда Академии">
+    <label className="block text-xs font-semibold text-sky-900">
+      Поиск команды
+      <input autoFocus type="search" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }}
+        placeholder="Имя или фамилия" className="mt-1 h-9 w-full rounded-lg bg-white px-2 ring-1 ring-sky-200" />
+    </label>
+    {state.loading && <p role="status" className="text-xs text-ink/60">Загрузка…</p>}
+    {state.error && <p role="alert" className="text-xs text-red-700">{state.error}</p>}
+    {!state.loading && !state.error && !state.rows.length && <p className="text-xs text-ink/60">Контакты не найдены.</p>}
+    <ul className="max-h-64 space-y-1 overflow-y-auto">
+      {state.rows.map((person) => <li key={person.public_id}>
+        <button type="button" onClick={() => onPick(person.public_id)}
+          className="flex w-full items-center gap-2 rounded-xl bg-white px-2 py-2 text-left hover:bg-sky-100">
+          <ChatAvatar user={person} size="sm" />
+          <span className="min-w-0">
+            <strong className="block truncate text-xs">{chatParticipantName(person)}</strong>
+            <span className="text-[11px] text-ink/60">{person.role === 'admin' ? 'Администратор' : 'Ментор'}</span>
+          </span>
+        </button>
+      </li>)}
+    </ul>
+    {(page > 1 || state.next) && <div className="flex justify-between gap-2 text-xs font-semibold text-sky-800">
+      <button type="button" disabled={page === 1 || state.loading} onClick={() => setPage(page - 1)}>Назад</button>
+      <button type="button" disabled={!state.next || state.loading} onClick={() => setPage(page + 1)}>Дальше</button>
+    </div>}
+  </section>;
+}
 function MessagesPage({ navigate, hashParams }) {
   const WhiteboardPreviewModal = window.WhiteboardPreviewModal; const LessonSummaryModal = window.LessonSummaryModal; const [previewConfId, setPreviewConfId] = React.useState(null); const [summaryConfId, setSummaryConfId] = React.useState(null); const [threads, setThreads] = React.useState([]); const [activeThread, setActiveThread] = React.useState(null); const [loading, setLoading] = React.useState(true); const [error, setError] = React.useState(''); const [threadSearch, setThreadSearch] = React.useState('');
+  const [showContacts, setShowContacts] = React.useState(() => hashParams?.get('contacts') === '1');
   const targetUser = hashParams?.get('user') || null; const targetCourse = hashParams?.get('course') || null; const token = window.getAccessToken();
   const loadThreads = React.useCallback(async () => { setLoading(true); setError(''); try { const data = await window.fetchApiJson('/api/communication/chat/threads/', { auth: true }); setThreads(Array.isArray(data) ? data : data.results || []); } catch (e) { setError(e.message || 'Не удалось загрузить диалоги'); } finally { setLoading(false); } }, []);
   const openTarget = React.useCallback(async () => { if (!targetUser && !targetCourse) return; setError(''); try { const qs = targetUser ? `user=${encodeURIComponent(targetUser)}` : `course=${encodeURIComponent(targetCourse)}`; const thread = await window.fetchApiJson(`/api/communication/chat/threads/open/?${qs}`, { auth: true }); setActiveThread(thread); setThreads((old) => [thread, ...old.filter((t) => t.public_id !== thread.public_id)]); } catch (e) { setError(e.message || 'Не удалось открыть диалог'); } }, [targetUser, targetCourse]);
@@ -295,13 +344,20 @@ function MessagesPage({ navigate, hashParams }) {
   const filtered = React.useMemo(() => { const q = threadSearch.trim().toLowerCase(); return q ? threads.filter((t) => chatParticipantName(t.other_participant).toLowerCase().includes(q) || (t.last_message_preview || '').toLowerCase().includes(q)) : threads; }, [threads, threadSearch]);
   if (!token) return <div className="mx-auto max-w-md px-5 py-20 text-center"><div className="text-2xl font-bold">Нужен вход</div><button type="button" onClick={() => navigate(Routes.AUTH)} className="btn-grad mt-6 h-11 rounded-xl px-6 text-sm font-semibold text-white">Войти</button></div>;
   const onMobileThread = Boolean(activeThread);
+  const isStudent = window.parseJwtPayload(token)?.role === 'student';
+  const pickContact = (id) => {
+    setShowContacts(false);
+    if (targetUser === id) openTarget();
+    else window.openChatWithUser(navigate, id);
+  };
   return <div data-screen-label="Messages" className="min-h-[calc(100dvh-4rem)] bg-paper">{previewConfId && WhiteboardPreviewModal && <WhiteboardPreviewModal conferenceId={previewConfId} onClose={() => setPreviewConfId(null)} />}{summaryConfId && LessonSummaryModal && <LessonSummaryModal conferenceId={summaryConfId} onClose={() => setSummaryConfId(null)} />}
-    <header className="border-b border-black/[.04] bg-white py-3 sm:py-5"><div className="mx-auto flex max-w-6xl items-baseline justify-between px-4 sm:px-8"><div><h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">Сообщения</h1><p className="hidden text-sm text-ink/55 sm:block">Диалоги с ментором и учениками</p></div></div></header>
+    <header className="border-b border-black/[.04] bg-white py-3 sm:py-5"><div className="mx-auto flex max-w-6xl items-baseline justify-between px-4 sm:px-8"><div><h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">Сообщения</h1><p className="hidden text-sm text-ink/55 sm:block">Переписка с командой Академии</p></div></div></header>
     <main className="mx-auto max-w-6xl px-0 py-0 sm:px-5 sm:py-5">{error && <div className="mx-4 mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700 ring-1 ring-red-200 sm:mx-0">{error}</div>}<div className="grid min-h-[calc(100dvh-4rem)] overflow-hidden bg-white sm:min-h-[min(76vh,780px)] sm:rounded-2xl sm:shadow-soft sm:ring-1 sm:ring-black/[.04] md:grid-cols-[300px_minmax(0,1fr)]">
-      <aside className={`border-r border-black/[.06] ${onMobileThread ? 'hidden md:block' : 'block'}`}><div className="border-b border-black/[.06] px-4 py-3"><div className="mb-2 text-sm font-bold">Диалоги</div>{threads.length > 0 && <label className="flex h-9 items-center gap-2 rounded-lg bg-black/[.02] px-2 ring-1 ring-black/[.08]"><I.Search className="h-3.5 w-3.5 shrink-0 text-ink/40" /><input type="search" value={threadSearch} onChange={(e) => setThreadSearch(e.target.value)} placeholder="Поиск…" className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-ink/40" /></label>}</div>
-        {loading ? <div className="p-8 text-center text-sm text-ink/45">Загрузка…</div> : !threads.length ? <EmptyState title="Пока нет диалогов">Написать можно из курса или профиля ментора</EmptyState> : !filtered.length ? <EmptyState icon={I.Search} title="Ничего не найдено">Попробуйте другое имя.</EmptyState> : <ul className="max-h-[calc(100dvh-10rem)] divide-y divide-black/[.05] overflow-y-auto scrollbar-thin md:max-h-[min(72vh,700px)]">{filtered.map((thread) => { const unread = Number(thread.unread_count || 0); const active = activeThread?.public_id === thread.public_id; return <li key={thread.public_id}><button type="button" onClick={() => setActiveThread(thread)} className={`flex w-full gap-3 px-4 py-3 text-left transition hover:bg-black/[.02] ${active ? 'bg-violet-500/8' : ''}`}><ChatAvatar user={thread.other_participant} /><span className="min-w-0 flex-1"><span className="flex items-center gap-2"><b className="min-w-0 flex-1 truncate text-sm">{chatParticipantName(thread.other_participant)}</b><time className="shrink-0 text-[10px] text-ink/40">{formatRelativeListTime(thread.last_message_at)}</time></span><span className={`mt-0.5 block truncate text-xs ${unread ? 'font-semibold text-ink/80' : 'text-ink/45'}`}>{thread.last_message_preview || 'Нет сообщений'}</span></span>{unread > 0 && <span className="mt-1 grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-violet-600 px-1 text-[10px] font-bold text-white">{unread > 99 ? '99+' : unread}</span>}</button></li>; })}</ul>}
+      <aside className={`border-r border-black/[.06] ${onMobileThread ? 'hidden md:block' : 'block'}`}><div className="border-b border-black/[.06] px-4 py-3"><div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-sm font-bold">Диалоги</h2>{isStudent && <button type="button" aria-expanded={showContacts} onClick={() => setShowContacts(!showContacts)} className="rounded-lg bg-sky-50 px-2 py-1.5 text-xs font-bold text-sky-800 hover:bg-sky-100">Написать команде</button>}</div>{threads.length > 0 && <label className="flex h-9 items-center gap-2 rounded-lg bg-black/[.02] px-2 ring-1 ring-black/[.08]"><I.Search className="h-3.5 w-3.5 shrink-0 text-ink/40" /><input type="search" value={threadSearch} onChange={(e) => setThreadSearch(e.target.value)} placeholder="Поиск…" className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-ink/40" /></label>}</div>
+        {isStudent && showContacts && <ChatContacts onPick={pickContact} />}
+        {loading ? <div className="p-8 text-center text-sm text-ink/45">Загрузка…</div> : !threads.length ? <EmptyState title="Пока нет диалогов">Начните диалог или выберите существующий</EmptyState> : !filtered.length ? <EmptyState icon={I.Search} title="Ничего не найдено">Попробуйте другое имя.</EmptyState> : <ul className="max-h-[calc(100dvh-10rem)] divide-y divide-black/[.05] overflow-y-auto scrollbar-thin md:max-h-[min(72vh,700px)]">{filtered.map((thread) => { const unread = Number(thread.unread_count || 0); const active = activeThread?.public_id === thread.public_id; return <li key={thread.public_id}><button type="button" onClick={() => setActiveThread(thread)} className={`flex w-full gap-3 px-4 py-3 text-left transition hover:bg-black/[.02] ${active ? 'bg-violet-500/8' : ''}`}><ChatAvatar user={thread.other_participant} /><span className="min-w-0 flex-1"><span className="flex items-center gap-2"><b className="min-w-0 flex-1 truncate text-sm">{chatParticipantName(thread.other_participant)}</b><time className="shrink-0 text-[10px] text-ink/40">{formatRelativeListTime(thread.last_message_at)}</time></span><span className={`mt-0.5 block truncate text-xs ${unread ? 'font-semibold text-ink/80' : 'text-ink/45'}`}>{thread.last_message_preview || 'Нет сообщений'}</span></span>{unread > 0 && <span className="mt-1 grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-violet-600 px-1 text-[10px] font-bold text-white">{unread > 99 ? '99+' : unread}</span>}</button></li>; })}</ul>}
       </aside>
-      <section className={`min-h-0 ${onMobileThread ? 'block' : 'hidden md:block'}`}>{activeThread ? <ChatThreadView thread={activeThread} threads={threads} onBack={() => setActiveThread(null)} onThreadActivity={activity} onMarkedRead={() => activeThread?.public_id && markRead(activeThread.public_id)} navigate={navigate} onOpenWhiteboard={setPreviewConfId} onOpenLessonSummary={setSummaryConfId} /> : <div className="flex h-full min-h-[360px] items-center justify-center"><EmptyState title="Выберите диалог">Написать можно из курса или профиля ментора</EmptyState></div>}</section>
+      <section className={`min-h-0 ${onMobileThread ? 'block' : 'hidden md:block'}`}>{activeThread ? <ChatThreadView thread={activeThread} threads={threads} onBack={() => setActiveThread(null)} onThreadActivity={activity} onMarkedRead={() => activeThread?.public_id && markRead(activeThread.public_id)} navigate={navigate} onOpenWhiteboard={setPreviewConfId} onOpenLessonSummary={setSummaryConfId} /> : <div className="flex h-full min-h-[360px] items-center justify-center"><EmptyState title="Выберите диалог">Начните диалог или выберите существующий</EmptyState></div>}</section>
     </div></main>
   </div>;
 }

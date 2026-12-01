@@ -133,7 +133,8 @@ def test_finance_uses_ledger_and_does_not_invent_a_share():
 
 
 @pytest.mark.django_db
-def test_empty_month_says_so_and_dashboard_renders():
+def test_legacy_month_links_open_the_academy_admin(settings):
+    settings.ICE_DATABASE_URL = ""
     admin = User.objects.create_superuser(
         email="admin@academy.test",
         phone="+70000000999",
@@ -147,12 +148,13 @@ def test_empty_month_says_so_and_dashboard_renders():
     body = page.content.decode()
     assert page.status_code == 200
     assert "Учились за период" in body
-    assert "За этот период учёбы нет." in body
+    assert "За этот период данных пока нет." in body
+    assert page.context["period"].month == "2020-01"
 
-    finance = client.get("/admin/?view=finance&period=2020-01")
+    finance = client.get("/admin/?view=finance&period=2020-01", follow=True)
     text = finance.content.decode()
     assert finance.status_code == 200
     assert "Получено" in text
-    assert "Доля по источникам — образец" in text
-    assert "записанных занятий нет" in text
-    assert "За этот период сумм нет." in text
+    assert "Касса Academy" in text
+    assert "За этот период данных пока нет." in text
+    assert "2020" in finance.context["finance_period"]["label"]

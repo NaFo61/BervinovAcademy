@@ -3483,6 +3483,10 @@ function TopNav({ route, navigate }) {
                     Ментор
                   </button>
                 )}
+                {isAdmin && <a href="/admin/analytics/"
+                  className="flex h-11 items-center justify-center rounded-xl bg-sky-50 text-sm font-semibold text-sky-800 ring-1 ring-sky-200">
+                  Аналитика школы
+                </a>}
                 {(isMentor || lessonsEnabled) && (
                   <button
                     type="button"

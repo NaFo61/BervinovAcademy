@@ -1,9 +1,8 @@
 from django.contrib import admin, messages
+from django.contrib.admin import ModelAdmin, action, display
 from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
-from unfold.admin import ModelAdmin
-from unfold.decorators import action, display
 
 from progress.models import (
     CodeSubmission,
@@ -225,7 +224,7 @@ class UserAnswerRadioAdmin(ModelAdmin):
             )
         return format_html('<span style="color: #dc3545;">0</span>')
 
-    @display(description=_("Действия"), label=True)
+    @display(description=_("Действия"))
     def actions_column(self, obj):
         """Колонка с действиями"""
         return format_html(
@@ -611,7 +610,7 @@ class UserAnswerCheckBoxAdmin(ModelAdmin):
             )
         return format_html('<span style="color: #dc3545;">0</span>')
 
-    @display(description=_("Действия"), label=True)
+    @display(description=_("Действия"))
     def actions_column(self, obj):
         """Колонка с действиями"""
         return format_html(

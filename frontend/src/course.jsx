@@ -509,58 +509,20 @@ function CourseSidebar({ course, navigate, totalLessons, totalQuizzes, totalHour
             <div className="text-xs text-ink/55 mt-0.5">Ответственный за курс</div>
           </div>
         </div>
-        {enrollment && (
-          <ProMentorButton course={course} navigate={navigate} />
-        )}
+        <CourseMentorContact course={course} navigate={navigate} />
       </M.div>
       )}
     </div>
   );
 }
 
-function ProMentorButton({ course, navigate }) {
-  const [isPro, setIsPro] = React.useState(null);
-
-  React.useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const me = await window.apiJson('/api/users/me/', { auth: true });
-        if (!cancelled) setIsPro(!!me?.subscription?.is_pro);
-      } catch (_) {
-        if (!cancelled) setIsPro(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, []);
-
-  if (isPro === null) {
-    return (
-      <button type="button" disabled
-        className="w-full h-10 rounded-xl bg-black/[0.04] text-ink/40 text-sm font-semibold">
-        Загрузка…
-      </button>
-    );
-  }
-
-  if (!isPro) {
-    return (
-      <div className="rounded-xl ring-1 ring-amber-200/80 bg-amber-50/70 p-3">
-        <p className="text-[13px] font-semibold text-ink">Чат с ментором — тариф Про</p>
-        <p className="text-[12px] text-ink/55 mt-1 leading-relaxed">
-          Курсы бесплатные. Про даёт чат с ментором, видео-разборы и созвоны.
-        </p>
-        <button type="button" onClick={() => navigate(window.Routes.PRO)}
-          className="mt-3 h-9 px-3 rounded-lg btn-grad text-white text-xs font-semibold">
-          Что входит в Про
-        </button>
-      </div>
-    );
-  }
-
+function CourseMentorContact({ course, navigate }) {
   return (
     <button type="button"
-      onClick={() => window.openChatWithCourse(navigate, course.public_id || course.publicId)}
+      onClick={() => {
+        if (window.getAccessToken()) window.openChatWithCourse(navigate, course.public_id || course.publicId);
+        else navigate(window.Routes.AUTH);
+      }}
       className="w-full h-10 rounded-xl btn-grad text-white text-sm font-semibold">
       Написать ментору
     </button>

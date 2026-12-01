@@ -10,37 +10,45 @@ from tutoring.ice.db import ice_cursor
 from tutoring.services import TutoringError
 
 
+def _pending_claims(cur, tutor_id: int, limit: int | None) -> list:
+    cur.execute(
+        """
+        SELECT pc.id, pc.amount_kop, pc.status::text AS status,
+               pc.created_at, s.id AS student_id, s.display_name
+        FROM payment_claims pc
+        JOIN students s ON s.id = pc.student_id
+        WHERE s.tutor_id = %s AND pc.status::text = 'pending'
+        ORDER BY pc.created_at DESC, pc.id DESC
+        LIMIT %s
+        """,
+        (tutor_id, limit),
+    )
+    return [
+        {
+            "public_id": str(row["id"]),
+            "amount_kop": int(row["amount_kop"]),
+            "status": row["status"],
+            "created_at": (
+                row["created_at"].isoformat() if row["created_at"] else None
+            ),
+            "student": {
+                "public_id": str(row["student_id"]),
+                "name": row["display_name"],
+            },
+            "source": "ice",
+        }
+        for row in cur.fetchall()
+    ]
+
+
+def ice_pending_claims(*, tutor_id: int, limit: int) -> list:
+    with ice_cursor(read_only=True) as cur:
+        return _pending_claims(cur, tutor_id, limit)
+
+
 def ice_pending_and_debtors(*, tutor_id: int) -> dict:
     with ice_cursor() as cur:
-        cur.execute(
-            """
-            SELECT pc.id, pc.amount_kop, pc.status::text AS status,
-                   pc.created_at, s.id AS student_id, s.display_name
-            FROM payment_claims pc
-            JOIN students s ON s.id = pc.student_id
-            WHERE s.tutor_id = %s AND pc.status::text = 'pending'
-            ORDER BY pc.created_at DESC
-            """,
-            (tutor_id,),
-        )
-        pending = [
-            {
-                "public_id": str(row["id"]),
-                "amount_kop": int(row["amount_kop"]),
-                "status": row["status"],
-                "created_at": (
-                    row["created_at"].isoformat()
-                    if row["created_at"]
-                    else None
-                ),
-                "student": {
-                    "public_id": str(row["student_id"]),
-                    "name": row["display_name"],
-                },
-                "source": "ice",
-            }
-            for row in cur.fetchall()
-        ]
+        pending = _pending_claims(cur, tutor_id, None)
 
         cur.execute(
             """

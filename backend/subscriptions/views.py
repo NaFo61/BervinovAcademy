@@ -7,6 +7,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .models import FEATURE_MENTOR_CHAT
 from .services import (
     PromoRedeemError,
     ensure_pro_plan,
@@ -15,10 +16,6 @@ from .services import (
 )
 
 FEATURE_COPY = {
-    "mentor_chat": {
-        "title": "Чат с ментором",
-        "blurb": "Пишите ментору курса, задавайте вопросы по заданиям.",
-    },
     "solution_video": {
         "title": "Видео-разборы",
         "blurb": "Эталонный текст доступен всем; видео с объяснением — в Про.",
@@ -37,6 +34,8 @@ class ProPlanView(APIView):
         plan = ensure_pro_plan()
         features = []
         for code in plan.features or []:
+            if code == FEATURE_MENTOR_CHAT:
+                continue
             meta = FEATURE_COPY.get(code, {"title": code, "blurb": ""})
             features.append(
                 {
@@ -48,7 +47,9 @@ class ProPlanView(APIView):
         payload = {
             "code": plan.code,
             "title": plan.title,
-            "description": plan.description,
+            "description": plan.description.replace(
+                "Чат с ментором, видео", "Видео"
+            ),
             "duration_days": plan.duration_days,
             "features": features,
             "purchase_available": False,

@@ -122,6 +122,12 @@ function ProfilePage({ navigate, hashParams }) {
             <SkillsChart enrollments={user.enrollments}/>
             <CoursesProgressChart enrollments={user.enrollments}/>
           </div>
+          {user.role === 'student' && <div className="max-w-7xl mx-auto px-5 sm:px-8 mt-5">
+            <button type="button" onClick={() => navigate(window.Routes.MESSAGES, { contacts: '1' })}
+              className="rounded-xl bg-sky-50 px-4 py-2 text-sm font-bold text-sky-900 ring-1 ring-sky-200">
+              Написать администратору или ментору
+            </button>
+          </div>}
           <MyCourses enrollments={user.enrollments} navigate={navigate}/>
           <CertificatesList items={user.certificates || []} navigate={navigate}/>
         </>

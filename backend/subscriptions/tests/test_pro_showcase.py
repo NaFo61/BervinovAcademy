@@ -44,7 +44,7 @@ class TestProPlanApi:
         assert resp.data["duration_days"] == 30
         assert resp.data["purchase_available"] is False
         codes = {f["code"] for f in resp.data["features"]}
-        assert "mentor_chat" in codes
+        assert "mentor_chat" not in codes
         assert "solution_video" in codes
         assert "conference" in codes
         assert resp.data["subscription"] is None

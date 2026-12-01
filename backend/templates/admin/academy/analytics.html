@@ -1,0 +1,33 @@
+{% extends "admin/academy/shell.html" %}
+{% block academy_content %}
+<header class="ba-heading">
+  <div><h1>Аналитика школы</h1><p>{{ period.label }}</p></div>
+  {% include "admin/academy/periods.html" %}
+</header>
+<div class="ba-upper">
+  <section class="ba-panel ba-hero">
+    <div class="ba-panel-heading"><h2>Записи на курсы и завершения</h2></div>
+    {% include "admin/academy/chart.html" %}
+  </section>
+  <section class="ba-panel ba-hero">
+    <div class="ba-hero-top"><div>
+      <h2>Начали учиться после регистрации</h2>
+      <div class="ba-hero-metric"><strong>{% if activation_percent is not None %}{{ activation_percent }}%{% else %}—{% endif %}</strong></div>
+      {% if registered %}<p>{{ activated }} из {{ registered }} новых учеников читали теорию, отправляли код или сдавали контрольную в этом периоде.</p>
+      {% else %}<p>В этом периоде регистраций учеников ещё нет.</p>{% endif %}
+    </div></div>
+    {% if registered %}<div class="ba-meter" aria-hidden="true"><i style="--width: {{ activation_percent }}%"></i></div>{% endif %}
+    <a class="ba-text-link ba-analysis-link" href="{{ activity_url }}">Открыть учебную активность →</a>
+  </section>
+</div>
+<section class="ba-kpis" aria-label="События за выбранный период">
+  {% for card in cards %}
+    <a class="ba-panel ba-kpi" href="{{ card.url }}">
+      <div class="ba-kpi-metric"><strong>{{ card.value }}</strong>
+        <span class="ba-delta" title="К предыдущему периоду той же длины">{{ card.delta }}</span>
+      </div>
+      <h2>{{ card.title }}</h2>
+    </a>
+  {% endfor %}
+</section>
+{% endblock %}

@@ -1,11 +1,14 @@
 from django.contrib import admin, messages
+from django.contrib.admin import ModelAdmin
 from django.contrib.auth import get_user_model, update_session_auth_hash
-from django.contrib.auth.forms import AdminPasswordChangeForm
+from django.contrib.auth.forms import (
+    AdminPasswordChangeForm,
+    BaseUserCreationForm,
+    UserChangeForm,
+)
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
 from django.utils.translation import gettext_lazy as _
-from unfold.admin import ModelAdmin
-from unfold.forms import UserChangeForm, UserCreationForm
 
 from users.models import Mentor, Specialization, Student
 
@@ -27,10 +30,16 @@ class CustomUserChangeForm(UserChangeForm):
         )
 
 
+class CustomUserCreationForm(BaseUserCreationForm):
+    class Meta(BaseUserCreationForm.Meta):
+        model = User
+        fields = ("email", "phone", "first_name", "last_name", "role")
+
+
 @admin.register(User)
 class CustomUserAdmin(ModelAdmin):
     form = CustomUserChangeForm
-    add_form = UserCreationForm
+    add_form = CustomUserCreationForm
 
     list_display = (
         "email",

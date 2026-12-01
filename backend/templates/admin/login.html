@@ -1,0 +1,20 @@
+{% extends "admin/base.html" %}
+{% load i18n %}
+{% block bodyclass %}login{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+{% block content_title %}<h1 class="ba-login-title">Вход в админку</h1>{% endblock %}
+{% block content %}
+{{ form.non_field_errors }}
+<form action="{{ app_path }}" method="post" id="login-form">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ next }}">
+  {% for field in form.visible_fields %}
+    <div class="form-row">
+      {{ field.errors }}
+      {{ field.label_tag }}
+      {{ field }}
+    </div>
+  {% endfor %}
+  <div class="submit-row"><input type="submit" value="{% trans 'Log in' %}"></div>
+</form>
+{% endblock %}

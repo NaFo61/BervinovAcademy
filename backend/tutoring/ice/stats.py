@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from calendar import monthrange
 from datetime import date, datetime, timedelta
 from datetime import timezone as dt_timezone
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.utils import timezone
 
@@ -24,15 +25,20 @@ def _month_start(day: date) -> date:
 
 def _bucket_starts(date_from: date, date_to: date, group: str) -> list[date]:
     starts: list[date] = []
-    if group == "week":
-        cursor = _week_start(date_from)
+    if group in ("day", "week"):
+        cursor = date_from if group == "day" else _week_start(date_from)
+        step = timedelta(days=1 if group == "day" else 7)
         while cursor <= date_to:
             starts.append(cursor)
-            cursor += timedelta(weeks=1)
+            if date_to - cursor < step:
+                break
+            cursor += step
     else:
         cursor = _month_start(date_from)
         while cursor <= date_to:
             starts.append(cursor)
+            if cursor == _month_start(date_to):
+                break
             year, month = cursor.year, cursor.month + 1
             if month > 12:
                 year, month = year + 1, 1
@@ -47,9 +53,10 @@ def _parse_period(
     group: str,
     month: str,
     tz: ZoneInfo,
+    allow_daily: bool = False,
 ) -> tuple[date, date, str]:
     group = (group or "week").strip().lower()
-    if group not in ("week", "month"):
+    if group not in ("week", "month") and not (allow_daily and group == "day"):
         raise TutoringError("group должен быть week или month.")
 
     if (date_from or "").strip() and (date_to or "").strip():
@@ -62,35 +69,26 @@ def _parse_period(
         text = (month or "").strip()
         local_now = timezone.now().astimezone(tz)
         if not text:
-            start = date(local_now.year, local_now.month, 1)
-            if local_now.month == 12:
-                end = date(local_now.year, 12, 31)
-            else:
-                end = date(local_now.year, local_now.month + 1, 1) - timedelta(
-                    days=1
-                )
+            year, mon = local_now.year, local_now.month
         else:
             try:
                 year_text, mon_text = text.split("-", 1)
                 year, mon = int(year_text), int(mon_text)
-                if mon < 1 or mon > 12:
+                if not 1 <= year <= date.max.year or not 1 <= mon <= 12:
                     raise ValueError
             except ValueError as exc:
                 raise TutoringError("Месяц в формате ГГГГ-ММ.") from exc
-            start = date(year, mon, 1)
-            if mon == 12:
-                end = date(year, 12, 31)
-            else:
-                end = date(year, mon + 1, 1) - timedelta(days=1)
+        start = date(year, mon, 1)
+        end = date(year, mon, monthrange(year, mon)[1])
         group = "week"
 
-    if start > end or (end - start).days > 366:
+    if start > end or end == date.max or (end - start).days > 366:
         raise TutoringError("Выберите период не больше года.")
     return start, end, group
 
 
-def _tutor_tz(tutor_id: int) -> ZoneInfo:
-    with ice_cursor() as cur:
+def ice_tutor_timezone(tutor_id: int) -> ZoneInfo:
+    with ice_cursor(read_only=True) as cur:
         cur.execute("SELECT timezone FROM tutors WHERE id = %s", (tutor_id,))
         row = cur.fetchone()
     if row is None:
@@ -98,8 +96,21 @@ def _tutor_tz(tutor_id: int) -> ZoneInfo:
     name = (row.get("timezone") or "Europe/Moscow").strip()
     try:
         return ZoneInfo(name)
-    except Exception:  # noqa: BLE001
+    except (ValueError, ZoneInfoNotFoundError):
         return ZoneInfo("Europe/Moscow")
+
+
+def _supports_shares(cursor):
+    cursor.execute(
+        """
+        SELECT EXISTS (
+            SELECT 1 FROM pg_attribute
+            WHERE attrelid = to_regclass('students')
+              AND attname = 'tutor_share_pct' AND NOT attisdropped
+        ) AS present
+        """
+    )
+    return cursor.fetchone()["present"]
 
 
 def ice_period_stats(
@@ -109,155 +120,126 @@ def ice_period_stats(
     date_to: str = "",
     group: str = "week",
     month: str = "",
+    include_tutor_share: bool = False,
+    detail_limit: int | None = None,
+    tz: ZoneInfo | None = None,
 ) -> dict:
-    tz = _tutor_tz(tutor_id)
+    tz = tz or ice_tutor_timezone(tutor_id)
     start, end, group = _parse_period(
         date_from=date_from,
         date_to=date_to,
         group=group,
         month=month,
         tz=tz,
+        allow_daily=include_tutor_share,
     )
+    period_start = datetime.combine(start, datetime.min.time(), tz).astimezone(
+        dt_timezone.utc
+    )
+    period_end = datetime.combine(
+        end + timedelta(days=1), datetime.min.time(), tz
+    ).astimezone(dt_timezone.utc)
+    params = {
+        "tutor": tutor_id,
+        "start": period_start,
+        "end": period_end,
+        "forecast_start": max(period_start, timezone.now()),
+        "group": group,
+        "tz": str(tz),
+        "charges": list(CHARGE_KINDS),
+        "limit": detail_limit,
+    }
 
-    def local_day_to_utc(day: date) -> datetime:
-        return datetime.combine(
-            day, datetime.min.time(), tzinfo=tz
-        ).astimezone(dt_timezone.utc)
-
-    period_start = local_day_to_utc(start)
-    period_end = local_day_to_utc(end + timedelta(days=1))
-    now = timezone.now().astimezone(dt_timezone.utc)
-    forecast_from = max(period_start, now)
-
-    with ice_cursor() as cur:
-        cur.execute(
-            """
-            SELECT COALESCE(SUM(-le.amount_kop), 0) AS total
-            FROM ledger_entries le
-            JOIN students s ON s.id = le.student_id
-            WHERE s.tutor_id = %s
-              AND le.kind::text = ANY(%s)
-              AND le.occurred_at >= %s AND le.occurred_at < %s
-            """,
-            (tutor_id, list(CHARGE_KINDS), period_start, period_end),
+    with ice_cursor(read_only=True) as cur:
+        shares = include_tutor_share and _supports_shares(cur)
+        # Match ICE's integer division on each ledger entry and lesson.
+        signed = (
+            "le.amount_kop::bigint * s.tutor_share_pct / 100"
+            if shares
+            else "0"
         )
-        charged_kop = int(cur.fetchone()["total"] or 0)
-
-        cur.execute(
-            """
-            SELECT COALESCE(SUM(le.amount_kop), 0) AS total
-            FROM ledger_entries le
-            JOIN students s ON s.id = le.student_id
-            WHERE s.tutor_id = %s
-              AND le.kind::text = 'payment'
-              AND le.occurred_at >= %s AND le.occurred_at < %s
-            """,
-            (tutor_id, period_start, period_end),
+        price = (
+            "l.price_kop::bigint * s.tutor_share_pct / 100" if shares else "0"
         )
-        received_kop = int(cur.fetchone()["total"] or 0)
-
-        cur.execute(
-            """
-            SELECT COALESCE(SUM(price_kop), 0) AS total
-            FROM lessons
-            WHERE tutor_id = %s
-              AND status::text = 'confirmed'
-              AND starts_at >= %s AND starts_at < %s
-            """,
-            (tutor_id, forecast_from, period_end),
+        student_join = (
+            "JOIN students s ON s.id = l.student_id AND s.tutor_id = l.tutor_id"
+            if shares
+            else ""
         )
-        forecast_kop = int(cur.fetchone()["total"] or 0)
-
-        def count_status(status: str) -> int:
-            sql = """
-                SELECT COUNT(*) AS total FROM lessons
-                WHERE tutor_id = %s
-                  AND status::text = %s
-                  AND starts_at >= %s AND starts_at < %s
-            """
-            params: list = [tutor_id, status, period_start, period_end]
-            if status == "cancelled":
-                sql += """
-                  AND id NOT IN (
-                    SELECT rescheduled_from_id FROM lessons
-                    WHERE tutor_id = %s AND rescheduled_from_id IS NOT NULL
-                  )
-                """
-                params.append(tutor_id)
-            cur.execute(sql, params)
-            return int(cur.fetchone()["total"] or 0)
-
-        completed_count = count_status("completed")
-        cancelled_count = count_status("cancelled")
-        no_show_count = count_status("no_show")
-
-        # Buckets: date_trunc in tutor TZ.
+        money_totals = f"""
+            COALESCE(SUM(-le.amount_kop) FILTER (
+                WHERE le.kind::text = ANY(%(charges)s)), 0) AS charged_kop,
+            COALESCE(SUM(le.amount_kop) FILTER (
+                WHERE le.kind::text = 'payment'), 0) AS received_kop,
+            COALESCE(SUM(-({signed})) FILTER (
+                WHERE le.kind::text = ANY(%(charges)s)), 0) AS tutor_charged_kop,
+            COALESCE(SUM({signed}) FILTER (
+                WHERE le.kind::text = 'payment'), 0) AS tutor_received_kop
+        """
         cur.execute(
-            """
-            SELECT date_trunc(%s, timezone(%s, le.occurred_at))::date AS bucket,
-                   COALESCE(SUM(CASE WHEN le.kind::text = ANY(%s)
-                                     THEN -le.amount_kop ELSE 0 END), 0)
-                     AS charged,
-                   COALESCE(SUM(CASE WHEN le.kind::text = 'payment'
-                                     THEN le.amount_kop ELSE 0 END), 0)
-                     AS received
-            FROM ledger_entries le
-            JOIN students s ON s.id = le.student_id
-            WHERE s.tutor_id = %s
-              AND le.occurred_at >= %s AND le.occurred_at < %s
+            f"""
+            SELECT date_trunc(%(group)s, timezone(%(tz)s, le.occurred_at))::date
+                     AS bucket, {money_totals}
+            FROM ledger_entries le JOIN students s ON s.id = le.student_id
+            WHERE s.tutor_id = %(tutor)s
+              AND le.occurred_at >= %(start)s AND le.occurred_at < %(end)s
             GROUP BY 1
             """,
-            (
-                group,
-                str(tz),
-                list(CHARGE_KINDS),
-                tutor_id,
-                period_start,
-                period_end,
-            ),
+            params,
         )
-        money_by_bucket = {
-            row["bucket"]: (
-                int(row["charged"] or 0),
-                int(row["received"] or 0),
-            )
-            for row in cur.fetchall()
-        }
-
+        money_by_bucket = {row["bucket"]: row for row in cur.fetchall()}
         cur.execute(
-            """
-            SELECT date_trunc(%s, timezone(%s, starts_at))::date AS bucket,
-                   COALESCE(SUM(price_kop), 0) AS total
-            FROM lessons
-            WHERE tutor_id = %s
-              AND status::text = 'confirmed'
-              AND starts_at >= %s AND starts_at < %s
+            f"""
+            SELECT date_trunc(%(group)s, timezone(%(tz)s, l.starts_at))::date
+                     AS bucket,
+                   SUM(l.price_kop) AS forecast_kop,
+                   SUM({price}) AS tutor_forecast_kop
+            FROM lessons l {student_join}
+            WHERE l.tutor_id = %(tutor)s AND l.status::text = 'confirmed'
+              AND l.starts_at >= %(forecast_start)s AND l.starts_at < %(end)s
             GROUP BY 1
             """,
-            (group, str(tz), tutor_id, forecast_from, period_end),
+            params,
         )
-        forecast_by_bucket = {
-            row["bucket"]: int(row["total"] or 0) for row in cur.fetchall()
-        }
-
+        forecast_by_bucket = {row["bucket"]: row for row in cur.fetchall()}
         cur.execute(
             """
-            SELECT s.id AS student_id, s.display_name,
-                   COALESCE(SUM(le.amount_kop), 0) AS balance_kop
-            FROM students s
-            LEFT JOIN ledger_entries le ON le.student_id = s.id
-            WHERE s.tutor_id = %s
+            SELECT COUNT(*) FILTER (
+                       WHERE l.status::text = 'completed') AS completed_count,
+                   COUNT(*) FILTER (
+                       WHERE l.status::text = 'no_show') AS no_show_count,
+                   COUNT(*) FILTER (
+                       WHERE l.status::text = 'cancelled'
+                         AND NOT EXISTS (
+                           SELECT 1 FROM lessons replacement
+                           WHERE replacement.tutor_id = l.tutor_id
+                             AND replacement.rescheduled_from_id = l.id
+                         )
+                   ) AS cancelled_count
+            FROM lessons l
+            WHERE l.tutor_id = %(tutor)s
+              AND l.starts_at >= %(start)s AND l.starts_at < %(end)s
+            """,
+            params,
+        )
+        counts = dict(cur.fetchone())
+        cur.execute(
+            """
+            SELECT s.id AS student_id, s.display_name, SUM(le.amount_kop) AS balance_kop
+            FROM students s JOIN ledger_entries le ON le.student_id = s.id
+            WHERE s.tutor_id = %(tutor)s
             GROUP BY s.id, s.display_name
-            HAVING COALESCE(SUM(le.amount_kop), 0) < 0
-            ORDER BY balance_kop ASC
+            HAVING SUM(le.amount_kop) < 0
+            ORDER BY balance_kop ASC, s.id
+            LIMIT %(limit)s
             """,
-            (tutor_id,),
+            params,
         )
         debtors = [
             {
                 "student_id": row["student_id"],
                 "display_name": row["display_name"],
-                "balance_kop": int(row["balance_kop"] or 0),
+                "balance_kop": int(row["balance_kop"]),
                 "student": {
                     "public_id": str(row["student_id"]),
                     "name": row["display_name"],
@@ -265,70 +247,61 @@ def ice_period_stats(
             }
             for row in cur.fetchall()
         ]
-
+        rank = "tutor_charged_kop" if shares else "charged_kop"
         cur.execute(
-            """
-            SELECT s.id AS student_id, s.display_name,
-                   COALESCE(SUM(CASE WHEN le.kind::text = ANY(%s)
-                                     THEN -le.amount_kop ELSE 0 END), 0)
-                     AS charged_kop,
-                   COALESCE(SUM(CASE WHEN le.kind::text = 'payment'
-                                     THEN le.amount_kop ELSE 0 END), 0)
-                     AS received_kop
-            FROM students s
-            LEFT JOIN ledger_entries le
-              ON le.student_id = s.id
-             AND le.occurred_at >= %s AND le.occurred_at < %s
-            WHERE s.tutor_id = %s
-            GROUP BY s.id, s.display_name
-            HAVING COALESCE(SUM(CASE WHEN le.kind::text = ANY(%s)
-                                     THEN -le.amount_kop ELSE 0 END), 0) <> 0
-                OR COALESCE(SUM(CASE WHEN le.kind::text = 'payment'
-                                     THEN le.amount_kop ELSE 0 END), 0) <> 0
-            ORDER BY charged_kop DESC
+            f"""
+            SELECT * FROM (
+                SELECT s.id AS student_id, s.display_name, {money_totals}
+                FROM students s JOIN ledger_entries le ON le.student_id = s.id
+                WHERE s.tutor_id = %(tutor)s
+                  AND le.occurred_at >= %(start)s AND le.occurred_at < %(end)s
+                GROUP BY s.id, s.display_name
+            ) AS student_totals
+            WHERE charged_kop <> 0 OR received_kop <> 0
+            ORDER BY {rank} DESC, student_id
+            LIMIT %(limit)s
             """,
-            (
-                list(CHARGE_KINDS),
-                period_start,
-                period_end,
-                tutor_id,
-                list(CHARGE_KINDS),
-            ),
+            params,
         )
+        money_keys = ("charged_kop", "received_kop")
+        forecast_keys = ("forecast_kop",)
+        if shares:
+            money_keys += ("tutor_charged_kop", "tutor_received_kop")
+            forecast_keys += ("tutor_forecast_kop",)
         by_student = [
             {
                 "student_id": row["student_id"],
                 "display_name": row["display_name"],
-                "charged_kop": int(row["charged_kop"] or 0),
-                "received_kop": int(row["received_kop"] or 0),
+                **{key: int(row[key]) for key in money_keys},
             }
             for row in cur.fetchall()
         ]
 
-    buckets = []
-    for bucket_start in _bucket_starts(start, end, group):
-        charged, received = money_by_bucket.get(bucket_start, (0, 0))
-        buckets.append(
-            {
-                "period_start": bucket_start.isoformat(),
-                "charged_kop": charged,
-                "received_kop": received,
-                "forecast_kop": forecast_by_bucket.get(bucket_start, 0),
-            }
-        )
-
+    buckets = [
+        {
+            "period_start": bucket.isoformat(),
+            **{
+                key: int(money_by_bucket.get(bucket, {}).get(key) or 0)
+                for key in money_keys
+            },
+            **{
+                key: int(forecast_by_bucket.get(bucket, {}).get(key) or 0)
+                for key in forecast_keys
+            },
+        }
+        for bucket in _bucket_starts(start, end, group)
+    ]
     return {
         "source": "ice",
         "from": start.isoformat(),
         "to": end.isoformat(),
         "group": group,
         "month": f"{start.year:04d}-{start.month:02d}",
-        "charged_kop": charged_kop,
-        "received_kop": received_kop,
-        "forecast_kop": forecast_kop,
-        "completed_count": completed_count,
-        "cancelled_count": cancelled_count,
-        "no_show_count": no_show_count,
+        **{
+            key: sum(row[key] for row in buckets)
+            for key in money_keys + forecast_keys
+        },
+        **counts,
         "buckets": buckets,
         "by_student": by_student,
         "debtors": debtors,

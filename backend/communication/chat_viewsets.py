@@ -1,8 +1,11 @@
 from common.drf import UUID_LOOKUP_REGEX
+from django.contrib.auth import get_user_model
+from django.db.models import Q
 from django.utils.dateparse import parse_datetime
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -13,6 +16,7 @@ from .serializers import (
     ChatMessageCreateSerializer,
     ChatMessageForwardSerializer,
     ChatMessageSerializer,
+    ChatParticipantSerializer,
     DirectThreadSerializer,
 )
 
@@ -30,6 +34,28 @@ class ChatThreadViewSet(
 
     def get_queryset(self):
         return chat_services.threads_for_user(self.request.user)
+
+    @action(detail=False, methods=["get"])
+    def contacts(self, request):
+        people = get_user_model().objects.none()
+        if chat_services.is_student_user(request.user):
+            people = (
+                get_user_model()
+                .objects.filter(is_active=True, role__in=("admin", "mentor"))
+                .order_by("role", "first_name", "last_name", "pk")
+            )
+            for term in request.query_params.get("q", "")[:120].split():
+                people = people.filter(
+                    Q(first_name__icontains=term)
+                    | Q(last_name__icontains=term)
+                )
+        paginator = PageNumberPagination()
+        paginator.page_size = 20
+        page = paginator.paginate_queryset(people, request)
+        serializer = ChatParticipantSerializer(
+            page, many=True, context={"request": request}
+        )
+        return paginator.get_paginated_response(serializer.data)
 
     @action(detail=False, methods=["get"])
     def open(self, request):

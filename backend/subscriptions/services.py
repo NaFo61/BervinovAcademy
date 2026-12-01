@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
 
@@ -43,9 +44,7 @@ def ensure_pro_plan() -> Plan:
         code=PLAN_CODE_PRO,
         defaults={
             "title": "Про",
-            "description": (
-                "Чат с ментором, видео-разборы эталонных решений и созвоны."
-            ),
+            "description": ("Видео-разборы эталонных решений и созвоны."),
             "duration_days": DEFAULT_PRO_DURATION_DAYS,
             "is_active": True,
             "features": list(PRO_FEATURES),
@@ -108,19 +107,29 @@ def grant_pro(
     source: str = Entitlement.Source.ADMIN_GRANT,
 ) -> Entitlement:
     """Выдать/продлить Pro. Если активная выдача есть — продлеваем от ends_at."""
+    # Serialize grants for a recipient, including concurrent promo redemption.
+    get_user_model().objects.select_for_update().get(pk=user.pk)
     plan = ensure_pro_plan()
     days = duration_days or plan.duration_days or DEFAULT_PRO_DURATION_DAYS
     now = timezone.now()
-    current = active_entitlement(user)
-    start = now
-    if current and current.plan_id == plan.pk and current.ends_at > now:
-        start = current.ends_at
-    ends = start + timedelta(days=days)
+    latest_end = (
+        Entitlement.objects.filter(
+            user=user,
+            plan=plan,
+            revoked_at__isnull=True,
+            starts_at__lte=now,
+            ends_at__gt=now,
+        )
+        .order_by("-ends_at")
+        .values_list("ends_at", flat=True)
+        .first()
+    )
+    ends = (latest_end or now) + timedelta(days=days)
     return Entitlement.objects.create(
         user=user,
         plan=plan,
         source=source,
-        starts_at=now if not current else now,
+        starts_at=now,
         ends_at=ends,
         granted_by=granted_by,
         note=note or "",

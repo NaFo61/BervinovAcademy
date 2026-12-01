@@ -28,21 +28,26 @@ def _dsn() -> str:
 
 
 @contextmanager
-def ice_cursor() -> Iterator:
+def ice_cursor(*, read_only: bool = False) -> Iterator:
     import psycopg2
     import psycopg2.extras
 
     try:
-        conn = psycopg2.connect(_dsn())
+        options = {"connect_timeout": 3} if read_only else {}
+        conn = psycopg2.connect(_dsn(), **options)
     except Exception as exc:  # noqa: BLE001 — сеть/DSN
         raise TutoringError(
             "Не удалось подключиться к базе бота.", 503
         ) from exc
     try:
+        if read_only:
+            conn.set_session(readonly=True, isolation_level="REPEATABLE READ")
         with conn:
             with conn.cursor(
                 cursor_factory=psycopg2.extras.RealDictCursor
             ) as cur:
+                if read_only:
+                    cur.execute("SET LOCAL statement_timeout = '3s'")
                 yield cur
     finally:
         conn.close()

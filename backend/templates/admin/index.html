@@ -1,298 +1,162 @@
-{% extends "admin/base.html" %}
-{% load i18n static %}
+{% extends "admin/academy/shell.html" %}
+{% load l10n static %}
 
-{% block title %}{{ title }} | {{ site_title|default:_("Управление школой") }}{% endblock %}
-{% block bodyclass %}ba-workspace{% endblock %}
-
-{% block content %}
-<div class="ba-glow" aria-hidden="true"></div>
-<div class="ba-app">
-  <div class="ba-shell">
-    <nav class="ba-rail" id="ba-rail" aria-label="Разделы">
-      <div class="ba-mark" aria-hidden="true">А<span>Академия</span></div>
-      <a class="ba-nav {% if ba_view == 'overview' %}is-active{% endif %}" href="{{ overview_url }}">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>
-        <span class="ba-label">Обзор</span>
-        <span class="ba-tip">Обзор</span>
-      </a>
-      <a class="ba-nav {% if ba_view == 'finance' %}is-active{% endif %}" href="{{ finance_url }}">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 4h10v16l-2-1.2L13 20l-2-1.2L9 20l-2-1.2L5 20V5a1 1 0 0 1 1-1z"/><path d="M9 9h6M9 12h6"/></svg>
-        <span class="ba-label">Занятия и финансы</span>
-        <span class="ba-tip">Занятия и финансы</span>
-      </a>
-      <a class="ba-nav" href="/admin/users/student/">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="9" r="3"/><path d="M6 18.5c1.2-2.4 3.2-3.5 6-3.5s4.8 1.1 6 3.5"/></svg>
-        <span class="ba-label">Ученики</span>
-        <span class="ba-tip">Ученики</span>
-      </a>
-      <a class="ba-nav" href="/admin/content/course/">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 6.2A2.2 2.2 0 0 1 7.2 4H19v14H7.2A2.2 2.2 0 0 0 5 20.2z"/><path d="M5 6.2A2.2 2.2 0 0 1 7.2 8.4H19"/></svg>
-        <span class="ba-label">Курсы</span>
-        <span class="ba-tip">Курсы</span>
-      </a>
-      <div class="ba-gap"></div>
-      <div class="ba-foot">
-        <button class="ba-theme" type="button" data-ba-theme aria-label="Сменить тему">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></svg>
-          <span class="ba-label">Тема</span>
-          <span class="ba-tip">Тема</span>
-        </button>
-        <form class="ba-logout" method="post" action="{% url 'admin:logout' %}">
-          {% csrf_token %}
-          <button class="ba-expand" type="submit" aria-label="Выйти">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 7V5a2 2 0 0 1 2-2h7v18h-7a2 2 0 0 1-2-2v-2"/><path d="M4 12h10M11 8l4 4-4 4"/></svg>
-            <span class="ba-label">Выйти</span>
-            <span class="ba-tip">Выйти</span>
-          </button>
-        </form>
-        <button class="ba-expand" id="ba-expand" type="button" aria-expanded="false" aria-label="Развернуть меню">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 7l5 5-5 5"/></svg>
-          <span class="ba-label">Свернуть</span>
-          <span class="ba-tip">Развернуть меню</span>
-        </button>
-      </div>
-    </nav>
-
-    <main class="ba-surface">
-      <header class="ba-top">
-        <h1>{{ title }}</h1>
-        <div class="ba-period">
-          <a href="{{ period_prev_url }}" aria-label="Предыдущий период">‹</a>
-          <strong>{{ period_label }}</strong>
-          <a href="{{ period_next_url }}" aria-label="Следующий период">›</a>
-        </div>
-        {% if ba_view == 'finance' %}
-          <a class="ba-primary" href="{{ finance.primary_url }}">Принять оплату</a>
-        {% elif attention %}
-          <button class="ba-primary" id="ba-queue" type="button">Разобрать очередь</button>
-        {% else %}
-          <button class="ba-primary" type="button" disabled>Очередь пуста</button>
-        {% endif %}
-      </header>
-
-      <div class="ba-stage">
-        {% if ba_view == 'overview' %}
-          <div class="ba-split">
-            <section class="ba-hero">
-              <p class="ba-eyebrow">Учились за период</p>
-              <div class="ba-hero-mid">
-                <p class="ba-figure">{{ studied }}</p>
-                <p class="ba-delta {{ delta.tone }}">{{ delta.text }}</p>
-              </div>
-              <p class="ba-quiet">уникальных учеников · в прошлом периоде {{ studied_prev }}</p>
-              {% if chart.show %}
-                <div class="ba-plot" role="img" aria-label="Учёба и новые ученики">
-                  <svg viewBox="0 0 540 168" preserveAspectRatio="none">
-                    <g class="ba-grid">
-                      <line x1="28" y1="18" x2="504" y2="18"/>
-                      <line x1="28" y1="73" x2="504" y2="73"/>
-                      <line x1="28" y1="128" x2="504" y2="128"/>
-                    </g>
-                    <path class="ba-area" d="{{ chart.area }}"/>
-                    <path class="ba-line-b" d="{{ chart.newcomers }}"/>
-                    <path class="ba-line-a" d="{{ chart.activity }}"/>
-                    <circle class="ba-dot-a" cx="{{ chart.activity_dot.0 }}" cy="{{ chart.activity_dot.1 }}" r="3.2"/>
-                    <circle class="ba-dot-b" cx="{{ chart.new_dot.0 }}" cy="{{ chart.new_dot.1 }}" r="3.2"/>
-                    {% for tick in chart.ticks %}
-                      <text class="ba-axis" x="{{ tick.x }}" y="156" text-anchor="middle">{{ tick.text }}</text>
-                    {% endfor %}
-                  </svg>
-                </div>
-                <p class="ba-legend"><span><i class="ba-swatch a"></i>Учёба</span><span><i class="ba-swatch b"></i>Новые ученики</span></p>
-              {% else %}
-                <p class="ba-empty">За этот период учёбы нет.</p>
-              {% endif %}
-            </section>
-            <section class="ba-watch" aria-labelledby="ba-watch-label">
-              <div class="ba-head">
-                <p class="ba-eyebrow" id="ba-watch-label">Требует внимания</p>
-                {% if attention %}<span class="ba-count">{{ attention|length }}</span>{% endif %}
-              </div>
-              {% if attention %}
-                <div class="ba-rows">
-                  {% for item in attention %}
-                    <button class="ba-row" type="button" data-open="{{ item.id }}">
-                      <span>
-                        <p class="ba-reason">{{ item.reason }}</p>
-                        <p class="ba-who">{{ item.who }} · {{ item.when }}</p>
-                      </span>
-                      <span class="ba-pill {{ item.status }}">{{ item.status_label }}</span>
-                      <span class="ba-act">Открыть</span>
-                    </button>
-                  {% endfor %}
-                </div>
-              {% else %}
-                <p class="ba-empty">Сейчас ничего не ждёт решения.</p>
-              {% endif %}
-            </section>
-          </div>
-          <section class="ba-base">
-            <div class="ba-metrics">
-              <div class="ba-metric"><span>Занятия с преподавателем</span><b>{{ lessons_done }}</b></div>
-              <div class="ba-metric"><span>Новые ученики</span><b>{{ new_students }}</b></div>
-              <div class="ba-metric"><span>Конспекты готовы</span><b>{{ summaries_label }}</b></div>
-              <div class="ba-metric"><span>Сдавали контрольную</span><b>{{ reached }}</b></div>
-            </div>
-            {% if courses %}
-              <table class="ba-table">
-                <thead>
-                  <tr>
-                    <th>Курс</th>
-                    <th class="num">Учатся</th>
-                    <th class="num ba-hide-sm">Новые</th>
-                    <th class="num ba-hide-sm">Контрольная</th>
-                    <th>Статус</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for course in courses %}
-                    <tr>
-                      <td><a href="{{ course.url }}">{{ course.title }}</a></td>
-                      <td class="num">{{ course.studying }}</td>
-                      <td class="num ba-hide-sm">{{ course.fresh }}</td>
-                      <td class="num ba-hide-sm">{{ course.reached }}</td>
-                      <td><span class="ba-pill {{ course.status }}">{{ course.status_label }}</span></td>
-                    </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            {% else %}
-              <p class="ba-empty">Активных курсов нет.</p>
-            {% endif %}
-          </section>
-        {% else %}
-          <div class="ba-money">
-            <article class="ba-money-main">
-              <p class="ba-eyebrow">Получено</p>
-              <div class="ba-money-row">
-                <p class="ba-money-hero">{{ finance.received_label }}</p>
-                <p class="ba-money-meta">
-                  {% if finance.mentor_name %}{{ finance.mentor_name }}<br>{% endif %}
-                  {{ period_label }} · журнал академии
-                </p>
-              </div>
-            </article>
-            <article>
-              <p class="ba-eyebrow">Начислено</p>
-              <p class="ba-money-side">{{ finance.charged_label }}</p>
-              <p class="ba-money-sub">проведено занятий: {{ lessons_done }}</p>
-            </article>
-            <article>
-              <p class="ba-eyebrow">Прогноз</p>
-              {% if finance.has_plan %}
-                <p class="ba-money-side">{{ finance.planned_label }}</p>
-                <p class="ba-money-sub">по записанным занятиям</p>
-              {% else %}
-                <p class="ba-money-side">—</p>
-                <p class="ba-money-sub">записанных занятий нет</p>
-              {% endif %}
-            </article>
-          </div>
-          <div class="ba-lower">
-            <section class="ba-chart">
-              <div class="ba-head">
-                <p class="ba-legend">
-                  <span><i class="ba-swatch a"></i>Получено</span>
-                  <span><i class="ba-swatch c"></i>Начислено</span>
-                  <span><i class="ba-swatch d"></i>Прогноз</span>
-                </p>
-                <p class="ba-sample">Доля по источникам — образец. Связки с ботом нет, долю не считаем.</p>
-              </div>
-              {% if finance.chart.show %}
-                <div class="ba-plot" role="img" aria-label="Получено, начислено и прогноз">
-                  <svg viewBox="0 0 520 168" preserveAspectRatio="none">
-                    <g class="ba-grid">
-                      <line x1="36" y1="16" x2="500" y2="16"/>
-                      <line x1="36" y1="74" x2="500" y2="74"/>
-                      <line x1="36" y1="132" x2="500" y2="132"/>
-                    </g>
-                    {% for line in finance.chart.lines %}
-                      <path class="ba-line-{{ line.key }}" d="{{ line.d }}"/>
-                      <circle class="ba-dot-{{ line.key }}" cx="{{ line.x }}" cy="{{ line.y }}" r="3.1"/>
-                    {% endfor %}
-                    {% for tick in finance.chart.ticks %}
-                      <text class="ba-axis" x="{{ tick.x }}" y="156" text-anchor="middle">{{ tick.text }}</text>
-                    {% endfor %}
-                  </svg>
-                </div>
-              {% else %}
-                <p class="ba-empty">За этот период сумм нет.</p>
-              {% endif %}
-            </section>
-            <section class="ba-pay">
-              <div class="ba-head"><p class="ba-eyebrow">Действия по оплатам</p></div>
-              {% if finance.actions %}
-                {% for row in finance.actions %}
-                  <a class="ba-pay-row" href="{{ row.url }}">
-                    <b>{{ row.amount }}</b>
-                    <span>
-                      <p class="name">{{ row.title }}</p>
-                      <p class="meta">{{ row.meta }}</p>
-                    </span>
-                    <span class="ba-pill {{ row.status }}">{{ row.status_label }}</span>
-                    <span class="ba-act">К форме оплаты</span>
-                  </a>
-                {% endfor %}
-              {% else %}
-                <p class="ba-empty">Заявок и долгов нет.</p>
-              {% endif %}
-            </section>
-          </div>
-        {% endif %}
-      </div>
-    </main>
+{% block academy_content %}
+<header class="ba-heading">
+  <div>
+    <h1>Обзор школы</h1>
+    <p>{{ period.label }}</p>
   </div>
+  <div class="ba-heading-actions">
+    {% if analytics_url %}<a class="ba-button" href="{{ analytics_url }}?{{ period.query }}">Аналитика</a>{% endif %}
+    {% if pro_grant_url %}<a class="ba-button ba-primary-button" href="{{ pro_grant_url }}">Выдать Pro</a>{% endif %}
+    {% include "admin/academy/periods.html" %}
+  </div>
+</header>
 
-  <aside class="ba-detail" id="ba-detail" role="dialog" aria-modal="false" aria-labelledby="ba-detail-title" tabindex="-1">
-    <div class="ba-detail-top">
-      <h2 id="ba-detail-title">
-        {% for item in attention %}
-          <span class="ba-story" data-story="{{ item.id }}" hidden>{{ item.title }}</span>
-        {% empty %}
-          Подробности
-        {% endfor %}
-      </h2>
-      <button class="ba-close" id="ba-close" type="button">Esc</button>
-    </div>
-    {% for item in attention %}
-      <div class="ba-story" data-story="{{ item.id }}" hidden>
-        <div class="ba-person">
-          <div class="ba-avatar">{{ item.initials }}</div>
+{% if overview_unavailable %}
+  <section class="ba-panel ba-state" aria-labelledby="overview-error-title">
+    <svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#cloud_off"></use></svg>
+    <h2 id="overview-error-title">Сводка временно недоступна</h2>
+    <a class="ba-button" href="?{{ period.query }}">Повторить</a>
+  </section>
+{% elif hero or chart or cards or attention or quick %}
+  <div class="ba-upper">
+    {% if chart %}
+      <section class="ba-panel ba-hero" aria-labelledby="activity-heading">
+        <div class="ba-hero-top">
           <div>
-            <p class="name">{{ item.who }}</p>
-            <p class="sub">{{ item.sub }}</p>
+            {% if hero %}
+              <h2 id="activity-heading">{{ hero.title }}</h2>
+              <div class="ba-hero-metric">
+                <strong>{{ hero.value|localize }}</strong>
+                <span class="ba-delta" title="К предыдущему периоду той же длины">{{ hero.delta }}</span>
+              </div>
+              <p>Уникальные ученики · сравнение с прошлым периодом</p>
+            {% else %}
+              <h2 id="activity-heading">Регистрации учеников</h2>
+            {% endif %}
           </div>
+          {% if hero %}
+            <a class="ba-text-link" href="{{ hero.url }}">
+              <span>Посмотреть учеников</span>
+              <svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#arrow_outward"></use></svg>
+            </a>
+          {% endif %}
         </div>
-        <span class="ba-pill {{ item.status }}">{{ item.status_label }}</span>
-        <ul class="ba-facts">
-          {% for label, value in item.facts %}
-            <li><span>{{ label }}</span><b>{{ value }}</b></li>
-          {% endfor %}
-        </ul>
-        <p class="ba-note">{{ item.note }}</p>
-        <a class="ba-primary" href="{{ item.action_url }}">{{ item.action_label }}</a>
-        <p class="ba-hint">{{ item.hint }} Обзор остаётся на экране.</p>
-      </div>
-    {% endfor %}
-  </aside>
+        {% include "admin/academy/chart.html" %}
+      </section>
+    {% endif %}
 
-  <nav class="ba-dock" aria-label="Разделы">
-    <a class="{% if ba_view == 'overview' %}is-active{% endif %}" href="{{ overview_url }}" aria-label="Обзор">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>
-    </a>
-    <a class="{% if ba_view == 'finance' %}is-active{% endif %}" href="{{ finance_url }}" aria-label="Занятия и финансы">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 4h10v16l-2-1.2L13 20l-2-1.2L9 20l-2-1.2L5 20V5a1 1 0 0 1 1-1z"/><path d="M9 9h6M9 12h6"/></svg>
-    </a>
-    <a href="/admin/users/student/" aria-label="Ученики">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="9" r="3"/><path d="M6 18.5c1.2-2.4 3.2-3.5 6-3.5s4.8 1.1 6 3.5"/></svg>
-    </a>
-    <a href="/admin/content/course/" aria-label="Курсы">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 6.2A2.2 2.2 0 0 1 7.2 4H19v14H7.2A2.2 2.2 0 0 0 5 20.2z"/></svg>
-    </a>
-    <button type="button" data-ba-theme aria-label="Сменить тему">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="4"/></svg>
-    </button>
-  </nav>
-</div>
-<script src="{% static 'admin/js/workspace.js' %}"></script>
+    {% if attention or finance_url %}
+      <section class="ba-panel ba-attention" aria-labelledby="attention-heading">
+        <div class="ba-panel-heading">
+          <span class="ba-icon-tile"><svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#notifications"></use></svg></span>
+          <div><h2 id="attention-heading">Требует внимания</h2><p>Состояние на сейчас</p></div>
+        </div>
+        {% for item in attention %}
+          {% if item.count %}
+            <button type="button" class="ba-attention-row" data-dialog-open="attention-{{ forloop.counter }}" aria-haspopup="dialog">
+          {% else %}
+            <a class="ba-attention-row" href="{{ item.url }}">
+          {% endif %}
+            <span class="ba-icon-tile is-{{ item.tone }}">
+              <svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#{{ item.icon }}"></use></svg>
+            </span>
+            <span class="ba-row-text">{{ item.label }}</span>
+            <strong>{{ item.count }}</strong>
+            <svg class="ba-icon ba-chevron" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#chevron_right"></use></svg>
+          {% if item.count %}</button>{% else %}</a>{% endif %}
+
+          {% if item.count %}
+            <dialog id="attention-{{ forloop.counter }}" class="ba-drawer" aria-labelledby="attention-title-{{ forloop.counter }}">
+              <div class="ba-drawer-head">
+                <h2 id="attention-title-{{ forloop.counter }}">{{ item.label }}</h2>
+                <form method="dialog">
+                  <button class="ba-icon-button" type="submit" aria-label="Закрыть" autofocus>
+                    <svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#close"></use></svg>
+                  </button>
+                </form>
+              </div>
+              <p class="ba-drawer-note">{{ item.note }}</p>
+              {% for row in item.rows %}
+                <a class="ba-detail-link" href="{{ row.url }}">
+                  <span><strong>{{ row.label }}</strong><small>{{ row.detail }}</small></span>
+                  <svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#arrow_outward"></use></svg>
+                </a>
+              {% endfor %}
+              <a class="ba-button" href="{{ item.url }}">Весь список · {{ item.count }}</a>
+            </dialog>
+          {% endif %}
+        {% endfor %}
+        {% if finance_url %}
+          <a class="ba-finance-jump" href="{{ finance_url }}">
+            <span class="ba-icon-tile"><svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#account_balance_wallet"></use></svg></span>
+            <span><strong>Занятия и финансы</strong><small>Поступления, прогноз и заявки</small></span>
+            <svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#arrow_outward"></use></svg>
+          </a>
+        {% endif %}
+      </section>
+    {% endif %}
+  </div>
+  {% if cards %}
+    <section class="ba-kpis" aria-label="Показатели школы">
+      {% for card in cards %}
+        <a class="ba-panel ba-kpi" href="{{ card.url }}">
+          <div class="ba-kpi-top">
+            <span class="ba-icon-tile"><svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#{{ card.icon }}"></use></svg></span>
+            <svg class="ba-icon ba-kpi-arrow" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#arrow_outward"></use></svg>
+          </div>
+          <div class="ba-kpi-metric"><strong>{{ card.value|localize }}</strong>
+            {% if card.delta %}<span class="ba-delta" title="К предыдущему периоду той же длины">{{ card.delta }}</span>{% endif %}
+          </div>
+          <h2>{{ card.title }}</h2>
+          {% if card.hint %}<p>{{ card.hint }}</p>{% endif %}
+        </a>
+      {% endfor %}
+    </section>
+  {% endif %}
+  {% if show_courses or quick %}
+    <div class="ba-lower">
+      {% if show_courses %}
+        <section class="ba-panel ba-course-panel" aria-labelledby="course-heading">
+          <div class="ba-panel-heading">
+            <span class="ba-icon-tile"><svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#auto_stories"></use></svg></span>
+            <div><h2 id="course-heading">Популярные курсы</h2><p>По числу записей за период</p></div>
+          </div>
+          {% for course in courses %}
+            <a class="ba-course-row" href="{{ course.url }}">
+              <span><strong>{{ course.course__title }}</strong>
+                <span class="ba-meter" aria-hidden="true"><i style="--width: {{ course.width|unlocalize }}%"></i></span>
+              </span>
+              <strong>{{ course.count }}</strong><svg class="ba-icon ba-chevron" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#chevron_right"></use></svg>
+            </a>
+          {% empty %}
+            <p class="ba-empty">Пока нет записей на курсы за этот период.</p>
+          {% endfor %}
+        </section>
+      {% endif %}
+      {% if quick %}
+        <section class="ba-panel ba-quick" aria-labelledby="quick-heading">
+          <div class="ba-panel-heading">
+            <span class="ba-icon-tile"><svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#bolt"></use></svg></span>
+            <div><h2 id="quick-heading">Быстрые переходы</h2></div>
+          </div>
+          {% for item in quick %}
+            <a class="ba-quick-row" href="{{ item.url }}">
+              <svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#{{ item.icon }}"></use></svg>
+              <span>{{ item.title }}</span>
+              <svg class="ba-icon ba-chevron" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#chevron_right"></use></svg>
+            </a>
+          {% endfor %}
+        </section>
+      {% endif %}
+    </div>
+  {% endif %}
+{% else %}
+  <section class="ba-panel ba-state">
+    <h2>Нет доступа к показателям школы</h2>
+    <p>Рабочие разделы, доступные вам, находятся в меню.</p>
+  </section>
+{% endif %}
 {% endblock %}

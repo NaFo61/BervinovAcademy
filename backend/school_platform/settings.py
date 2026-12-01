@@ -5,8 +5,6 @@ from typing import Any
 
 from decouple import config
 from django.core.management.utils import get_random_secret_key
-from django.templatetags.static import static
-from django.urls import reverse_lazy
 from django.utils.translation import gettext_lazy as _
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -28,15 +26,12 @@ USE_X_FORWARDED_HOST = config(
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 INSTALLED_APPS = [
-    "unfold",
     "modeltranslation",
     "rest_framework",
     "rest_framework_simplejwt",
     "rest_framework_simplejwt.token_blacklist",
-    "unfold.contrib.filters",
-    "unfold.contrib.forms",
     "corsheaders",
-    "django.contrib.admin",
+    "school_platform.admin.apps.AcademyAdminConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -58,174 +53,6 @@ INSTALLED_APPS = [
     "drf_spectacular_sidecar",
     "channels",
 ]
-UNFOLD = {
-    "SHOW_LANGUAGES": True,
-    "SITE_TITLE": _("Управление школой"),
-    "SITE_HEADER": _("Управление школой"),
-    "SITE_ICON": {
-        "light": lambda request: static("img/logo.ico"),
-        "dark": lambda request: static("img/logo.ico"),
-    },
-    "SITE_URL": "/",
-    "STYLES": [
-        lambda request: static("admin/css/workspace.css"),
-        lambda request: static("admin/css/rail.css"),
-    ],
-    "COLORS": {
-        "primary": {
-            "500": "168 85 247",
-            "600": "147 51 234",
-            "700": "126 34 206",
-        },
-    },
-    "SIDEBAR": {
-        "show_search": True,
-        "show_all_applications": False,
-        "show_navigation": True,
-        "navigation": [
-            {
-                "title": _("Главная"),
-                "separator": True,
-                "collapsible": False,
-                "items": [
-                    {
-                        "title": _("Обзор"),
-                        "icon": "dashboard",
-                        "link": reverse_lazy("admin:index"),
-                    },
-                    {
-                        "title": _("Занятия и финансы"),
-                        "icon": "payments",
-                        "link": "/admin/?view=finance",
-                    },
-                    {
-                        "title": _("Созвоны"),
-                        "icon": "videocam",
-                        "link": "/admin/communication/conference/",
-                    },
-                    {
-                        "title": _("Личные доски"),
-                        "icon": "draw",
-                        "link": "/admin/communication/userboard/",
-                    },
-                ],
-            },
-            {
-                "title": _("Люди и доступы"),
-                "separator": True,
-                "collapsible": True,
-                "items": [
-                    {
-                        "title": _("Пользователи"),
-                        "icon": "person",
-                        "link": "/admin/users/user/",
-                    },
-                    {
-                        "title": _("Менторы"),
-                        "icon": "school",
-                        "link": "/admin/users/mentor/",
-                    },
-                    {
-                        "title": _("Студенты"),
-                        "icon": "group",
-                        "link": "/admin/users/student/",
-                    },
-                    {
-                        "title": _("Занятия"),
-                        "icon": "event",
-                        "link": "/admin/tutoring/tutoringlesson/",
-                    },
-                    {
-                        "title": _("Доступ к занятиям"),
-                        "icon": "key",
-                        "link": "/admin/tutoring/lessonaccess/",
-                    },
-                    {
-                        "title": _("Тарифы"),
-                        "icon": "sell",
-                        "link": "/admin/subscriptions/plan/",
-                    },
-                    {
-                        "title": _("Выдачи Pro"),
-                        "icon": "workspace_premium",
-                        "link": "/admin/subscriptions/entitlement/",
-                    },
-                    {
-                        "title": _("Промокоды"),
-                        "icon": "confirmation_number",
-                        "link": "/admin/subscriptions/promocode/",
-                    },
-                ],
-            },
-            {
-                "title": _("Обучение"),
-                "separator": True,
-                "collapsible": True,
-                "items": [
-                    {
-                        "title": _("Курсы"),
-                        "icon": "menu_book",
-                        "link": "/admin/content/course/",
-                    },
-                    {
-                        "title": _("Записи на курсы"),
-                        "icon": "how_to_reg",
-                        "link": "/admin/education/enrollment/",
-                    },
-                    {
-                        "title": _("Сертификаты"),
-                        "icon": "workspace_premium",
-                        "link": "/admin/progress/coursecertificate/",
-                    },
-                    {
-                        "title": _("Контрольные"),
-                        "icon": "assignment",
-                        "link": "/admin/content/exam/",
-                    },
-                    {
-                        "title": _("Попытки КР"),
-                        "icon": "history",
-                        "link": "/admin/exams/examattempt/",
-                    },
-                    {
-                        "title": _("Доступ к КР"),
-                        "icon": "key",
-                        "link": "/admin/exams/examaccessgrant/",
-                    },
-                ],
-            },
-            {
-                "title": _("Система"),
-                "separator": True,
-                "collapsible": True,
-                "items": [
-                    {
-                        "title": _("Специализации"),
-                        "icon": "category",
-                        "link": "/admin/users/specialization/",
-                    },
-                    {
-                        "title": _("Технологии"),
-                        "icon": "science",
-                        "link": "/admin/content/technology/",
-                    },
-                    {
-                        "title": _("Модули"),
-                        "icon": "list_alt",
-                        "link": "/admin/content/module/",
-                    },
-                    {
-                        "title": _("Отправки кода"),
-                        "icon": "terminal",
-                        "link": "/admin/progress/codesubmission/",
-                    },
-                ],
-            },
-        ],
-    },
-    "DASHBOARD_CALLBACK": "school_platform.admin.views.dashboard_callback",
-}
-
 AUTH_USER_MODEL = "users.User"
 
 MIDDLEWARE = [

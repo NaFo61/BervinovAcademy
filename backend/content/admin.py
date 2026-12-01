@@ -1,9 +1,8 @@
 from django.contrib import admin, messages
+from django.contrib.admin import ModelAdmin, TabularInline, action, display
 from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
-from unfold.admin import ModelAdmin, TabularInline
-from unfold.decorators import action, display
 
 from content.models import (
     CheckBoxAnswerOption,
@@ -451,7 +450,7 @@ class CourseAdmin(ModelAdmin):
         """
         return format_html(stats_html)
 
-    @display(description=_("Действия"), label=True)
+    @display(description=_("Действия"))
     def actions_column(self, obj):
         return _open_link(
             reverse("admin:content_course_change", args=[obj.id])
@@ -834,7 +833,7 @@ class ModuleAdmin(ModelAdmin):
             """
         return format_html(stats_html)
 
-    @display(description=_("Действия"), label=True)
+    @display(description=_("Действия"))
     def actions_column(self, obj):
         return _open_link(
             reverse("admin:content_module_change", args=[obj.id])
@@ -977,7 +976,7 @@ class LessonTheoryAdmin(ModelAdmin):
         """
         return format_html(info_html)
 
-    @display(description=_("Действия"), label=True)
+    @display(description=_("Действия"))
     def actions_column(self, obj):
         return _open_link(
             reverse("admin:content_lessontheory_change", args=[obj.id])
@@ -1246,7 +1245,7 @@ class LessonRadioQuestionAdmin(ModelAdmin):
         """
         return format_html(info_html)
 
-    @display(description=_("Действия"), label=True)
+    @display(description=_("Действия"))
     def actions_column(self, obj):
         return _open_link(
             reverse("admin:content_lessonradioquestion_change", args=[obj.id])
@@ -1509,7 +1508,7 @@ class LessonCheckBoxQuestionAdmin(ModelAdmin):
         """
         return format_html(info_html)
 
-    @display(description=_("Действия"), label=True)
+    @display(description=_("Действия"))
     def actions_column(self, obj):
         return _open_link(
             reverse(

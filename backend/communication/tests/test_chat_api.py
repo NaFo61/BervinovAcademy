@@ -27,6 +27,46 @@ def enrolled_student(student_user, course):
 
 @pytest.mark.django_db
 class TestChatApi:
+    def test_contacts_lists_active_team_with_public_fields(
+        self, student_client, mentor_user, student_user
+    ):
+        model = mentor_user.__class__
+        admin = model.objects.create_superuser(
+            email="team@academy.test",
+            phone="+79001113000",
+            first_name="Support",
+            password="test",
+        )
+        model.objects.create_user(
+            email="disabled@academy.test", role="mentor", is_active=False
+        )
+        path = "/api/communication/chat/threads/contacts/"
+        response = student_client.get(path)
+        assert response.status_code == status.HTTP_200_OK
+        people = response.data["results"]
+        assert {person["public_id"] for person in people} == {
+            str(admin.public_id),
+            str(mentor_user.public_id),
+        }
+        assert all(
+            "email" not in person and "phone" not in person
+            for person in people
+        )
+        assert student_client.get(path, {"q": "Support"}).data["count"] == 1
+        opened = student_client.get(
+            "/api/communication/chat/threads/open/",
+            {
+                "user": str(admin.public_id),
+            },
+        )
+        assert opened.status_code == status.HTTP_200_OK
+        sent = student_client.post(
+            f"/api/communication/chat/threads/{opened.data['public_id']}/messages/",
+            {"body": "Вопрос администратору"},
+            format="json",
+        )
+        assert sent.status_code == status.HTTP_201_CREATED
+
     def test_mentor_opens_thread_with_any_student(
         self, mentor_client, mentor_user, student_user
     ):
@@ -40,14 +80,14 @@ class TestChatApi:
         assert thread.mentor_id == mentor_user.pk
         assert thread.student_id == student_user.pk
 
-    def test_student_cannot_open_thread_without_enrollment(
+    def test_student_can_open_thread_without_enrollment(
         self, student_client, mentor_user
     ):
         resp = student_client.get(
             "/api/communication/chat/threads/open/",
             {"user": str(mentor_user.public_id)},
         )
-        assert resp.status_code == status.HTTP_403_FORBIDDEN
+        assert resp.status_code == status.HTTP_200_OK
 
     def test_student_opens_thread_with_course_mentor(
         self, student_client, enrolled_student, course, mentor_user
@@ -86,7 +126,7 @@ class TestChatApi:
         assert len(list_resp.data["results"]) == 1
         assert list_resp.data["results"][0]["body"] == "Привет!"
 
-    def test_student_cannot_message_unrelated_mentor(
+    def test_student_can_message_unassigned_mentor(
         self, student_client, mentor_user
     ):
         other_mentor = mentor_user.__class__.objects.create_user(
@@ -99,7 +139,7 @@ class TestChatApi:
             "/api/communication/chat/threads/open/",
             {"user": str(other_mentor.public_id)},
         )
-        assert resp.status_code == status.HTTP_403_FORBIDDEN
+        assert resp.status_code == status.HTTP_200_OK
 
     def test_list_threads(self, mentor_client, student_user):
         mentor_client.get(

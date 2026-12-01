@@ -1,0 +1,9 @@
+{% extends "admin/base.html" %}
+{% load static %}
+{% block bodyclass %}ba-dashboard{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+{% block content_title %}{% endblock %}
+{% block extrahead %}
+<script src="{% static 'admin/vendor/chartjs/chart.umd.min.js' %}" defer></script>
+{% endblock %}
+{% block content %}{% block academy_content %}{% endblock %}{% endblock %}

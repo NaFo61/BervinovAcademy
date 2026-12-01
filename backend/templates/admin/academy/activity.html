@@ -1,0 +1,37 @@
+{% extends "admin/academy/shell.html" %}
+{% load static %}
+
+{% block academy_content %}
+<a class="ba-text-link ba-back" href="{% url 'admin:index' %}?{{ period.query }}">
+  <svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#arrow_back"></use></svg> К обзору
+</a>
+<header class="ba-heading">
+  <div><h1>Учебная активность</h1><p>{{ period.label }}</p></div>
+  {% include "admin/academy/periods.html" %}
+</header>
+<section class="ba-panel ba-report">
+  <div class="ba-panel-heading">
+    <span class="ba-icon-tile"><svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#group"></use></svg></span>
+    <div><h2>Учились за период · {{ page.paginator.count }}</h2>
+      <p>Читали теорию, отправляли код или сдавали контрольную</p></div>
+  </div>
+  {% for row in students %}
+    <a class="ba-detail-link" href="{{ row.url }}">
+      <span>
+        <strong>{{ row.person.first_name }} {{ row.person.last_name }}</strong>
+        <small>{{ row.person }}</small>
+      </span>
+      <svg class="ba-icon" aria-hidden="true"><use href="{% static 'admin/icons.svg' %}#arrow_outward"></use></svg>
+    </a>
+  {% empty %}
+    <p class="ba-empty">Учебных действий за этот период нет.</p>
+  {% endfor %}
+  {% if page.has_other_pages %}
+    <nav class="ba-pagination" aria-label="Страницы списка учеников">
+      {% if page.has_previous %}<a class="ba-button" href="?{{ period.query }}&amp;page={{ page.previous_page_number }}">Назад</a>{% endif %}
+      <span>{{ page.number }} из {{ page.paginator.num_pages }}</span>
+      {% if page.has_next %}<a class="ba-button" href="?{{ period.query }}&amp;page={{ page.next_page_number }}">Дальше</a>{% endif %}
+    </nav>
+  {% endif %}
+</section>
+{% endblock %}

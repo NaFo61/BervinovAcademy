@@ -15,7 +15,6 @@ from rest_framework.exceptions import (
 )
 
 from content.models import Course
-from education.models import Enrollment
 
 from .models import (
     ChatMessage,
@@ -107,23 +106,11 @@ def mark_thread_read(*, thread: DirectThread, user, at=None) -> DirectThread:
 
 
 def student_may_message_mentor(*, student, mentor) -> bool:
-    if not is_mentor_user(mentor) or not is_student_user(student):
-        return False
-
-    from mentoring.assignment import resolve_student_mentor
-
-    resolved, _source = resolve_student_mentor(student)
-    if resolved is not None and resolved.pk == mentor.pk:
-        return True
-
-    from subscriptions.services import FEATURE_MENTOR_CHAT, user_has_feature
-
-    if not user_has_feature(student, FEATURE_MENTOR_CHAT):
-        return False
-    return Enrollment.objects.filter(
-        user=student,
-        course__mentor=mentor,
-    ).exists()
+    return (
+        is_student_user(student)
+        and is_mentor_user(mentor)
+        and mentor.is_active
+    )
 
 
 def mentor_may_message_student(*, mentor, student) -> bool:
@@ -143,17 +130,6 @@ def can_open_thread(*, actor, other) -> bool:
 
 
 def normalize_thread_participants(*, actor, other) -> tuple[User, User]:
-    if is_student_user(actor) and is_mentor_user(other):
-        from mentoring.assignment import resolve_student_mentor
-        from subscriptions.services import (
-            FEATURE_MENTOR_CHAT,
-            user_has_feature,
-        )
-
-        resolved, _source = resolve_student_mentor(actor)
-        is_own = resolved is not None and resolved.pk == other.pk
-        if not is_own and not user_has_feature(actor, FEATURE_MENTOR_CHAT):
-            raise PermissionDenied("Чат с ментором доступен по тарифу Про.")
     if not can_open_thread(actor=actor, other=other):
         raise PermissionDenied("Нет доступа к диалогу с этим пользователем.")
     if is_mentor_user(actor):
@@ -207,15 +183,6 @@ def resolve_open_target(
             raise ValidationError({"course": "Курс не найден."}) from exc
         if not course.mentor_id:
             raise ValidationError({"course": "У курса не назначен ментор."})
-        if not Enrollment.objects.filter(user=actor, course=course).exists():
-            raise PermissionDenied("Вы не записаны на этот курс.")
-        from subscriptions.services import (
-            FEATURE_MENTOR_CHAT,
-            user_has_feature,
-        )
-
-        if not user_has_feature(actor, FEATURE_MENTOR_CHAT):
-            raise PermissionDenied("Чат с ментором доступен по тарифу Про.")
         return course.mentor
 
     if not user_public_id:

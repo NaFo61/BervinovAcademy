@@ -1,5 +1,5 @@
 from django.contrib import admin
-from unfold.admin import ModelAdmin
+from django.contrib.admin import ModelAdmin
 
 from .models import Enrollment
 
@@ -28,3 +28,6 @@ class EnrollmentAdmin(ModelAdmin):
         "last_activity_at",
     )
     autocomplete_fields = ("user", "course")
+
+    def lookup_allowed(self, lookup, value):
+        return lookup == "user__role" or super().lookup_allowed(lookup, value)
