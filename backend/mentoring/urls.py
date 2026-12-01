@@ -24,6 +24,7 @@ from .views import (
     MentorCoursesOverviewView,
     MentorCourseStudentsView,
     MentorNewStudentsView,
+    MentorPeopleView,
     MentorQuizAnswersView,
     MyMentorView,
 )
@@ -40,6 +41,11 @@ urlpatterns = [
         "mentoring/new-students/",
         MentorNewStudentsView.as_view(),
         name="new-students",
+    ),
+    path(
+        "mentoring/people/",
+        MentorPeopleView.as_view(),
+        name="people",
     ),
     path(
         "mentoring/courses/<uuid:course_public_id>/students/",

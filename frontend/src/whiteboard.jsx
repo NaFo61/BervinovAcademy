@@ -101,8 +101,12 @@ function layoutText(item, maxWidth) {
 function toolCursor(name) {
   if (name === 'hand') return 'grab';
   if (name === 'text') return 'text';
-  if (name === 'pen') return 'crosshair';
+  if (name === 'pen' || name === 'eraser') return 'crosshair';
   return 'default';
+}
+
+function canErase(item) {
+  return !!item && item.type !== 'image';
 }
 
 function Icon({ children }) {
@@ -584,6 +588,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
   const cameraRef = React.useRef({ x: 0, y: 0, scale: 1 });
   const panRef = React.useRef(null);
   const dragRef = React.useRef(null);
+  const eraserRef = React.useRef(null);
   const spaceRef = React.useRef(false);
   const fittedRef = React.useRef(false);
   const liveItemRef = React.useRef(null);
@@ -734,7 +739,6 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
   }, [setBoard]);
 
   React.useEffect(() => {
-    if (!embedded) return undefined;
     const exportPng = () => new Promise((resolve, reject) => {
       const canvas = canvasRef.current;
       if (!canvas || canvas.width < 2) {
@@ -1475,7 +1479,13 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     });
     liveTimerRef.current = window.setTimeout(() => {
       liveTimerRef.current = 0;
-    }, 40);
+      const pending = liveItemRef.current;
+      if (!pending || !socketOpen()) return;
+      sendJson({
+        event: 'live',
+        payload: { client: clientIdRef.current, item: copyItem(pending) },
+      });
+    }, 250);
   };
 
   const finishStroke = React.useCallback(() => {
@@ -1574,6 +1584,42 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     scheduleDraw();
   };
 
+  const touchEraser = (point) => {
+    const gesture = eraserRef.current;
+    if (!gesture || !point) return;
+    const pad = 18 / (cameraRef.current.scale || 1);
+    const hits = (docRef.current.items || []).filter(
+      (item) => canErase(item) && hitsItem(item, point[0], point[1], pad),
+    );
+    if (!hits.length) return;
+    hits.forEach((item) => {
+      if (gesture.ids.has(item.id)) return;
+      gesture.ids.add(item.id);
+      gesture.before.push(copyItem(item));
+    });
+    const drop = gesture.ids;
+    docRef.current = {
+      ...docRef.current,
+      items: (docRef.current.items || []).filter((item) => !drop.has(item.id)),
+    };
+    if (selectionRef.current.size) {
+      const left = [...selectionRef.current].filter((id) => !drop.has(id));
+      if (left.length !== selectionRef.current.size) setSelection(left);
+    }
+    scheduleDraw();
+  };
+
+  const finishEraser = () => {
+    const gesture = eraserRef.current;
+    eraserRef.current = null;
+    if (!gesture || !gesture.ids.size) {
+      scheduleDraw();
+      return;
+    }
+    remember(gesture.before, []);
+    commitRemove([...gesture.ids]);
+  };
+
   const onPointerDown = (event) => {
     if (!ready) return;
     const button = event.button;
@@ -1669,6 +1715,11 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       scheduleDraw();
       return;
     }
+    if (toolRef.current === 'eraser') {
+      eraserRef.current = { ids: new Set(), before: [] };
+      touchEraser(point);
+      return;
+    }
     if (toolRef.current !== 'pen') return;
     localStrokeRef.current = {
       id: newId(),
@@ -1695,6 +1746,15 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       pan.x = event.clientX;
       pan.y = event.clientY;
       scheduleDraw();
+      return;
+    }
+    if (eraserRef.current) {
+      const point = worldFromEvent(
+        event,
+        metricsRef.current || viewOf(event.currentTarget),
+        cameraRef.current,
+      );
+      touchEraser(point);
       return;
     }
     const point = worldFromEvent(
@@ -1823,6 +1883,10 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       finishDrag();
       return;
     }
+    if (eraserRef.current) {
+      finishEraser();
+      return;
+    }
     if (toolRef.current === 'pen') finishStroke();
     scheduleDraw();
   };
@@ -1895,19 +1959,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
           <div className="text-base font-semibold text-ink truncate">
             {isOwn ? 'Моя доска' : `Доска: ${ownerName || 'ученик'}`}
           </div>
-          <div className="text-xs text-ink/50 truncate">
-            {isOwn
-              ? 'Правая кнопка — масштаб. Ctrl+Z отменяет. Ctrl+V — картинка.'
-              : 'Можно рисовать вместе. Правая кнопка — масштаб. Ctrl+Z отменяет.'}
-          </div>
         </div>
-        <button
-          type="button"
-          onClick={() => navigate(Routes.CONFERENCES)}
-          className="h-9 px-3 rounded-lg text-sm font-semibold text-sky-700 hover:bg-sky-50 shrink-0"
-        >
-          Созвоны
-        </button>
       </div>}
       <div className="relative flex-1 min-h-0 overflow-hidden flex flex-col lg:flex-row">
         {sideImages.length > 0 && (
@@ -2007,10 +2059,10 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
           <div className="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center gap-2 pointer-events-none">
             <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-2xl bg-white/95 p-1 shadow-soft ring-1 ring-black/[0.06]">
               <button type="button" title="Отменить (Ctrl+Z)" aria-label="Отменить" disabled={!canUndo} onClick={undo} className={iconBtn(false)}>
-                <Icon><path d="M8 8H4v4" /><path d="M4 11a8 8 0 1 0 2.5-5.5L4 8" /></Icon>
+                <Icon><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11" /></Icon>
               </button>
               <button type="button" title="Повторить (Ctrl+Y)" aria-label="Повторить" disabled={!canRedo} onClick={redo} className={iconBtn(false)}>
-                <Icon><path d="M16 8h4v4" /><path d="M20 11a8 8 0 1 1-2.5-5.5L20 8" /></Icon>
+                <Icon><path d="m15 14 5-5-5-5" /><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13" /></Icon>
               </button>
               <span className="mx-1 h-6 w-px bg-black/[0.08]" />
               <button type="button" title="Выбор" aria-label="Выбор" aria-pressed={tool === 'select'} onClick={() => setTool('select')} className={iconBtn(tool === 'select')}>
@@ -2018,6 +2070,9 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
               </button>
               <button type="button" title="Ручка" aria-label="Ручка" aria-pressed={tool === 'pen'} onClick={() => setTool('pen')} className={iconBtn(tool === 'pen')}>
                 <Icon><path d="M4 20l4.2-.8L19 8.4 15.6 5 4.8 15.8z" /><path d="M13.5 7l3.5 3.5" /></Icon>
+              </button>
+              <button type="button" title="Ластик. Фото не стирает" aria-label="Ластик" aria-pressed={tool === 'eraser'} onClick={() => setTool('eraser')} className={iconBtn(tool === 'eraser')}>
+                <Icon><path d="M4 16.5 14.2 6.3a2 2 0 0 1 2.8 0l1.7 1.7a2 2 0 0 1 0 2.8L8.5 21" /><path d="M3 21h8" /><path d="M8 14l6 6" /></Icon>
               </button>
               <button type="button" title="Текст" aria-label="Текст" aria-pressed={tool === 'text'} onClick={() => setTool('text')} className={iconBtn(tool === 'text')}>
                 <Icon><path d="M5 6h14" /><path d="M12 6v12" /><path d="M8 18h8" /></Icon>

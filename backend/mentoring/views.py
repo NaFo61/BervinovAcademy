@@ -21,6 +21,7 @@ from .services import (
     build_courses_overview,
     build_new_students,
     build_quiz_answers_payload,
+    build_registered_people,
     normalize_window_days,
 )
 
@@ -42,6 +43,15 @@ class MentorNewStudentsView(APIView):
     def get(self, request):
         days = normalize_window_days(request.query_params.get("days"))
         return Response(build_new_students(request.user, days=days))
+
+
+class MentorPeopleView(APIView):
+    """``GET /api/mentoring/people/`` — все, кто зарегистрировался."""
+
+    permission_classes = [IsAuthenticated, IsMentorOrAdmin]
+
+    def get(self, request):
+        return Response(build_registered_people(request.user))
 
 
 class MentorCourseStudentsView(APIView):

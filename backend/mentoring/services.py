@@ -92,6 +92,56 @@ def build_courses_overview(user=None) -> list[dict]:
     return results
 
 
+def build_registered_people(actor) -> dict:
+    """Все, кто зарегистрировался. Видно, кто уже на курсе."""
+    from users.models import User
+
+    people_qs = User.objects.filter(is_active=True, role="student").order_by(
+        "-date_joined", "email"
+    )
+    total = people_qs.count()
+    people = list(people_qs[:200])
+    enrollments = (
+        Enrollment.objects.filter(user_id__in=[person.pk for person in people])
+        .select_related("course")
+        .order_by("course__title")
+    )
+    by_user: dict[int, list] = {}
+    for enrollment in enrollments:
+        by_user.setdefault(enrollment.user_id, []).append(enrollment)
+
+    is_admin = getattr(actor, "role", None) == "admin"
+    results = []
+    for person in people:
+        rows = by_user.get(person.pk, [])
+        courses = []
+        mine = False
+        for enrollment in rows:
+            course = enrollment.course
+            courses.append(
+                {
+                    "course_public_id": str(course.public_id),
+                    "course_title": course.title,
+                }
+            )
+            if is_admin or course.mentor_id == getattr(actor, "pk", None):
+                mine = True
+        results.append(
+            {
+                "user_public_id": str(person.public_id),
+                "first_name": person.first_name,
+                "last_name": person.last_name,
+                "email": person.email,
+                "phone": person.phone,
+                "joined_at": person.date_joined.isoformat(),
+                "on_course": bool(rows),
+                "is_my_student": mine,
+                "courses": courses,
+            }
+        )
+    return {"count": total, "results": results}
+
+
 def build_course_students(course: Course) -> list[dict]:
     from mentoring.assignment import mentor_brief, resolve_student_mentor
     from users.models import Student

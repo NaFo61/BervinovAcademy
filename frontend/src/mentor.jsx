@@ -136,10 +136,18 @@ function ChallengeTestsPanel({ challenge, loading, onClose }) {
   );
 }
 
+function personMark(person) {
+  const titles = (person.courses || []).map((course) => course.course_title).filter(Boolean).join(', ');
+  if (person.is_my_student) return titles ? `Ваш ученик · ${titles}` : 'Ваш ученик';
+  if (person.on_course) return titles ? `На курсе · ${titles}` : 'На курсе';
+  return 'Ещё не на курсе';
+}
+
 function MentorPage({ navigate, hashParams }) {
   const tabFromUrl = hashParams && hashParams.get ? hashParams.get('tab') : '';
+  const knownTabs = ['courses', 'lessons', 'editor', 'students', 'code', 'quiz', 'exams', 'calls'];
   const [accessState, setAccessState] = React.useState('checking');
-  const [tab, setTab] = React.useState(tabFromUrl === 'lessons' ? 'lessons' : 'courses');
+  const [tab, setTab] = React.useState(knownTabs.includes(tabFromUrl) ? tabFromUrl : 'courses');
   const [courses, setCourses] = React.useState([]);
   const [selectedCourse, setSelectedCourse] = React.useState(null);
   const [students, setStudents] = React.useState([]);
@@ -159,6 +167,9 @@ function MentorPage({ navigate, hashParams }) {
   const [newStudents, setNewStudents] = React.useState([]);
   const [newStudentsCount, setNewStudentsCount] = React.useState(0);
   const [newStudentsLoading, setNewStudentsLoading] = React.useState(true);
+  const [people, setPeople] = React.useState([]);
+  const [peopleCount, setPeopleCount] = React.useState(0);
+  const [peopleLoading, setPeopleLoading] = React.useState(true);
 
   const reloadCourses = React.useCallback(async (selectId) => {
     const data = await window.fetchApiJson('/api/mentoring/courses/', { auth: true });
@@ -285,12 +296,25 @@ function MentorPage({ navigate, hashParams }) {
             setNewStudentsCount(0);
           }
         }
+        try {
+          const registered = await window.fetchApiJson('/api/mentoring/people/', { auth: true });
+          if (!cancelled) {
+            setPeople(registered?.results || []);
+            setPeopleCount(registered?.count || 0);
+          }
+        } catch (_) {
+          if (!cancelled) {
+            setPeople([]);
+            setPeopleCount(0);
+          }
+        }
       } catch (e) {
         if (!cancelled) setError(e.message || 'Ошибка загрузки');
       } finally {
         if (!cancelled) {
           setLoading(false);
           setNewStudentsLoading(false);
+          setPeopleLoading(false);
         }
       }
     })();
@@ -652,6 +676,63 @@ function MentorPage({ navigate, hashParams }) {
             </button>
           </div>
         ) : tab === 'students' ? (
+          <div className="space-y-6">
+          <div className="bg-white rounded-2xl ring-1 ring-black/[0.04] shadow-soft overflow-x-auto">
+            <div className="p-5 pb-2">
+              <h2 className="font-bold text-lg">Кто зарегистрировался</h2>
+              <p className="text-sm text-ink/55 mt-1">
+                Все, кто завёл аккаунт. Если человек уже на курсе — это отмечено.
+                {peopleLoading ? '' : ` Всего: ${peopleCount}.`}
+              </p>
+            </div>
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-ink/45 border-b border-black/[0.06]">
+                  <th className="p-4 font-semibold">Человек</th>
+                  <th className="p-4 font-semibold">Почта</th>
+                  <th className="p-4 font-semibold">На курсе</th>
+                  <th className="p-4 font-semibold">Действия</th>
+                </tr>
+              </thead>
+              <tbody>
+                {peopleLoading ? (
+                  <tr><td colSpan={4} className="p-8 text-center text-ink/45">Загрузка…</td></tr>
+                ) : people.length === 0 ? (
+                  <tr><td colSpan={4} className="p-8 text-center text-ink/45">Пока никто не регистрировался</td></tr>
+                ) : people.map((person) => (
+                  <tr key={person.user_public_id} className="border-b border-black/[0.04] hover:bg-black/[0.015]">
+                    <td className="p-4">
+                      <MentorLink onClick={() => openProfile(person.user_public_id)} className="text-sm font-medium">
+                        {studentName(person)}
+                      </MentorLink>
+                    </td>
+                    <td className="p-4 text-ink/60">{person.email || person.phone || '—'}</td>
+                    <td className="p-4">
+                      <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${
+                        person.is_my_student
+                          ? 'bg-violet-500/10 text-violet-700'
+                          : person.on_course
+                            ? 'bg-emerald-500/12 text-emerald-700'
+                            : 'bg-amber-500/15 text-amber-800'
+                      }`}>
+                        {personMark(person)}
+                      </span>
+                    </td>
+                    <td className="p-4">
+                      <div className="flex flex-wrap gap-x-3 gap-y-1">
+                        <MentorLink onClick={() => openBoard(person.user_public_id)}>Доска</MentorLink>
+                        <MentorLink onClick={() => openProfile(person.user_public_id)}>Профиль</MentorLink>
+                        <MentorLink onClick={() => window.openChatWithUser(navigate, person.user_public_id)}>Написать</MentorLink>
+                        <MentorLink onClick={() => startCallWith(person.user_public_id)}>Созвон</MentorLink>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <h3 className="font-bold text-base mb-3">Прогресс на выбранном курсе</h3>
           <div className="bg-white rounded-2xl ring-1 ring-black/[0.04] shadow-soft overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -727,6 +808,8 @@ function MentorPage({ navigate, hashParams }) {
                 ))}
               </tbody>
             </table>
+          </div>
+          </div>
           </div>
         ) : tab === 'code' ? (
           <div className="space-y-3">
