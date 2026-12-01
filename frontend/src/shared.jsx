@@ -1218,36 +1218,198 @@ function asImageBlob(blob, url) {
   return new Blob([blob], { type });
 }
 
+function fetchWithTimeout(url, options, ms) {
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), ms) : 0;
+  return fetch(url, controller ? { ...options, signal: controller.signal } : options)
+    .finally(() => clearTimeout(timer));
+}
+
 async function fetchImageBlob(url) {
-  try {
-    const response = await fetch(url, { mode: 'cors', credentials: 'omit' });
+  const pull = async (target, options) => {
+    const response = await fetchWithTimeout(target, options, 4000);
     if (!response.ok) throw new Error('image');
-    return asImageBlob(await response.blob(), url);
+    return asImageBlob(await response.blob(), target);
+  };
+  try {
+    return await pull(url, { mode: 'cors', credentials: 'omit' });
   } catch (err) {
     const path = sameOriginMediaPath(url);
     if (!path) throw err;
-    const response = await fetch(path, { credentials: 'omit' });
-    if (!response.ok) throw err;
-    return asImageBlob(await response.blob(), url);
+    return pull(path, { credentials: 'omit' });
   }
 }
 
+function findReadyImage(url) {
+  if (typeof document === 'undefined' || !url) return null;
+  const img = [...document.images].find((node) => node.src === url || node.currentSrc === url);
+  if (!img || !img.complete || !img.naturalWidth) return null;
+  try {
+    if (new URL(img.src, window.location.href).origin !== window.location.origin) return null;
+  } catch (_) {
+    return null;
+  }
+  return { img, w: img.naturalWidth, h: img.naturalHeight };
+}
+
 function loadDrawableImage(url) {
+  const ready = findReadyImage(url);
+  if (ready) return Promise.resolve(ready);
   return fetchImageBlob(url).then((blob) => new Promise((resolve, reject) => {
     const objectUrl = URL.createObjectURL(blob);
     const img = new Image();
+    const timer = setTimeout(() => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('timeout'));
+    }, 4000);
     img.onload = () => {
+      clearTimeout(timer);
       const w = img.naturalWidth || 520;
       const h = img.naturalHeight || 470;
       URL.revokeObjectURL(objectUrl);
       resolve({ img, w, h });
     };
     img.onerror = () => {
+      clearTimeout(timer);
       URL.revokeObjectURL(objectUrl);
       reject(new Error('image'));
     };
     img.src = objectUrl;
   }));
+}
+
+function examImageRole(hint) {
+  const raw = String(hint || '').toLowerCase().replace(/ё/g, 'е');
+  const file = raw.split('/').pop().split('?')[0].split('#')[0];
+  const blob = `${file} ${raw}`;
+  if (/(^|[^a-z])degrees?(?:[^a-z]|$)|степен|число дорог/.test(blob)) return 'note';
+  if (/(^|[^a-z])table(?:[^a-z]|$)|таблиц/.test(blob)) return 'table';
+  if (/(^|[^a-z])graph(?:[^a-z]|$)|(?:^|[^a-zа-я])схема(?:[^a-zа-я]|$)/.test(blob)) return 'scheme';
+  return '';
+}
+
+function pairExamImages(images, hintText) {
+  const list = Array.isArray(images) ? images : [];
+  const roles = list.map((row) => examImageRole(`${row?.name || ''} ${row?.caption || ''} ${row?.url || ''} ${row?.alt || ''}`));
+  const schemeIdx = roles.indexOf('scheme');
+  const tableIdx = roles.indexOf('table');
+  if (schemeIdx >= 0 && tableIdx >= 0 && schemeIdx !== tableIdx) {
+    return { left: list[schemeIdx], right: list[tableIdx] };
+  }
+  const hint = String(hintText || '').toLowerCase().replace(/ё/g, 'е');
+  if (list.length === 2 && /схем/.test(hint) && /таблиц/.test(hint)) {
+    return { left: list[0], right: list[1] };
+  }
+  return null;
+}
+
+function mergeExamSheets(root) {
+  if (!root || !root.querySelectorAll) return;
+  const imgs = [...root.querySelectorAll('img')];
+  const used = new Set();
+  imgs.forEach((img, index) => {
+    if (used.has(img) || examImageRole(`${img.getAttribute('alt') || ''} ${img.getAttribute('src') || ''}`) !== 'scheme') return;
+    let table = null;
+    for (let nextIndex = index + 1; nextIndex < imgs.length && nextIndex <= index + 3; nextIndex += 1) {
+      const next = imgs[nextIndex];
+      const role = examImageRole(`${next.getAttribute('alt') || ''} ${next.getAttribute('src') || ''}`);
+      if (role === 'table') {
+        table = next;
+        break;
+      }
+      if (role === 'scheme') break;
+    }
+    if (!table) return;
+    used.add(img);
+    used.add(table);
+    const sheet = document.createElement('figure');
+    sheet.className = 'ege-sheet';
+    const left = img.cloneNode(true);
+    const right = table.cloneNode(true);
+    left.classList.add('ege-sheet__draw');
+    right.classList.add('ege-sheet__table');
+    sheet.append(left, right);
+    const schemeFigure = img.closest('figure');
+    const anchor = schemeFigure || img;
+    anchor.parentNode.insertBefore(sheet, anchor);
+    const tableFigure = table.closest('figure');
+    img.remove();
+    table.remove();
+    [schemeFigure, tableFigure].forEach((node) => {
+      if (!node || node === sheet) return;
+      if (!node.querySelector('img')) node.remove();
+    });
+  });
+}
+
+async function composeExamPicture(leftUrl, rightUrl) {
+  const [left, right] = await Promise.all([
+    loadDrawableImage(leftUrl),
+    loadDrawableImage(rightUrl),
+  ]);
+  const gap = 28;
+  const scale = Math.min(1, 520 / Math.max(left.h, right.h, 1));
+  const lw = Math.max(1, Math.round(left.w * scale));
+  const lh = Math.max(1, Math.round(left.h * scale));
+  const rw = Math.max(1, Math.round(right.w * scale));
+  const rh = Math.max(1, Math.round(right.h * scale));
+  const height = Math.max(lh, rh);
+  const canvas = document.createElement('canvas');
+  canvas.width = lw + gap + rw;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(left.img, 0, Math.round((height - lh) / 2), lw, lh);
+  ctx.drawImage(right.img, lw + gap, Math.round((height - rh) / 2), rw, rh);
+  const blob = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), 4000);
+    canvas.toBlob((result) => {
+      clearTimeout(timer);
+      if (!result) reject(new Error('empty'));
+      else resolve(result);
+    }, 'image/png');
+  });
+  return URL.createObjectURL(blob);
+}
+
+function ExamSheetPicture({ left, right, alt, onZoom }) {
+  const [src, setSrc] = React.useState('');
+  React.useEffect(() => {
+    let cancel = false;
+    let objectUrl = '';
+    composeExamPicture(left, right).then((url) => {
+      if (cancel || !url) {
+        if (url) URL.revokeObjectURL(url);
+        return;
+      }
+      objectUrl = url;
+      setSrc(url);
+    }).catch(() => {});
+    return () => {
+      cancel = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [left, right]);
+  const picture = src ? (
+    <img src={src} alt={alt || 'Схема слева, таблица справа'} className="ege-sheet__picture" />
+  ) : (
+    <>
+      <img src={left} alt="" className="ege-sheet__draw" />
+      <img src={right} alt="" className="ege-sheet__table" />
+    </>
+  );
+  return (
+    <figure className="ege-sheet">
+      <button
+        type="button"
+        className="ege-sheet__open"
+        onClick={() => onZoom?.(src || left, alt || 'Схема и таблица')}
+      >
+        {picture}
+      </button>
+    </figure>
+  );
 }
 
 function fitSheetImage(img, maxW) {
@@ -1272,14 +1434,16 @@ function layoutSheetImages(images, contentW) {
   return { row: false, items: stacked, height, gap };
 }
 
-async function composeTaskSheetBlob({ title, statement, imageUrls }) {
+async function composeTaskSheetBlob({ title, statement, imageUrls, textOnly = false } = {}) {
   const text = sheetPlain(statement);
   const urls = (imageUrls || []).filter(Boolean);
-  if (!text || !urls.length || typeof document === 'undefined') return null;
-  const images = [];
-  for (const url of urls) {
-    images.push(await loadDrawableImage(url));
-  }
+  if (!text || typeof document === 'undefined') return null;
+  if (!urls.length && !textOnly) return null;
+  const loaded = urls.length
+    ? await Promise.all(urls.map((url) => withTimeout(loadDrawableImage(url), 4000).catch(() => null)))
+    : [];
+  const images = loaded.filter(Boolean);
+  if (urls.length && !images.length) throw new Error('images');
   const cssW = 1240;
   const pad = 40;
   const contentW = cssW - pad * 2;
@@ -1293,10 +1457,12 @@ async function composeTaskSheetBlob({ title, statement, imageUrls }) {
   const heading = plainStatement(title);
   measure.font = `700 26px ${SHEET_FONT}`;
   const titleLines = heading ? wrapCanvasLines(measure, heading, contentW) : [];
-  const layout = layoutSheetImages(images, contentW);
+  const layout = images.length
+    ? layoutSheetImages(images, contentW)
+    : { row: false, items: [], height: 0, gap: 0 };
   const titleH = titleLines.length ? titleLines.length * 34 + 8 : 0;
   const bodyH = bodyLines.length * 32;
-  const cssH = pad + titleH + bodyH + 28 + layout.height + pad;
+  const cssH = pad + titleH + bodyH + (images.length ? 28 + layout.height : 0) + pad;
   const pixel = cssH > 7000 ? 1 : 2;
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(cssW * pixel);
@@ -1340,8 +1506,26 @@ async function composeTaskSheetBlob({ title, statement, imageUrls }) {
       iy += item.dh + layout.gap;
     }
   }
-  return new Promise((resolve) => {
-    canvas.toBlob((blob) => resolve(blob), 'image/png');
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), 4000);
+    canvas.toBlob((blob) => {
+      clearTimeout(timer);
+      if (!blob) reject(new Error('empty'));
+      else resolve(blob);
+    }, 'image/png');
+  });
+}
+
+function withTimeout(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms);
+    Promise.resolve(promise).then((value) => {
+      clearTimeout(timer);
+      resolve(value);
+    }, (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
   });
 }
 
@@ -1354,18 +1538,31 @@ async function openTaskSheetOnBoard(navigate, { urls, title, statement } = {}) {
     return;
   }
   try {
-    const blob = await composeTaskSheetBlob({ title, statement: text, imageUrls: list });
+    const blob = await withTimeout(
+      composeTaskSheetBlob({ title, statement: text, imageUrls: list }),
+      8000,
+    );
     if (!blob) throw new Error('empty');
     const file = new File([blob], 'zadanie.png', { type: 'image/png' });
-    const data = await uploadBoardAsset(file);
+    const data = await withTimeout(uploadBoardAsset(file), 8000);
     const url = mediaUrl(data?.url) || data?.url || '';
     if (!url) throw new Error('no url');
     openLessonImagesOnBoard(navigate, { urls: [url], title });
   } catch (_) {
-    notifyUser(
-      'Не получилось собрать задание',
-      'Откроем схему как раньше. Текст условия на доску не попал.',
-    );
+    try {
+      const textBlob = await withTimeout(
+        composeTaskSheetBlob({ title, statement: text, textOnly: true }),
+        4000,
+      );
+      if (!textBlob) throw new Error('empty');
+      const textFile = new File([textBlob], 'zadanie.png', { type: 'image/png' });
+      const textData = await withTimeout(uploadBoardAsset(textFile), 8000);
+      const textUrl = mediaUrl(textData?.url) || textData?.url || '';
+      if (textUrl) {
+        openLessonImagesOnBoard(navigate, { urls: [textUrl, ...list], title });
+        return;
+      }
+    } catch (_) { /* картинки всё равно откроем */ }
     openLessonImagesOnBoard(navigate, { urls: list, title });
   }
 }
@@ -1466,8 +1663,15 @@ function LessonAttachments({ items, navigate, lessonTitle, hideImages, statement
   const loggedIn = !!getAccessToken();
   const canBoard = loggedIn && whiteboardFeatureEnabled() && images.length > 0 && typeof navigate === 'function';
   const statementText = buildExerciseBoardText({ statement, options, files, tests });
+  const pair = pairExamImages(images, statement);
+  const pairedAside = pair ? images.filter((row) => row !== pair.left && row !== pair.right) : images;
+  const boardRows = pair ? [pair.left, pair.right, ...pairedAside] : images;
   const sendToBoard = async () => {
-    const urls = images.map((row) => mediaUrl(row.url) || row.url).filter(Boolean);
+    const urls = boardRows.map((row) => mediaUrl(row.url) || row.url).filter(Boolean);
+    if (!urls.length) {
+      notifyUser('Схема не открылась', 'У картинки нет адреса, поэтому доска не получила задание.');
+      return;
+    }
     if (!statementText) {
       openLessonImagesOnBoard(navigate, { urls, title: lessonTitle });
       return;
@@ -1479,6 +1683,8 @@ function LessonAttachments({ items, navigate, lessonTitle, hideImages, statement
         title: lessonTitle,
         statement: statementText,
       });
+    } catch (_) {
+      openLessonImagesOnBoard(navigate, { urls, title: lessonTitle });
     } finally {
       setSheetBusy(false);
     }
@@ -1492,7 +1698,15 @@ function LessonAttachments({ items, navigate, lessonTitle, hideImages, statement
             Схема к заданию
           </div>
           <div className="space-y-3">
-            {images.map((row) => {
+            {pair ? (
+              <ExamSheetPicture
+                left={mediaUrl(pair.left.url) || pair.left.url}
+                right={mediaUrl(pair.right.url) || pair.right.url}
+                alt="Схема слева, таблица справа"
+                onZoom={(src, alt) => src && setZoom({ src, alt: alt || 'Схема и таблица' })}
+              />
+            ) : null}
+            {pairedAside.map((row) => {
               const href = mediaUrl(row.url) || row.url || '';
               return (
                 <figure key={row.public_id || row.name} className="flex justify-center overflow-hidden rounded-xl ring-1 ring-black/[0.06] bg-[#fafafa] p-2">
@@ -3500,6 +3714,11 @@ Object.assign(window, {
   isLessonImageAttachment,
   openLessonImagesOnBoard,
   openTaskSheetOnBoard,
+  examImageRole,
+  pairExamImages,
+  mergeExamSheets,
+  composeExamPicture,
+  ExamSheetPicture,
   buildExerciseBoardText,
   composeTaskSheetBlob,
   consumeLessonBoardImport,

@@ -74,8 +74,11 @@ function readTheoryHtml(html) {
   if (typeof document === 'undefined') return { html: clean, images: [] };
   const template = document.createElement('template');
   template.innerHTML = clean;
+  if (window.mergeExamSheets) window.mergeExamSheets(template.content);
+  const holder = document.createElement('div');
+  holder.append(...template.content.childNodes);
   const images = [];
-  template.content.querySelectorAll('img').forEach((img) => {
+  holder.querySelectorAll('img').forEach((img) => {
     const src = img.getAttribute('src') || '';
     if (!src) return;
     const figure = img.closest('figure');
@@ -85,7 +88,7 @@ function readTheoryHtml(html) {
       alt: caption || img.getAttribute('alt') || 'Схема',
     });
   });
-  return { html: clean, images };
+  return { html: holder.innerHTML, images };
 }
 
 function prepareTheoryView(lesson) {
@@ -170,6 +173,8 @@ function BoardButton({ urls, title, navigate, statement, files }) {
       setBusy(true);
       try {
         await window.openTaskSheetOnBoard(navigate, { urls: list, title, statement: text });
+      } catch (_) {
+        window.openLessonImagesOnBoard(navigate, { urls: list, title });
       } finally {
         setBusy(false);
       }
@@ -232,6 +237,45 @@ function TheoryBlockRead({ block }) {
   );
 }
 
+function theoryPieces(blocks) {
+  const roleOf = (block) => {
+    if (!block || block.type !== 'image' || typeof window.examImageRole !== 'function') return '';
+    return window.examImageRole(`${block.name || ''} ${block.caption || ''} ${imageSrc(block)}`);
+  };
+  const pieces = [];
+  let index = 0;
+  while (index < blocks.length) {
+    const block = blocks[index];
+    if (roleOf(block) === 'scheme') {
+      let tableAt = -1;
+      for (let next = index + 1; next < blocks.length && next <= index + 3; next += 1) {
+        const role = roleOf(blocks[next]);
+        if (role === 'table') {
+          tableAt = next;
+          break;
+        }
+        if (role === 'scheme' || blocks[next].type !== 'image') break;
+      }
+      if (tableAt >= 0) {
+        pieces.push({
+          kind: 'sheet',
+          scheme: block,
+          table: blocks[tableAt],
+          key: `sheet-${block.id || block.attachment_id || index}`,
+        });
+        for (let next = index + 1; next < tableAt; next += 1) {
+          pieces.push({ kind: 'block', block: blocks[next], key: blocks[next].id || `mid-${next}` });
+        }
+        index = tableAt + 1;
+        continue;
+      }
+    }
+    pieces.push({ kind: 'block', block, key: block.id || block.attachment_id || `${block.type}-${index}` });
+    index += 1;
+  }
+  return pieces;
+}
+
 function TheoryBlocksView({ lesson, navigate }) {
   const hostRef = React.useRef(null);
   const [zoom, setZoom] = React.useState(null);
@@ -244,6 +288,29 @@ function TheoryBlocksView({ lesson, navigate }) {
       window.enhancePythonBlocks(hostRef.current, navigate);
     }
   }, [lesson?.content, lesson?.public_id, blocks?.length, navigate]);
+  React.useEffect(() => {
+    const root = hostRef.current;
+    if (!root || typeof window.composeExamPicture !== 'function') return undefined;
+    let cancel = false;
+    root.querySelectorAll('.ege-sheet').forEach((sheet) => {
+      const imgs = [...sheet.querySelectorAll('img')].filter((img) => !img.classList.contains('ege-sheet__picture'));
+      if (imgs.length < 2) return;
+      const left = imgs[0].currentSrc || imgs[0].getAttribute('src') || imgs[0].src;
+      const right = imgs[1].currentSrc || imgs[1].getAttribute('src') || imgs[1].src;
+      window.composeExamPicture(left, right).then((url) => {
+        if (cancel || !url || !sheet.isConnected) {
+          if (url) URL.revokeObjectURL(url);
+          return;
+        }
+        const picture = document.createElement('img');
+        picture.src = url;
+        picture.alt = 'Схема слева, таблица справа';
+        picture.className = 'ege-sheet__picture';
+        sheet.replaceChildren(picture);
+      }).catch(() => {});
+    });
+    return () => { cancel = true; };
+  }, [lesson?.content, lesson?.public_id, view.legacyHtml, blocks?.length]);
   React.useEffect(() => {
     const root = hostRef.current;
     if (!root) return undefined;
@@ -278,11 +345,17 @@ function TheoryBlocksView({ lesson, navigate }) {
       <div ref={hostRef}>
         {blocks.length > 0 && (
           <div className="mt-6 space-y-5">
-            {blocks.map((block) => (
-              <TheoryBlockRead
-                key={block.id || block.attachment_id || block.type}
-                block={block}
-              />
+            {theoryPieces(blocks).map((piece) => (
+              piece.kind === 'sheet' && window.ExamSheetPicture ? (
+                <window.ExamSheetPicture
+                  key={piece.key}
+                  left={resolveImageUrl(imageSrc(piece.scheme))}
+                  right={resolveImageUrl(imageSrc(piece.table))}
+                  alt="Схема слева, таблица справа"
+                />
+              ) : (
+                <TheoryBlockRead key={piece.key} block={piece.block} />
+              )
             ))}
           </div>
         )}

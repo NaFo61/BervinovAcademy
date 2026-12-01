@@ -662,6 +662,53 @@
     color: rgba(11,18,38,0.55);
     line-height: 1.45;
   }
+  .ege-sheet { margin: 1.35rem 0; width: 100%; }
+  .ege-sheet__open {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    width: 100%;
+    margin: 0;
+    padding: 8px;
+    border: 0;
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 0 0 1px rgba(11,18,38,0.06);
+    cursor: zoom-in;
+  }
+  .ege-sheet__picture,
+  .theory-content .ege-sheet img.ege-sheet__picture,
+  .ege-sheet__open img.ege-sheet__picture {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: none;
+    margin: 0;
+    object-fit: contain;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: none;
+    cursor: zoom-in;
+  }
+  .ege-sheet__draw,
+  .ege-sheet__table,
+  .theory-content .ege-sheet img.ege-sheet__draw,
+  .theory-content .ege-sheet img.ege-sheet__table {
+    display: block;
+    width: auto;
+    max-width: calc(50% - 8px);
+    height: auto;
+    max-height: min(62vh, 520px);
+    margin: 0;
+    flex: 0 1 auto;
+    object-fit: contain;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: none;
+  }
   .theory-shots-label {
     font-size: 11px;
     font-weight: 600;
@@ -850,8 +897,8 @@
 <script src="whiteboard.bundle.js?v=20261120" defer></script>
 <!-- WHITEBOARD_ASSETS_END -->
 
-<script type="text/babel" src="src/shared.jsx"></script>
-<script type="text/babel" src="src/theory-blocks.jsx?v=20261130b"></script>
+<script type="text/babel" src="src/shared.jsx?v=20261201a"></script>
+<script type="text/babel" src="src/theory-blocks.jsx?v=20261201a"></script>
 <script type="text/babel" src="src/code-editor.jsx?v=20261130b"></script>
 <script type="text/babel" src="src/landing.jsx"></script>
 <script type="text/babel" src="src/catalog.jsx"></script>
