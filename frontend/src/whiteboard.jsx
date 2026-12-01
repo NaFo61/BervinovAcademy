@@ -1309,13 +1309,9 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
         });
         connect();
         if (pendingImport?.urls?.length) {
-          const title = pendingImport.title
-            ? `Картинка с задания «${pendingImport.title}».`
-            : 'Картинка задания на доске.';
           await new Promise((resolve) => {
             window.requestAnimationFrame(() => window.requestAnimationFrame(resolve));
           });
-          let placed = 0;
           const failed = [];
           for (const src of pendingImport.urls) {
             const size = await loadImageSize(src);
@@ -1339,10 +1335,8 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
               cameraRef.current = shown;
             }
             const ok = await placeImage(src, spot.x, spot.y);
-            if (ok) placed += 1;
-            else failed.push(src);
+            if (!ok) failed.push(src);
           }
-          if (!cancelled && placed) setNotice(`${title} Рисуйте поверх.`);
           if (!cancelled && failed.length) setSideImages(failed);
         }
       } catch (err) {
