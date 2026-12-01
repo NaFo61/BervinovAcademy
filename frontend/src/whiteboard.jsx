@@ -1935,11 +1935,6 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     (item) => item.type === 'stroke' && selectionIds.includes(item.id),
   ));
   const iconBtn = (active) => `h-9 w-9 rounded-xl inline-flex items-center justify-center ${active ? 'bg-sky-50 text-sky-800' : 'text-ink/70 hover:bg-black/[0.04]'} disabled:opacity-30`;
-  const hint = tool === 'select'
-    ? (selectionIds.length
-      ? 'Перетащите синюю рамку — сдвинется всё внутри. Уголки меняют размер. Правая кнопка — масштаб.'
-      : 'Потяните по пустому месту: появится рамка вокруг объектов. Правая кнопка — масштаб.')
-    : 'Правая кнопка вверх-вниз — масштаб. Ctrl+Z отменяет действие. Ctrl+V вставляет картинку.';
 
   return (
     <div className={`${embedded ? 'absolute inset-0' : 'h-full'} min-h-0 bg-[#F6F8FC] flex flex-col`} data-board-embed={embedded ? '1' : '0'}>
@@ -2151,9 +2146,6 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
                 <Icon><path d="M9 4H4v5" /><path d="M15 4h5v5" /><path d="M9 20H4v-5" /><path d="M15 20h5v-5" /></Icon>
               </button>
             </div>
-          </div>
-          <div data-board-hint className="pointer-events-none absolute bottom-3 left-3 z-20 max-w-[22rem] rounded-full bg-white/95 px-3 py-1.5 text-[12px] text-ink/70 ring-1 ring-black/[0.06]">
-            {hint}
           </div>
           <div
             data-board-status={status}
