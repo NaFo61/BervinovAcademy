@@ -21,11 +21,17 @@ const PEN_COLORS = [
   { value: '#7C3AED', label: 'Фиолетовый' },
   { value: '#92400E', label: 'Коричневый' },
 ];
+const PEN_SIZES = [
+  { value: 2, label: 'Тонкая' },
+  { value: 5, label: 'Обычная' },
+  { value: 12, label: 'Толстая' },
+  { value: 22, label: 'Жирная' },
+];
 const FONTS = [
-  { value: 'sans', label: 'Обычный', css: 'system-ui, "Segoe UI", sans-serif' },
-  { value: 'serif', label: 'С засечками', css: 'Georgia, "Times New Roman", serif' },
-  { value: 'hand', label: 'Рукописный', css: '"Comic Sans MS", "Segoe Script", cursive' },
-  { value: 'mono', label: 'Машинный', css: 'ui-monospace, Consolas, monospace' },
+  { value: 'sans', label: 'Обычный', css: 'Inter, "Noto Sans", "Segoe UI", system-ui, sans-serif' },
+  { value: 'serif', label: 'С засечками', css: '"Noto Serif", "Liberation Serif", Georgia, "Times New Roman", serif' },
+  { value: 'hand', label: 'Рукописный', css: '"Segoe Script", "Segoe Print", "Comic Sans MS", "Noto Serif", cursive' },
+  { value: 'mono', label: 'Машинный', css: '"JetBrains Mono", "Noto Sans Mono", "Liberation Mono", ui-monospace, Consolas, monospace' },
 ];
 const TEXT_SIZE = 28;
 const TEXT_WRAP = 320;
@@ -34,6 +40,17 @@ const layoutCache = new Map();
 function fontCss(key) {
   const found = FONTS.find((row) => row.value === key);
   return found ? found.css : FONTS[0].css;
+}
+
+function canvasFont(key, size) {
+  const style = key === 'hand' ? 'italic ' : '';
+  return `${style}${size}px ${fontCss(key)}`;
+}
+
+function penWidth(value) {
+  const size = Number(value);
+  if (!Number.isFinite(size)) return 5;
+  return Math.max(2, Math.min(24, Math.round(size)));
 }
 
 function wrapText(ctx, text, maxWidth) {
@@ -62,7 +79,7 @@ function layoutText(item, maxWidth) {
   if (cached) return cached;
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
-  ctx.font = `${size}px ${fontCss(item.font)}`;
+  ctx.font = canvasFont(item.font, size);
   const lines = wrapText(ctx, item.text || '', wrap);
   const lineH = size * 1.35;
   let width = 8;
@@ -484,6 +501,8 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
   const toolRef = React.useRef('select');
   const colorRef = React.useRef(PEN_COLORS[0].value);
   const fontRef = React.useRef(FONTS[0].value);
+  const sizeRef = React.useRef(5);
+  const zoomDragRef = React.useRef(null);
   const selectionRef = React.useRef(new Set());
   const marqueeRef = React.useRef(null);
   const editorRef = React.useRef(null);
@@ -517,6 +536,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
   const [tool, setTool] = React.useState('select');
   const [color, setColor] = React.useState(PEN_COLORS[0].value);
   const [font, setFont] = React.useState(FONTS[0].value);
+  const [penSize, setPenSize] = React.useState(5);
   const [selectionIds, setSelectionIds] = React.useState([]);
   const [editor, setEditor] = React.useState(null);
   const [status, setStatus] = React.useState('Подключение…');
@@ -693,6 +713,10 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     fontRef.current = font;
   }, [font]);
 
+  React.useEffect(() => {
+    sizeRef.current = penSize;
+  }, [penSize]);
+
   const setSelection = React.useCallback((ids) => {
     const next = [...new Set(ids || [])];
     selectionRef.current = new Set(next);
@@ -762,7 +786,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
           const layout = layoutText(item);
           const size = Number(item.size) || TEXT_SIZE;
           ctx.save();
-          ctx.font = `${size}px ${fontCss(item.font)}`;
+          ctx.font = canvasFont(item.font, size);
           ctx.fillStyle = item.color || '#0B1226';
           ctx.textBaseline = 'top';
           layout.lines.forEach((line, index) => {
@@ -1048,8 +1072,15 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       fontRef.current = patch.font;
       setFont(patch.font);
     }
-    if (editorRef.current) {
-      const next = { ...editorRef.current, ...patch };
+    if (patch.size != null) {
+      const size = penWidth(patch.size);
+      sizeRef.current = size;
+      setPenSize(size);
+    }
+    if (editorRef.current && (patch.color || patch.font)) {
+      const next = { ...editorRef.current };
+      if (patch.color) next.color = patch.color;
+      if (patch.font) next.font = patch.font;
       editorRef.current = next;
       setEditor(next);
     }
@@ -1067,6 +1098,10 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       } else if (patch.font && item.type === 'text') {
         const updated = { ...copyItem(item), font: patch.font };
         updated.h = layoutText(updated).h;
+        before.push(copyItem(item));
+        after.push(updated);
+      } else if (patch.size != null && item.type === 'stroke') {
+        const updated = { ...copyItem(item), size: sizeRef.current };
         before.push(copyItem(item));
         after.push(updated);
       }
@@ -1433,6 +1468,23 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     scheduleDraw();
   };
 
+  const zoomToward = (clientX, clientY, nextScale) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const view = metricsRef.current || viewOf(canvas);
+    const cam = cameraRef.current;
+    const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, nextScale));
+    const sx = clientX - view.rect.left;
+    const sy = clientY - view.rect.top;
+    const wx = (sx - view.rect.width / 2) / cam.scale + cam.x;
+    const wy = (sy - view.rect.height / 2) / cam.scale + cam.y;
+    cam.scale = scale;
+    cam.x = wx - (sx - view.rect.width / 2) / scale;
+    cam.y = wy - (sy - view.rect.height / 2) / scale;
+    setViewScale(scale);
+    scheduleDraw();
+  };
+
   const showAll = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -1446,6 +1498,18 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
   const onPointerDown = (event) => {
     if (!ready) return;
     const button = event.button;
+    if (button === 2) {
+      event.preventDefault();
+      zoomDragRef.current = {
+        x: event.clientX,
+        y: event.clientY,
+        scale: cameraRef.current.scale,
+      };
+      event.currentTarget.style.cursor = 'ns-resize';
+      event.currentTarget.dataset.cursor = 'ns-resize';
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+      return;
+    }
     if (button != null && button !== 0 && button !== 1) return;
     const wantsPan = button === 1 || spaceRef.current || toolRef.current === 'hand';
     if (wantsPan) {
@@ -1508,6 +1572,11 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
           fontRef.current = picked.font;
           setFont(picked.font);
         }
+        if (picked && picked.type === 'stroke') {
+          const size = penWidth(picked.size);
+          sizeRef.current = size;
+          setPenSize(size);
+        }
         const origins = {};
         ids.forEach((id) => {
           const row = (docRef.current.items || []).find((item) => item.id === id);
@@ -1526,13 +1595,19 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       id: newId(),
       type: 'stroke',
       color: colorRef.current,
-      size: 5,
+      size: sizeRef.current,
       points: [point],
     };
     scheduleDraw();
   };
 
   const onPointerMove = (event) => {
+    if (zoomDragRef.current) {
+      const drag = zoomDragRef.current;
+      const dy = drag.y - event.clientY;
+      zoomToward(drag.x, drag.y, drag.scale * Math.exp(dy * 0.008));
+      return;
+    }
     if (panRef.current) {
       const pan = panRef.current;
       const cam = cameraRef.current;
@@ -1617,7 +1692,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
         id: newId(),
         type: 'stroke',
         color: colorRef.current,
-        size: 5,
+        size: sizeRef.current,
         points: [point],
       };
     } else {
@@ -1632,6 +1707,11 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       const cursor = toolCursor(toolRef.current);
       canvas.style.cursor = cursor;
       canvas.dataset.cursor = cursor;
+    }
+    if (zoomDragRef.current) {
+      zoomDragRef.current = null;
+      scheduleDraw();
+      return;
     }
     if (panRef.current) {
       panRef.current = null;
@@ -1708,12 +1788,15 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
   const showFont = tool === 'text' || !!editor || (docRef.current.items || []).some(
     (item) => item.type === 'text' && selectionIds.includes(item.id),
   );
+  const showSize = !editor && (tool === 'pen' || (docRef.current.items || []).some(
+    (item) => item.type === 'stroke' && selectionIds.includes(item.id),
+  ));
   const iconBtn = (active) => `h-9 w-9 rounded-xl inline-flex items-center justify-center ${active ? 'bg-sky-50 text-sky-800' : 'text-ink/70 hover:bg-black/[0.04]'} disabled:opacity-30`;
   const hint = tool === 'select'
     ? (selectionIds.length
-      ? 'Перетащите синюю рамку — сдвинется всё внутри. Уголки меняют размер.'
-      : 'Потяните по пустому месту: появится рамка вокруг объектов.')
-    : 'Ctrl+Z отменяет действие. Ctrl+V вставляет картинку.';
+      ? 'Перетащите синюю рамку — сдвинется всё внутри. Уголки меняют размер. Правая кнопка — масштаб.'
+      : 'Потяните по пустому месту: появится рамка вокруг объектов. Правая кнопка — масштаб.')
+    : 'Правая кнопка вверх-вниз — масштаб. Ctrl+Z отменяет действие. Ctrl+V вставляет картинку.';
 
   return (
     <div className={`${embedded ? 'absolute inset-0' : 'h-full'} min-h-0 bg-[#F6F8FC] flex flex-col`} data-board-embed={embedded ? '1' : '0'}>
@@ -1735,8 +1818,8 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
           </div>
           <div className="text-xs text-ink/50 truncate">
             {isOwn
-              ? 'Ctrl+Z отменяет. Ctrl+V — картинка. Колёсико двигает лист.'
-              : 'Можно рисовать вместе. Ctrl+Z отменяет. Ctrl+V — картинка.'}
+              ? 'Правая кнопка — масштаб. Ctrl+Z отменяет. Ctrl+V — картинка.'
+              : 'Можно рисовать вместе. Правая кнопка — масштаб. Ctrl+Z отменяет.'}
           </div>
         </div>
         <button
@@ -1784,6 +1867,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
             data-tool={tool}
             data-color={color}
             data-font={font}
+            data-size={penSize}
             data-selection={selectionIds.join(',')}
             className="absolute inset-0 h-full w-full touch-none"
             onPointerDown={onPointerDown}
@@ -1792,6 +1876,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
             onPointerCancel={onPointerUp}
             onDoubleClick={onDoubleClick}
             onAuxClick={(event) => event.preventDefault()}
+            onContextMenu={(event) => event.preventDefault()}
           />
           {editor && (
             <textarea
@@ -1834,6 +1919,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
                 width: (editor.w || TEXT_WRAP) * (cameraRef.current.scale || 1),
                 fontSize: (editor.size || TEXT_SIZE) * (cameraRef.current.scale || 1),
                 fontFamily: fontCss(editor.font),
+                fontStyle: editor.font === 'hand' ? 'italic' : 'normal',
                 color: editor.color,
                 lineHeight: 1.35,
               }}
@@ -1869,19 +1955,42 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
                   <Icon><path d="M5 7h14" /><path d="M9 7V5h6v2" /><path d="M8 7l1 12h6l1-12" /></Icon>
                 </button>
               )}
-              {showFont && (
-                <select
-                  aria-label="Шрифт"
-                  title="Шрифт"
-                  value={font}
-                  onChange={(event) => applyStyle({ font: event.target.value })}
-                  className="h-9 max-w-[9.5rem] rounded-xl bg-transparent px-2 text-sm font-semibold text-ink/80"
-                  style={{ fontFamily: fontCss(font) }}
+              {showSize && PEN_SIZES.map((row) => (
+                <button
+                  key={row.value}
+                  type="button"
+                  title={row.label}
+                  aria-label={row.label}
+                  aria-pressed={penSize === row.value}
+                  data-pen-size={row.value}
+                  onClick={() => applyStyle({ size: row.value })}
+                  className={`h-9 rounded-xl px-2 inline-flex items-center gap-1.5 text-xs font-semibold ${penSize === row.value ? 'bg-sky-50 text-sky-800' : 'text-ink/70 hover:bg-black/[0.04]'}`}
                 >
+                  <span
+                    className="inline-block rounded-full bg-current"
+                    style={{ width: Math.max(3, Math.round(row.value * 0.7)), height: Math.max(3, Math.round(row.value * 0.7)) }}
+                  />
+                  {row.label}
+                </button>
+              ))}
+              {showFont && (
+                <div className="flex items-center gap-1" role="group" aria-label="Шрифт">
                   {FONTS.map((row) => (
-                    <option key={row.value} value={row.value}>{row.label}</option>
+                    <button
+                      key={row.value}
+                      type="button"
+                      title={row.label}
+                      aria-label={row.label}
+                      aria-pressed={font === row.value}
+                      data-font-choice={row.value}
+                      onClick={() => applyStyle({ font: row.value })}
+                      className={`h-9 rounded-xl px-2 text-sm ${font === row.value ? 'bg-sky-50 text-sky-800' : 'text-ink/70 hover:bg-black/[0.04]'}`}
+                      style={{ fontFamily: row.css, fontStyle: row.value === 'hand' ? 'italic' : 'normal' }}
+                    >
+                      {row.label}
+                    </button>
                   ))}
-                </select>
+                </div>
               )}
               <span className="mx-1 h-6 w-px bg-black/[0.08]" />
               {PEN_COLORS.map((swatch) => (
