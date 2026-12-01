@@ -2,7 +2,8 @@ from pathlib import Path
 import tempfile
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db.models import ProtectedError
+from django.db import transaction
+from django.db.models import Max, ProtectedError
 from django.shortcuts import get_object_or_404
 from django.utils.text import slugify
 from fixture.content_pack import (
@@ -25,6 +26,7 @@ from content.attachments import (
     serialize_attachment,
     validate_upload,
 )
+from content.container_lessons import move_lesson_order
 from content.editor_registry import (
     LESSON_KINDS,
     build_course_editor_outline,
@@ -55,6 +57,63 @@ def _check_lesson_access(request, instance):
     if not course:
         return Response({"detail": "Урок не привязан к курсу."}, status=400)
     return _check_course_access(request, course)
+
+
+def _order_index_from_data(data):
+    """Номер порядка из запроса. ``(None, None)``, если поля нет."""
+    if "order_index" not in data:
+        return None, None
+    raw = data.get("order_index")
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return None, Response(
+            {"order_index": "Укажите номер."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if value < 1:
+        return None, Response(
+            {"order_index": "Номер начинается с 1."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    return value, None
+
+
+def _move_module_order(module: Module, new_index: int) -> None:
+    """Поставить модуль на ``new_index`` и сдвинуть соседей курса.
+
+    Пара ``(курс, номер)`` уникальна, поэтому сдвиг идёт с свободного
+    края, по одной записи.
+    """
+    old = int(module.order_index or 1)
+    target = max(1, int(new_index))
+    siblings = Module.objects.filter(course_id=module.course_id)
+    maximum = siblings.aggregate(m=Max("order_index"))["m"] or old
+    if target > maximum:
+        target = maximum
+    if target == old:
+        return
+    with transaction.atomic():
+        module.order_index = maximum + 1
+        module.save(update_fields=["order_index"])
+        if target < old:
+            rows = siblings.filter(
+                order_index__gte=target,
+                order_index__lt=old,
+            ).order_by("-order_index")
+            for row in list(rows):
+                row.order_index += 1
+                row.save(update_fields=["order_index"])
+        else:
+            rows = siblings.filter(
+                order_index__gt=old,
+                order_index__lte=target,
+            ).order_by("order_index")
+            for row in list(rows):
+                row.order_index -= 1
+                row.save(update_fields=["order_index"])
+        module.order_index = target
+        module.save(update_fields=["order_index"])
 
 
 def _unique_slug(title: str) -> str:
@@ -172,6 +231,9 @@ class ModuleEditorDetailView(APIView):
         denied = _check_course_access(request, module.course)
         if denied:
             return denied
+        new_order, error = _order_index_from_data(request.data)
+        if error:
+            return error
         if "title" in request.data:
             title = (request.data.get("title") or "").strip()
             if title:
@@ -185,6 +247,9 @@ class ModuleEditorDetailView(APIView):
         if "is_active" in request.data:
             module.is_active = bool(request.data.get("is_active"))
         module.save()
+        if new_order is not None:
+            _move_module_order(module, new_order)
+            module.refresh_from_db()
         return Response(
             {
                 "public_id": str(module.public_id),
@@ -321,6 +386,11 @@ class LessonEditorView(APIView):
             return denied
 
         data = request.data.copy()
+        new_order, error = _order_index_from_data(data)
+        if error:
+            return error
+        if "order_index" in data:
+            del data["order_index"]
         if "answer_options" in data and isinstance(
             data["answer_options"], str
         ):
@@ -371,7 +441,14 @@ class LessonEditorView(APIView):
         )
         serializer.is_valid(raise_exception=True)
         serializer.save()
-        return Response(serializer.data)
+        if new_order is not None:
+            move_lesson_order(serializer.instance, new_order)
+        return Response(
+            ser_cls(
+                serializer.instance,
+                context=_editor_context(request),
+            ).data
+        )
 
     def delete(self, request, kind, public_id):
         if kind not in LESSON_KINDS:

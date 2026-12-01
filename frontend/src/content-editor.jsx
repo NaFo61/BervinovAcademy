@@ -991,24 +991,152 @@ function moduleTaskNumber(mod) {
   return '';
 }
 
-function groupModulesByTask(modules) {
-  const groups = [];
-  const index = new Map();
-  for (const mod of modules || []) {
-    const key = moduleTaskNumber(mod) || 'другое';
-    if (!index.has(key)) {
-      const group = { key, modules: [] };
-      index.set(key, group);
-      groups.push(group);
-    }
-    index.get(key).modules.push(mod);
+function OrderGrip({ disabled, label, onPointerDown }) {
+  return (
+    <span
+      role="button"
+      aria-disabled={disabled ? 'true' : 'false'}
+      aria-label={label}
+      title="Перетащите, чтобы изменить порядок"
+      onPointerDown={(event) => {
+        if (disabled) return;
+        if (event.button != null && event.button !== 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        try { event.currentTarget.setPointerCapture(event.pointerId); } catch (err) { /* старые браузеры */ }
+        onPointerDown(event);
+      }}
+      className={`order-grip shrink-0 ${disabled ? 'is-disabled' : ''}`}
+    >
+      <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true">
+        <circle cx="2" cy="2.5" r="1.15" fill="currentColor" />
+        <circle cx="8" cy="2.5" r="1.15" fill="currentColor" />
+        <circle cx="2" cy="8" r="1.15" fill="currentColor" />
+        <circle cx="8" cy="8" r="1.15" fill="currentColor" />
+        <circle cx="2" cy="13.5" r="1.15" fill="currentColor" />
+        <circle cx="8" cy="13.5" r="1.15" fill="currentColor" />
+      </svg>
+    </span>
+  );
+}
+
+function orderIndexUnderPointer(rowKey, clientY, fallback) {
+  const esc = window.CSS && window.CSS.escape ? window.CSS.escape(String(rowKey)) : String(rowKey);
+  const rows = document.querySelectorAll(`[data-order-row="${esc}"]`);
+  if (!rows.length) return fallback;
+  let over = Number(rows[0].dataset.orderIndex);
+  for (let i = 0; i < rows.length; i += 1) {
+    const rect = rows[i].getBoundingClientRect();
+    const idx = Number(rows[i].dataset.orderIndex);
+    if (clientY < rect.top + rect.height / 2) return idx;
+    over = idx;
   }
-  groups.sort((a, b) => {
-    if (a.key === 'другое') return 1;
-    if (b.key === 'другое') return -1;
-    return Number(a.key) - Number(b.key);
+  return over;
+}
+
+function ModuleLessonList({
+  mod, showHidden, selected, rowBusy, dragMark, creating,
+  onSelect, onToggleHidden, onRemove, onHideMany, onDeleteMany, onCreate, onGripDown,
+}) {
+  const hidden = (mod.lessons || []).filter((ls) => !ls.is_active);
+  const visible = showHidden
+    ? (mod.lessons || [])
+    : (mod.lessons || []).filter((ls) => ls.is_active);
+  const grouped = groupEditorLessons(visible);
+  const seenUnits = new Set();
+  let lastUnit = null;
+  const rows = [];
+
+  visible.forEach((ls, index) => {
+    const unit = lessonUnitKey(ls.title);
+    if (grouped && unit !== lastUnit) {
+      const first = !seenUnits.has(unit || '');
+      seenUnits.add(unit || '');
+      const all = unit
+        ? (mod.lessons || []).filter((row) => lessonUnitKey(row.title) === unit)
+        : (mod.lessons || []).filter((row) => !lessonUnitKey(row.title));
+      const labelGroup = { key: unit || 'ещё', lessons: all };
+      rows.push(
+        <div key={`unit-${unit || 'rest'}-${index}`} className="pt-1">
+          <div className="flex flex-wrap items-center gap-1 px-1 pb-1">
+            <span className="text-[11px] font-bold text-ink/55">{editorUnitLabel(labelGroup)}</span>
+            {first && (
+              <>
+                <button type="button" disabled={!!rowBusy}
+                  onClick={() => onHideMany(all, true)}
+                  className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-black/[0.04] hover:bg-violet-100 disabled:opacity-40">
+                  Скрыть урок
+                </button>
+                <button type="button" disabled={!!rowBusy}
+                  onClick={() => onDeleteMany(all)}
+                  className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md text-red-700 hover:bg-red-50 disabled:opacity-40">
+                  Удалить урок
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      );
+    }
+    lastUnit = unit;
+    const meta = KIND_META[ls.kind] || KIND_META.theory;
+    const active = selected?.public_id === ls.public_id;
+    const marked = dragMark && dragMark.row === mod.public_id;
+    const over = marked && dragMark.index === index && dragMark.from !== index;
+    const dragging = marked && dragMark.from === index;
+    rows.push(
+      <div key={`${ls.kind}-${ls.public_id}`}
+        data-order-row={mod.public_id}
+        data-order-index={index}
+        className={`flex items-center gap-1 px-1 py-1 rounded-xl
+          ${active ? 'bg-violet-50 ring-1 ring-violet-200' : 'hover:bg-black/[0.025]'}
+          ${!ls.is_active ? 'opacity-45' : ''}
+          ${over ? 'order-row-over' : ''}
+          ${dragging ? 'opacity-60' : ''}`}>
+        <OrderGrip disabled={!!rowBusy} label="Переместить урок"
+          onPointerDown={(event) => onGripDown(index, event)} />
+        <button type="button"
+          onClick={() => onSelect({ ...ls, module_public_id: mod.public_id })}
+          className={`min-w-0 flex-1 flex items-center gap-2 px-2 py-1 rounded-lg text-left text-sm
+            ${active ? 'text-violet-900' : 'text-ink/75'}`}>
+          <span>{meta.emoji}</span>
+          <span className="truncate flex-1">{ls.title}</span>
+        </button>
+        <button type="button" disabled={!!rowBusy}
+          onClick={(event) => onToggleHidden(ls, event)}
+          className="shrink-0 text-[10px] font-semibold px-1.5 py-1 rounded-md bg-black/[0.04] hover:bg-violet-100 hover:text-violet-700 disabled:opacity-40">
+          {ls.is_active ? 'Скрыть' : 'Вернуть'}
+        </button>
+        <button type="button" disabled={!!rowBusy}
+          onClick={(event) => onRemove(ls, event)}
+          className="shrink-0 text-[10px] font-semibold px-1.5 py-1 rounded-md text-red-700 hover:bg-red-50 disabled:opacity-40">
+          Удалить
+        </button>
+      </div>
+    );
   });
-  return groups;
+
+  return (
+    <>
+      {hidden.length > 0 && (
+        <button type="button" disabled={!!rowBusy}
+          onClick={() => onDeleteMany(hidden)}
+          className="text-[10px] font-semibold px-2 py-1 rounded-md text-red-700 bg-red-50 hover:bg-red-100 disabled:opacity-40">
+          Удалить скрытые ({hidden.length})
+        </button>
+      )}
+      {rows}
+      <div className="pt-2 flex flex-wrap gap-1">
+        {Object.entries(KIND_META).map(([k, m]) => (
+          <button key={k} type="button" disabled={creating === `${mod.public_id}-${k}`}
+            onClick={() => onCreate(mod.public_id, k)}
+            className="text-[10px] font-semibold px-2 py-1 rounded-md bg-black/[0.04] hover:bg-violet-100 hover:text-violet-700 disabled:opacity-40">
+            + {m.emoji}
+          </button>
+        ))}
+      </div>
+    </>
+  );
 }
 
 function ContentEditorPanel({ courseId, courses, onCourseChange, onCoursesRefresh }) {
@@ -1024,6 +1152,12 @@ function ContentEditorPanel({ courseId, courses, onCourseChange, onCoursesRefres
   const [showHidden, setShowHidden] = React.useState(false);
   const [rowBusy, setRowBusy] = React.useState('');
   const [dialog, setDialog] = React.useState(null);
+  const [dragMark, setDragMark] = React.useState(null);
+  const dragListeners = React.useRef(null);
+
+  React.useEffect(() => () => {
+    if (dragListeners.current) dragListeners.current();
+  }, []);
 
   const loadOutline = React.useCallback(() => {
     if (!courseId) return;
@@ -1233,6 +1367,107 @@ function ContentEditorPanel({ courseId, courses, onCourseChange, onCoursesRefres
     }
   };
 
+  const refreshOutline = async () => {
+    if (!courseId) return;
+    const fresh = await window.fetchApiJson(
+      `/api/mentoring/editor/courses/${encodeURIComponent(courseId)}/`,
+      { auth: true },
+    );
+    setOutline(fresh);
+  };
+
+  const reorderModules = async (from, to) => {
+    const modules = outline?.modules || [];
+    if (from === to || !modules[from] || !modules[to] || rowBusy) return;
+    const moved = modules[from];
+    const target = modules[to].order_index;
+    const next = modules.slice();
+    const [item] = next.splice(from, 1);
+    next.splice(to, 0, item);
+    setOutline((prev) => (prev ? { ...prev, modules: next } : prev));
+    setRowBusy('reorder');
+    setError('');
+    try {
+      await window.fetchApiJson(
+        `/api/mentoring/editor/modules/${encodeURIComponent(moved.public_id)}/`,
+        { method: 'PATCH', auth: true, body: { order_index: target } },
+      );
+      await refreshOutline();
+    } catch (e) {
+      setError(e.message || 'Не получилось сохранить порядок');
+      loadOutline();
+    } finally {
+      setRowBusy('');
+    }
+  };
+
+  const reorderLessons = async (mod, from, to) => {
+    const all = mod.lessons || [];
+    const visible = showHidden ? all : all.filter((ls) => ls.is_active);
+    if (from === to || !visible[from] || !visible[to] || rowBusy) return;
+    const moved = visible[from];
+    const target = visible[to].order_index;
+    const visNext = visible.slice();
+    const [item] = visNext.splice(from, 1);
+    visNext.splice(to, 0, item);
+    const queue = visNext.slice();
+    const visibleIds = new Set(visible.map((ls) => `${ls.kind}:${ls.public_id}`));
+    const merged = all.map((ls) => (
+      visibleIds.has(`${ls.kind}:${ls.public_id}`) ? queue.shift() : ls
+    ));
+    setOutline((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        modules: (prev.modules || []).map((row) => (
+          row.public_id === mod.public_id ? { ...row, lessons: merged } : row
+        )),
+      };
+    });
+    setRowBusy('reorder');
+    setError('');
+    try {
+      await window.fetchApiJson(lessonApi(moved), {
+        method: 'PATCH',
+        auth: true,
+        body: { order_index: target },
+      });
+      await refreshOutline();
+    } catch (e) {
+      setError(e.message || 'Не получилось сохранить порядок');
+      loadOutline();
+    } finally {
+      setRowBusy('');
+    }
+  };
+
+  const beginDrag = (rowKey, from, onDrop) => {
+    if (rowBusy) return;
+    if (dragListeners.current) dragListeners.current();
+    const overRef = { current: from };
+    const detach = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+    };
+    const move = (ev) => {
+      const over = orderIndexUnderPointer(rowKey, ev.clientY, from);
+      overRef.current = over;
+      setDragMark({ row: rowKey, index: over, from });
+    };
+    const end = () => {
+      detach();
+      dragListeners.current = null;
+      setDragMark(null);
+      if (overRef.current !== from) onDrop(from, overRef.current);
+    };
+    dragListeners.current = detach;
+    setDragMark({ row: rowKey, index: from, from });
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  };
+
   const createLesson = async (moduleId, kind) => {
     setCreating(`${moduleId}-${kind}`);
     try {
@@ -1313,14 +1548,25 @@ function ContentEditorPanel({ courseId, courses, onCourseChange, onCoursesRefres
               {(outline?.modules || []).length === 0 ? (
                 <p className="text-sm text-ink/45 p-4">Нет модулей — нажмите «+ Модуль».</p>
               ) : (
-                groupModulesByTask(outline.modules).map((task) => (
-                <div key={task.key} className="mb-4">
-                  <div className="px-2 pt-1 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-ink/40">
-                    {task.key === 'другое' ? 'Без номера' : `Задание ${task.key}`}
-                  </div>
-                  {task.modules.map((mod) => (
-                  <div key={mod.public_id} className="mb-2 ml-2 border-l border-black/[0.06] pl-2">
-                    <div className="flex items-center gap-1 px-1 py-1 rounded-lg hover:bg-black/[0.03]">
+                (outline.modules || []).map((mod, index) => {
+                  const taskNo = moduleTaskNumber(mod);
+                  const marked = dragMark && dragMark.row === 'module';
+                  const over = marked && dragMark.index === index && dragMark.from !== index;
+                  const dragging = marked && dragMark.from === index;
+                  return (
+                  <div key={mod.public_id} className={`mb-3 ${dragging ? 'opacity-60' : ''}`}>
+                    {taskNo && (
+                      <div className="px-2 pt-1 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-ink/40">
+                        Задание {taskNo}
+                      </div>
+                    )}
+                    <div className="ml-1 border-l border-black/[0.06] pl-1">
+                    <div
+                      data-order-row="module"
+                      data-order-index={index}
+                      className={`flex items-center gap-1 px-1 py-1 rounded-lg hover:bg-black/[0.03] ${over ? 'order-row-over' : ''}`}>
+                      <OrderGrip disabled={!!rowBusy} label="Переместить модуль"
+                        onPointerDown={() => beginDrag('module', index, reorderModules)} />
                       <button type="button" onClick={() => setExpandedModules((p) => ({ ...p, [mod.public_id]: !p[mod.public_id] }))}
                         className="min-w-0 flex-1 flex items-center gap-2 px-1 py-1 rounded-lg text-left">
                         <span className="text-ink/35 text-xs">{expandedModules[mod.public_id] ? '▼' : '▶'}</span>
@@ -1336,92 +1582,31 @@ function ContentEditorPanel({ courseId, courses, onCourseChange, onCoursesRefres
                     {expandedModules[mod.public_id] && (
                       <div className="ml-2 pl-2 border-l border-black/[0.06] space-y-1">
                         <ModulePromptEditor mod={mod} onSaved={loadOutline} />
-                        {(() => {
-                          const hidden = (mod.lessons || []).filter((ls) => !ls.is_active);
-                          const visible = showHidden
-                            ? (mod.lessons || [])
-                            : (mod.lessons || []).filter((ls) => ls.is_active);
-                          const groups = groupEditorLessons(visible);
-                          const renderRow = (ls) => {
-                            const m = KIND_META[ls.kind] || KIND_META.theory;
-                            const active = selected?.public_id === ls.public_id;
-                            return (
-                              <div key={`${ls.kind}-${ls.public_id}`}
-                                className={`flex items-center gap-1 px-1 py-1 rounded-xl
-                                  ${active ? 'bg-violet-50 ring-1 ring-violet-200' : 'hover:bg-black/[0.025]'}
-                                  ${!ls.is_active ? 'opacity-45' : ''}`}>
-                                <button type="button"
-                                  onClick={() => setSelected({ ...ls, module_public_id: mod.public_id })}
-                                  className={`min-w-0 flex-1 flex items-center gap-2 px-2 py-1 rounded-lg text-left text-sm
-                                    ${active ? 'text-violet-900' : 'text-ink/75'}`}>
-                                  <span>{m.emoji}</span>
-                                  <span className="truncate flex-1">{ls.title}</span>
-                                </button>
-                                <button type="button" disabled={!!rowBusy}
-                                  onClick={(event) => toggleHidden(ls, event)}
-                                  className="shrink-0 text-[10px] font-semibold px-1.5 py-1 rounded-md bg-black/[0.04] hover:bg-violet-100 hover:text-violet-700 disabled:opacity-40">
-                                  {ls.is_active ? 'Скрыть' : 'Вернуть'}
-                                </button>
-                                <button type="button" disabled={!!rowBusy}
-                                  onClick={(event) => removeForever(ls, event)}
-                                  className="shrink-0 text-[10px] font-semibold px-1.5 py-1 rounded-md text-red-700 hover:bg-red-50 disabled:opacity-40">
-                                  Удалить
-                                </button>
-                              </div>
-                            );
-                          };
-                          return (
-                            <>
-                              {hidden.length > 0 && (
-                                <button type="button" disabled={!!rowBusy}
-                                  onClick={() => deleteMany(hidden)}
-                                  className="text-[10px] font-semibold px-2 py-1 rounded-md text-red-700 bg-red-50 hover:bg-red-100 disabled:opacity-40">
-                                  Удалить скрытые ({hidden.length})
-                                </button>
-                              )}
-                              {groups
-                                ? groups.map((group) => {
-                                  const all = group.key === 'ещё'
-                                    ? (mod.lessons || []).filter((ls) => !lessonUnitKey(ls.title))
-                                    : (mod.lessons || []).filter((ls) => lessonUnitKey(ls.title) === group.key);
-                                  return (
-                                    <div key={group.key} className="pt-1">
-                                      <div className="flex flex-wrap items-center gap-1 px-1 pb-1">
-                                        <span className="text-[11px] font-bold text-ink/55">{editorUnitLabel(group)}</span>
-                                        <button type="button" disabled={!!rowBusy}
-                                          onClick={() => hideMany(all, true)}
-                                          className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-black/[0.04] hover:bg-violet-100 disabled:opacity-40">
-                                          Скрыть урок
-                                        </button>
-                                        <button type="button" disabled={!!rowBusy}
-                                          onClick={() => deleteMany(all)}
-                                          className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md text-red-700 hover:bg-red-50 disabled:opacity-40">
-                                          Удалить урок
-                                        </button>
-                                      </div>
-                                      <div className="space-y-1">{group.lessons.map(renderRow)}</div>
-                                    </div>
-                                  );
-                                })
-                                : visible.map(renderRow)}
-                            </>
-                          );
-                        })()}
-                        <div className="pt-2 flex flex-wrap gap-1">
-                          {Object.entries(KIND_META).map(([k, m]) => (
-                            <button key={k} type="button" disabled={creating === `${mod.public_id}-${k}`}
-                              onClick={() => createLesson(mod.public_id, k)}
-                              className="text-[10px] font-semibold px-2 py-1 rounded-md bg-black/[0.04] hover:bg-violet-100 hover:text-violet-700 disabled:opacity-40">
-                              + {m.emoji}
-                            </button>
-                          ))}
-                        </div>
+                        <ModuleLessonList
+                          mod={mod}
+                          showHidden={showHidden}
+                          selected={selected}
+                          rowBusy={rowBusy}
+                          dragMark={dragMark}
+                          creating={creating}
+                          onSelect={setSelected}
+                          onToggleHidden={toggleHidden}
+                          onRemove={removeForever}
+                          onHideMany={hideMany}
+                          onDeleteMany={deleteMany}
+                          onCreate={createLesson}
+                          onGripDown={(lessonIndex) => beginDrag(
+                            mod.public_id,
+                            lessonIndex,
+                            (from, to) => reorderLessons(mod, from, to),
+                          )}
+                        />
                       </div>
                     )}
+                    </div>
                   </div>
-                  ))}
-                </div>
-                ))
+                  );
+                })
               )}
               {(outline?.exams || []).length > 0 && (
                 <div className="mt-4 pt-3 border-t border-black/[0.06]">

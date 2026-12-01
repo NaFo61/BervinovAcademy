@@ -885,6 +885,50 @@
     background: #0369A1 !important;
     color: #ffffff !important;
   }
+
+  /* Тихий переключатель курса в кабинете преподавателя */
+  .course-switch {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    border: 0;
+    margin: 0;
+    outline: none;
+    box-shadow: none;
+    background-color: transparent;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'><path d='M4 6.25L8 10.25L12 6.25' stroke='%230B1226' stroke-opacity='0.35' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+    background-repeat: no-repeat;
+    background-position: right center;
+    background-size: 16px 16px;
+    padding: 0 1.25rem 0 0;
+    min-width: 0;
+    flex: 1 1 auto;
+    width: auto;
+    max-width: 280px;
+    cursor: pointer;
+    color: inherit;
+    font: inherit;
+    font-weight: 500;
+  }
+  .course-switch::-ms-expand { display: none; }
+  .course-switch:focus { outline: none; }
+
+  .order-grip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 28px;
+    border-radius: 8px;
+    color: rgba(11, 18, 38, 0.38);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+  .order-grip:hover { color: rgba(11, 18, 38, 0.72); background: rgba(11, 18, 38, 0.04); }
+  .order-grip:active { cursor: grabbing; }
+  .order-grip.is-disabled { opacity: 0.35; cursor: default; }
+  .order-row-over { background: rgba(37, 99, 235, 0.07); border-radius: 12px; }
 </style>
 <!-- After Tailwind: tldraw CSS must win over preflight or toolbar icons go pale -->
 <!-- WHITEBOARD_ASSETS_START -->
@@ -940,8 +984,8 @@
 <script type="text/babel" src="src/course.jsx"></script>
 <script type="text/babel" src="src/exam.jsx"></script>
 <script type="text/babel" src="src/learn.jsx?v=20261201b"></script>
-<script type="text/babel" src="src/content-editor.jsx"></script>
-<script type="text/babel" src="src/mentor.jsx?v=20261201c"></script>
+<script type="text/babel" src="src/content-editor.jsx?v=20261201e"></script>
+<script type="text/babel" src="src/mentor.jsx?v=20261201e"></script>
 <script type="text/babel" src="src/call.jsx"></script>
 <script type="text/babel" src="src/conferences.jsx"></script>
 <script type="text/babel" src="src/chat.jsx"></script>

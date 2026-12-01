@@ -170,3 +170,131 @@ class TestContentEditorApi:
     def test_mentor_has_no_django_staff(self, mentor_user):
         assert not mentor_user.is_staff
         assert not mentor_user.is_superuser
+
+    def _create_module(self, mentor_client, course, title):
+        response = mentor_client.post(
+            f"/api/mentoring/editor/courses/{course.public_id}/modules/",
+            {"title": title},
+            format="json",
+        )
+        assert response.status_code == status.HTTP_201_CREATED
+        return response.data["public_id"]
+
+    def _outline_titles(self, mentor_client, course):
+        response = mentor_client.get(
+            f"/api/mentoring/editor/courses/{course.public_id}/"
+        )
+        assert response.status_code == status.HTTP_200_OK
+        return [row["title"] for row in response.data["modules"]]
+
+    def test_reorder_modules_persists(self, mentor_client, course):
+        ids = [
+            self._create_module(mentor_client, course, title)
+            for title in ("Первый", "Второй", "Третий")
+        ]
+        moved = mentor_client.patch(
+            f"/api/mentoring/editor/modules/{ids[2]}/",
+            {"order_index": 1},
+            format="json",
+        )
+        assert moved.status_code == status.HTTP_200_OK
+        assert moved.data["order_index"] == 1
+        assert self._outline_titles(mentor_client, course) == [
+            "Третий",
+            "Первый",
+            "Второй",
+        ]
+
+        again = mentor_client.get(
+            f"/api/mentoring/editor/courses/{course.public_id}/"
+        )
+        second_id = again.data["modules"][1]["public_id"]
+        down = mentor_client.patch(
+            f"/api/mentoring/editor/modules/{second_id}/",
+            {"order_index": 3},
+            format="json",
+        )
+        assert down.status_code == status.HTTP_200_OK
+        assert self._outline_titles(mentor_client, course) == [
+            "Третий",
+            "Второй",
+            "Первый",
+        ]
+
+    def test_reorder_modules_keeps_hidden_slot(self, mentor_client, course):
+        ids = [
+            self._create_module(mentor_client, course, title)
+            for title in ("А", "Скрытый", "Я")
+        ]
+        hidden = mentor_client.patch(
+            f"/api/mentoring/editor/modules/{ids[1]}/",
+            {"is_active": False},
+            format="json",
+        )
+        assert hidden.status_code == status.HTTP_200_OK
+        moved = mentor_client.patch(
+            f"/api/mentoring/editor/modules/{ids[2]}/",
+            {"order_index": 1},
+            format="json",
+        )
+        assert moved.status_code == status.HTTP_200_OK
+        assert self._outline_titles(mentor_client, course) == ["Я", "А"]
+
+    def test_reorder_lessons_persists(self, mentor_client, course):
+        mid = self._create_module(mentor_client, course, "Модуль")
+        created = []
+        for kind, title in (
+            ("theory", "Теория"),
+            ("radio", "Тест"),
+            ("coding", "Код"),
+        ):
+            response = mentor_client.post(
+                f"/api/mentoring/editor/modules/{mid}/lessons/",
+                {"kind": kind, "title": title},
+                format="json",
+            )
+            assert response.status_code == status.HTTP_201_CREATED
+            created.append((kind, response.data["public_id"]))
+
+        kind, pid = created[2]
+        moved = mentor_client.patch(
+            f"/api/mentoring/editor/lessons/{kind}/{pid}/",
+            {"order_index": 1},
+            format="json",
+        )
+        assert moved.status_code == status.HTTP_200_OK
+        assert moved.data["order_index"] == 1
+
+        outline = mentor_client.get(
+            f"/api/mentoring/editor/courses/{course.public_id}/"
+        )
+        lessons = outline.data["modules"][0]["lessons"]
+        assert [row["title"] for row in lessons] == [
+            "Код",
+            "Теория",
+            "Тест",
+        ]
+        assert [row["order_index"] for row in lessons] == [1, 2, 3]
+
+        same = mentor_client.patch(
+            f"/api/mentoring/editor/lessons/theory/{created[0][1]}/",
+            {"title": "Теория 2", "order_index": 2},
+            format="json",
+        )
+        assert same.status_code == status.HTTP_200_OK
+        outline = mentor_client.get(
+            f"/api/mentoring/editor/courses/{course.public_id}/"
+        )
+        lessons = outline.data["modules"][0]["lessons"]
+        assert [row["title"] for row in lessons] == [
+            "Код",
+            "Теория 2",
+            "Тест",
+        ]
+
+        bad = mentor_client.patch(
+            f"/api/mentoring/editor/lessons/coding/{pid}/",
+            {"order_index": "нет"},
+            format="json",
+        )
+        assert bad.status_code == status.HTTP_400_BAD_REQUEST

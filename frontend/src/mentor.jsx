@@ -489,13 +489,15 @@ function MentorPage({ navigate, hashParams }) {
         </div>
 
         <div className={`flex flex-wrap gap-3 items-center ${tab === 'lessons' ? 'hidden' : ''}`}>
-          <label className="text-sm text-ink/55">Курс:</label>
-          <select value={selectedCourse || ''} onChange={(e) => { setSelectedCourse(e.target.value); setSelectedStudent(null); }}
-            className="h-10 px-3 rounded-xl bg-white ring-1 ring-black/[0.08] text-sm min-w-[220px]">
-            {courses.map((c) => (
-              <option key={c.course_public_id} value={c.course_public_id}>{c.course_title}</option>
-            ))}
-          </select>
+          <label className="inline-flex items-center gap-2 h-10 pl-3 pr-2 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm text-ink min-w-[220px] max-w-full">
+            <span className="text-ink/40 shrink-0">Курс</span>
+            <select value={selectedCourse || ''} onChange={(e) => { setSelectedCourse(e.target.value); setSelectedStudent(null); }}
+              className="course-switch h-10 bg-transparent text-sm text-ink">
+              {courses.map((c) => (
+                <option key={c.course_public_id} value={c.course_public_id}>{c.course_title}</option>
+              ))}
+            </select>
+          </label>
           {selectedCourse && (
             <MentorLink onClick={() => navigate(Routes.COURSE, { id: selectedCourse })}>
               <I.Book className="w-3.5 h-3.5"/> Страница курса

@@ -158,3 +158,48 @@ def iter_container_lessons(container, active_only: bool = False):
 def iter_module_lessons(module, active_only: bool = False):
     """Обратная совместимость."""
     return iter_container_lessons(module, active_only=active_only)
+
+
+def move_lesson_order(instance, new_index: int) -> None:
+    """Поставить урок на ``new_index`` и сдвинуть соседей в контейнере.
+
+    Номер общий для теории, тестов и задач. Соседи в промежутке
+    сдвигаются на 1, чтобы порядок остался сплошным.
+    """
+    from django.db import transaction
+
+    kind, container_id = container_from_instance(instance)
+    if not kind or not container_id:
+        return
+    old = int(instance.order_index or 1)
+    try:
+        target = int(new_index)
+    except (TypeError, ValueError):
+        return
+    if target < 1:
+        target = 1
+    maximum = max_order_in_container(kind, container_id) or old
+    if target > maximum:
+        target = maximum
+    if target == old:
+        return
+    filters = _filter_kwargs(kind, container_id)
+    with transaction.atomic():
+        instance.order_index = maximum + 1
+        instance.save(update_fields=["order_index"])
+        if target < old:
+            for model in _lesson_models():
+                model.objects.filter(
+                    **filters,
+                    order_index__gte=target,
+                    order_index__lt=old,
+                ).update(order_index=F("order_index") + 1)
+        else:
+            for model in _lesson_models():
+                model.objects.filter(
+                    **filters,
+                    order_index__gt=old,
+                    order_index__lte=target,
+                ).update(order_index=F("order_index") - 1)
+        instance.order_index = target
+        instance.save(update_fields=["order_index"])
