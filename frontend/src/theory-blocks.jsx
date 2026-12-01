@@ -69,13 +69,15 @@ function htmlHasVisibleContent(html) {
   return (node.textContent || '').replace(/\u00a0/g, ' ').trim().length > 0;
 }
 
-function readTheoryHtml(html) {
+function readTheoryHtml(html, attachments) {
   const clean = window.sanitizeHtml ? window.sanitizeHtml(html || '') : String(html || '');
   const readable = window.dropStudentCoaching ? window.dropStudentCoaching(clean) : clean;
   if (typeof document === 'undefined') return { html: readable, images: [] };
   const template = document.createElement('template');
   template.innerHTML = readable;
+  if (window.refreshLessonImageUrls) window.refreshLessonImageUrls(template.content, attachments);
   if (window.mergeExamSheets) window.mergeExamSheets(template.content);
+  if (window.markExamSheetImages) window.markExamSheetImages(template.content);
   const holder = document.createElement('div');
   holder.append(...template.content.childNodes);
   const images = [];
@@ -104,6 +106,7 @@ function prepareTheoryView(lesson) {
     images.push({ src: href, alt: alt || 'Схема' });
   };
 
+  const attachments = Array.isArray(lesson?.attachments) ? lesson.attachments : [];
   const rawBlocks = Array.isArray(lesson?.blocks) ? lesson.blocks : [];
   let blocks = null;
   let legacyHtml = '';
@@ -115,7 +118,7 @@ function prepareTheoryView(lesson) {
         return block;
       }
       if (block.type === 'text' || block.type === 'callout') {
-        const split = readTheoryHtml(block.html || '');
+        const split = readTheoryHtml(block.html || '', attachments);
         split.images.forEach((image) => push(image.src, image.alt));
         if (!htmlHasVisibleContent(split.html) && !split.images.length) return null;
         return { ...block, html: split.html };
@@ -123,13 +126,12 @@ function prepareTheoryView(lesson) {
       return block;
     }).filter(Boolean);
   } else {
-    const split = readTheoryHtml(lesson?.content || '');
+    const split = readTheoryHtml(lesson?.content || '', attachments);
     split.images.forEach((image) => push(image.src, image.alt));
     if (split.html.trim()) legacyHtml = split.html;
     else if (!images.length) legacyHtml = '<p>Содержимое урока ещё добавляется.</p>';
   }
 
-  const attachments = Array.isArray(lesson?.attachments) ? lesson.attachments : [];
   const isImage = typeof window.isLessonImageAttachment === 'function'
     ? window.isLessonImageAttachment
     : (row) => /\.(png|jpe?g|gif|webp|svg)$/i.test(String(row?.name || row?.url || ''));

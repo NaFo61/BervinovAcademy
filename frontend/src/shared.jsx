@@ -1342,15 +1342,29 @@ function examImageRole(hint) {
   const raw = String(hint || '').toLowerCase().replace(/ё/g, 'е');
   const file = raw.split('/').pop().split('?')[0].split('#')[0];
   const blob = `${file} ${raw}`;
+  // Уже один лист: схема и таблица нарисованы вместе.
+  if (/-exam\.[a-z0-9]+$/.test(file)) return 'sheet';
+  const scheme = /(?:^|[^a-z])graph(?:[^a-z]|$)|(?:^|[^a-zа-я])(?:схема|граф)(?:[^a-zа-я]|$)/.test(blob);
+  const table = /(?:^|[^a-z])table(?:[^a-z]|$)|таблиц/.test(blob);
+  if (scheme && table) return 'sheet';
   if (/(^|[^a-z])degrees?(?:[^a-z]|$)|степен|число дорог/.test(blob)) return 'note';
-  if (/(^|[^a-z])table(?:[^a-z]|$)|таблиц/.test(blob)) return 'table';
-  if (/(^|[^a-z])graph(?:[^a-z]|$)|(?:^|[^a-zа-я])схема(?:[^a-zа-я]|$)/.test(blob)) return 'scheme';
+  if (table) return 'table';
+  if (scheme) return 'scheme';
   return '';
 }
 
-function pairExamImages(images, hintText) {
+function attachmentHint(row) {
+  return `${row?.name || ''} ${row?.caption || ''} ${row?.url || ''} ${row?.alt || ''}`;
+}
+
+function combinedExamImages(images) {
   const list = Array.isArray(images) ? images : [];
-  const roles = list.map((row) => examImageRole(`${row?.name || ''} ${row?.caption || ''} ${row?.url || ''} ${row?.alt || ''}`));
+  return list.filter((row) => examImageRole(attachmentHint(row)) === 'sheet');
+}
+
+function pairExamImages(images, hintText) {
+  const list = (Array.isArray(images) ? images : []).filter((row) => examImageRole(attachmentHint(row)) !== 'sheet');
+  const roles = list.map((row) => examImageRole(attachmentHint(row)));
   const schemeIdx = roles.indexOf('scheme');
   const tableIdx = roles.indexOf('table');
   if (schemeIdx >= 0 && tableIdx >= 0 && schemeIdx !== tableIdx) {
@@ -1361,6 +1375,11 @@ function pairExamImages(images, hintText) {
     return { left: list[0], right: list[1] };
   }
   return null;
+}
+
+function hasExamPicture(images, hintText) {
+  if (pairExamImages(images, hintText)) return true;
+  return combinedExamImages(images).length > 0;
 }
 
 function mergeExamSheets(root) {
@@ -1451,18 +1470,71 @@ function ExamSheetPicture({ left, right, alt, onZoom }) {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [left, right]);
-  if (!src) return <figure className="ege-sheet ege-sheet--wait" aria-hidden="true" />;
+  const label = alt || 'Схема слева, таблица справа';
   return (
     <figure className="ege-sheet">
       <button
         type="button"
         className="ege-sheet__open"
-        onClick={() => onZoom?.(src, alt || 'Схема и таблица')}
+        onClick={() => onZoom?.(src || left, label)}
       >
-        <img src={src} alt={alt || 'Схема слева, таблица справа'} className="ege-sheet__picture" />
+        {src ? (
+          <img src={src} alt={label} className="ege-sheet__picture" />
+        ) : (
+          <>
+            <img src={left} alt="" className="ege-sheet__draw" />
+            <img src={right} alt={label} className="ege-sheet__table" />
+          </>
+        )}
       </button>
     </figure>
   );
+}
+
+function ExamSinglePicture({ src, alt, onZoom }) {
+  if (!src) return null;
+  const label = alt || 'Схема слева, таблица справа';
+  return (
+    <figure className="ege-sheet">
+      <button type="button" className="ege-sheet__open" onClick={() => onZoom?.(src, label)}>
+        <img src={src} alt={label} className="ege-sheet__picture" />
+      </button>
+    </figure>
+  );
+}
+
+function mediaObjectPath(url) {
+  try {
+    return new URL(url, window.location.href).pathname;
+  } catch (_) {
+    return '';
+  }
+}
+
+function refreshLessonImageUrls(root, attachments) {
+  if (!root || !root.querySelectorAll) return;
+  const fresh = new Map();
+  (attachments || []).forEach((row) => {
+    const path = mediaObjectPath(row?.url);
+    const href = mediaUrl(row?.url) || row?.url || '';
+    if (path && href) fresh.set(path, href);
+  });
+  root.querySelectorAll('img').forEach((img) => {
+    const href = fresh.get(mediaObjectPath(img.getAttribute('src') || ''));
+    if (href) img.setAttribute('src', href);
+  });
+}
+
+function markExamSheetImages(root) {
+  if (!root || !root.querySelectorAll) return;
+  root.querySelectorAll('img').forEach((img) => {
+    if (img.classList.contains('ege-sheet__draw') || img.classList.contains('ege-sheet__table')) return;
+    const role = examImageRole(`${img.getAttribute('alt') || ''} ${img.getAttribute('src') || ''}`);
+    if (role !== 'sheet') return;
+    img.classList.add('ege-sheet__picture');
+    const figure = img.closest('figure');
+    if (figure) figure.classList.add('ege-sheet');
+  });
 }
 
 async function openExamPictureOnBoard(navigate, { left, right, title } = {}) {
@@ -1734,26 +1806,40 @@ function LessonAttachments({ items, navigate, lessonTitle, lessonId, hideImages,
   const loggedIn = !!getAccessToken();
   const canBoard = loggedIn && whiteboardFeatureEnabled() && images.length > 0 && typeof navigate === 'function';
   const statementText = buildExerciseBoardText({ statement, options, files, tests });
-  const pair = pairExamImages(images, statement);
-  const pairedAside = pair ? images.filter((row) => row !== pair.left && row !== pair.right) : images;
+  const sheets = combinedExamImages(images);
+  const halves = images.filter((row) => !sheets.includes(row));
+  const pair = pairExamImages(halves, statement);
+  const pairedAside = pair ? halves.filter((row) => row !== pair.left && row !== pair.right) : halves;
   const boardRows = pair ? [pair.left, pair.right, ...pairedAside] : images;
+  const imageHref = (row) => mediaUrl(row?.url) || row?.url || '';
   const sendToBoard = async () => {
+    if (sheets.length && !pair) {
+      const urls = [...sheets, ...pairedAside].map(imageHref).filter(Boolean);
+      if (!urls.length) {
+        notifyUser('Схема не открылась', 'У картинки нет адреса, поэтому доска не получила задание.');
+        return;
+      }
+      openLessonImagesOnBoard(navigate, { urls, title: lessonTitle });
+      return;
+    }
     if (pair) {
       setSheetBusy(true);
       try {
         await openExamPictureOnBoard(navigate, {
-          left: mediaUrl(pair.left.url) || pair.left.url,
-          right: mediaUrl(pair.right.url) || pair.right.url,
+          left: imageHref(pair.left),
+          right: imageHref(pair.right),
           title: lessonTitle,
         });
       } catch (_) {
-        notifyUser('Доска не открылась', 'Не удалось собрать схему и таблицу в одну картинку.');
+        const urls = [imageHref(pair.left), imageHref(pair.right)].filter(Boolean);
+        if (urls.length) openLessonImagesOnBoard(navigate, { urls, title: lessonTitle });
+        else notifyUser('Доска не открылась', 'Не удалось собрать схему и таблицу в одну картинку.');
       } finally {
         setSheetBusy(false);
       }
       return;
     }
-    const urls = boardRows.map((row) => mediaUrl(row.url) || row.url).filter(Boolean);
+    const urls = boardRows.map(imageHref).filter(Boolean);
     if (!urls.length) {
       notifyUser('Схема не открылась', 'У картинки нет адреса, поэтому доска не получила задание.');
       return;
@@ -1786,10 +1872,18 @@ function LessonAttachments({ items, navigate, lessonTitle, lessonId, hideImages,
             </div>
           )}
           <div className="space-y-3">
+            {sheets.map((row) => (
+              <ExamSinglePicture
+                key={row.public_id || row.name}
+                src={imageHref(row)}
+                alt="Схема слева, таблица справа"
+                onZoom={(src, alt) => src && setZoom({ src, alt: alt || 'Схема и таблица' })}
+              />
+            ))}
             {pair ? (
               <ExamSheetPicture
-                left={mediaUrl(pair.left.url) || pair.left.url}
-                right={mediaUrl(pair.right.url) || pair.right.url}
+                left={imageHref(pair.left)}
+                right={imageHref(pair.right)}
                 alt="Схема слева, таблица справа"
                 onZoom={(src, alt) => src && setZoom({ src, alt: alt || 'Схема и таблица' })}
               />
@@ -3817,6 +3911,9 @@ Object.assign(window, {
   openTaskSheetOnBoard,
   examImageRole,
   pairExamImages,
+  hasExamPicture,
+  refreshLessonImageUrls,
+  markExamSheetImages,
   mergeExamSheets,
   composeExamPicture,
   ExamSheetPicture,

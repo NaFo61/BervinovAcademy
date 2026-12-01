@@ -1597,9 +1597,9 @@ function ShortAnswerLesson({
     onRefreshLesson?.();
   }, [solutionUnlocked, loggedIn, lesson.public_id, lesson.reference_solution, onRefreshLesson]);
 
-  const examSheet = window.pairExamImages
-    ? window.pairExamImages(lesson.attachments || [], lesson.question_text || '')
-    : null;
+  const examSheet = window.hasExamPicture
+    ? window.hasExamPicture(lesson.attachments || [], lesson.question_text || '')
+    : !!(window.pairExamImages && window.pairExamImages(lesson.attachments || [], lesson.question_text || ''));
   const taskText = visibleText(lesson.question_text);
   const taskCard = taskText ? (
     <div className="mt-6 p-6 bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-soft">
