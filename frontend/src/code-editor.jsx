@@ -10,6 +10,12 @@ const MONACO_LOAD_TIMEOUT_MS = 15000;
 const PLAYGROUND_CODE_KEY = 'ba_playground_code';
 const PLAYGROUND_STDIN_KEY = 'ba_playground_stdin';
 const PLAYGROUND_FILE_KEY = 'ba_playground_file';
+const PLAYGROUND_TASK_KEY = 'ba_playground_task';
+const PLAYGROUND_FRESH_KEY = 'ba_playground_fresh';
+const PLAYGROUND_USE_DRAFT_KEY = 'ba_playground_use_draft';
+const PLAYGROUND_DRAFTS_KEY = 'ba_playground_drafts_v1';
+const PLAYGROUND_FILE_LIMIT = 6;
+const PLAYGROUND_FILE_CHARS = 100000;
 
 function loadScriptOnce(src, timeoutMs) {
   return new Promise((resolve, reject) => {
@@ -101,6 +107,7 @@ function ensureMonacoStylesheet(base) {
   const href = `${base}/vs/editor/editor.main.css`;
   const existing = document.querySelector('link[data-ba-monaco-css]');
   if (existing && existing.dataset.baMonacoCss === href && existing.dataset.baLoaded === '1') {
+    window.__monacoCssReady = true;
     return Promise.resolve();
   }
   return new Promise((resolve, reject) => {
@@ -126,7 +133,7 @@ function ensureMonacoStylesheet(base) {
       settled = true;
       reject(new Error('Не удалось загрузить стиль редактора'));
     }, { once: true });
-    if (link.sheet) done();
+    if (link.sheet && link.dataset.baLoaded === '1') done();
   });
 }
 
@@ -164,7 +171,10 @@ function loadMonacoFromBase(base) {
           applyBaTheme(monaco);
           window.__monacoLoaderReady = true;
           window.__monacoBase = base;
-          ensureMonacoStylesheet(base).then(() => resolve(monaco)).catch(reject);
+          ensureMonacoStylesheet(base).then(() => {
+            window.__monacoCssReady = true;
+            resolve(monaco);
+          }).catch(reject);
         },
         (err) => {
           clearTimeout(timer);
@@ -198,47 +208,205 @@ function ensureMonaco() {
   return window.__monacoLoading;
 }
 
-function stashPlaygroundCode(code, stdin, file) {
+function playgroundOwnerId() {
+  try {
+    const token = window.getAccessToken?.();
+    const id = token ? window.currentUserPublicId?.(token) : '';
+    return id || 'guest';
+  } catch (_) {
+    return 'guest';
+  }
+}
+
+function readDraftStore() {
+  try {
+    const raw = localStorage.getItem(PLAYGROUND_DRAFTS_KEY);
+    if (!raw) return {};
+    const data = JSON.parse(raw);
+    return data && typeof data === 'object' ? data : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function writeDraftStore(store) {
+  localStorage.setItem(PLAYGROUND_DRAFTS_KEY, JSON.stringify(store));
+}
+
+function clampDraftFiles(files) {
+  if (!Array.isArray(files)) return [];
+  const out = [];
+  for (const file of files) {
+    if (!file || !file.name || out.length >= PLAYGROUND_FILE_LIMIT) continue;
+    const text = String(file.text || '');
+    if (text.length > PLAYGROUND_FILE_CHARS) continue;
+    out.push({ name: String(file.name).slice(0, 180), text });
+  }
+  return out;
+}
+
+function emptyBucket() {
+  return { tasks: {} };
+}
+
+function ownerBucket(store, owner) {
+  const current = store[owner];
+  if (!current || typeof current !== 'object') return emptyBucket();
+  if (!current.tasks || typeof current.tasks !== 'object') current.tasks = {};
+  return current;
+}
+
+function savePlaygroundDraft({ code, stdin, files, taskId, codeOnly, touchLast = true }) {
+  const owner = playgroundOwnerId();
+  const store = readDraftStore();
+  const bucket = ownerBucket(store, owner);
+  const task = taskId ? String(taskId) : '';
+  const prev = task ? bucket.tasks[task] : bucket.scratch;
+  const payload = {
+    code: String(code != null ? code : (prev?.code || '')),
+    stdin: String(codeOnly ? (prev?.stdin || '') : (stdin ?? '')),
+    files: clampDraftFiles(codeOnly ? (prev?.files || []) : files),
+    taskId: task,
+    updatedAt: Date.now(),
+  };
+  if (task) bucket.tasks[task] = payload;
+  else bucket.scratch = payload;
+  if (touchLast) bucket.last = payload;
+  store[owner] = bucket;
+  try {
+    writeDraftStore(store);
+  } catch (_) {
+    payload.files = [];
+    if (task) bucket.tasks[task] = payload;
+    else bucket.scratch = payload;
+    if (touchLast) bucket.last = payload;
+    try { writeDraftStore(store); } catch (_) { /* quota */ }
+  }
+  return payload;
+}
+
+function loadPlaygroundDraft(taskId) {
+  const bucket = ownerBucket(readDraftStore(), playgroundOwnerId());
+  if (taskId) {
+    const row = bucket.tasks[String(taskId)];
+    return row && typeof row.code === 'string' ? row : null;
+  }
+  if (bucket.last && typeof bucket.last.code === 'string') return bucket.last;
+  if (bucket.scratch && typeof bucket.scratch.code === 'string') return bucket.scratch;
+  return null;
+}
+
+function loadTaskCodeDraft(taskId) {
+  const row = taskId ? loadPlaygroundDraft(taskId) : null;
+  return row ? row.code : null;
+}
+
+function saveTaskCodeDraft(taskId, code) {
+  if (!taskId) return;
+  savePlaygroundDraft({ code, taskId, codeOnly: true, touchLast: false });
+}
+
+function playgroundTaskId(meta) {
+  if (!meta) return '';
+  if (typeof meta === 'string') return meta;
+  return meta.taskId ? String(meta.taskId) : '';
+}
+
+function clearPlaygroundHandoff() {
+  try {
+    sessionStorage.removeItem(PLAYGROUND_CODE_KEY);
+    sessionStorage.removeItem(PLAYGROUND_STDIN_KEY);
+    sessionStorage.removeItem(PLAYGROUND_FILE_KEY);
+    sessionStorage.removeItem(PLAYGROUND_TASK_KEY);
+    sessionStorage.removeItem(PLAYGROUND_FRESH_KEY);
+    sessionStorage.removeItem(PLAYGROUND_USE_DRAFT_KEY);
+  } catch (_) { /* ignore */ }
+  window.__playgroundFile = null;
+}
+
+function stashPlaygroundCode(code, stdin, file, taskId) {
+  const task = taskId ? String(taskId) : '';
+  const files = file && file.name
+    ? [{ name: String(file.name), text: String(file.text || '') }]
+    : [];
   try {
     sessionStorage.setItem(PLAYGROUND_CODE_KEY, code || '');
     sessionStorage.setItem(PLAYGROUND_STDIN_KEY, stdin || '');
-  } catch (_) { /* private mode / quota */ }
-  if (file && file.name) {
-    window.__playgroundFile = { name: String(file.name), text: String(file.text || '') };
-    try {
-      sessionStorage.setItem(PLAYGROUND_FILE_KEY, JSON.stringify(window.__playgroundFile));
-    } catch (_) { /* file is large: the in-memory copy is enough until refresh */ }
+    sessionStorage.setItem(PLAYGROUND_TASK_KEY, task);
+    sessionStorage.setItem(PLAYGROUND_FRESH_KEY, '1');
+    sessionStorage.removeItem(PLAYGROUND_USE_DRAFT_KEY);
+  } catch (_) { /* private mode */ }
+  if (files.length) {
+    window.__playgroundFile = files[0];
+    try { sessionStorage.setItem(PLAYGROUND_FILE_KEY, JSON.stringify(files[0])); } catch (_) { /* quota */ }
   } else {
     window.__playgroundFile = null;
     try { sessionStorage.removeItem(PLAYGROUND_FILE_KEY); } catch (_) { /* ignore */ }
   }
+  savePlaygroundDraft({ code: code || '', stdin: stdin || '', files, taskId: task });
 }
 
 function takePlaygroundStash() {
+  let fresh = false;
+  let useDraft = false;
   let code = '';
   let stdin = '';
+  let taskId = '';
   let file = null;
   try {
-    code = sessionStorage.getItem(PLAYGROUND_CODE_KEY) || '';
-    stdin = sessionStorage.getItem(PLAYGROUND_STDIN_KEY) || '';
-    sessionStorage.removeItem(PLAYGROUND_CODE_KEY);
-    sessionStorage.removeItem(PLAYGROUND_STDIN_KEY);
+    fresh = sessionStorage.getItem(PLAYGROUND_FRESH_KEY) === '1';
+    useDraft = sessionStorage.getItem(PLAYGROUND_USE_DRAFT_KEY) === '1';
+    taskId = sessionStorage.getItem(PLAYGROUND_TASK_KEY) || '';
+    if (fresh && !useDraft) {
+      code = sessionStorage.getItem(PLAYGROUND_CODE_KEY) || '';
+      stdin = sessionStorage.getItem(PLAYGROUND_STDIN_KEY) || '';
+    }
   } catch (_) { /* ignore */ }
-  if (window.__playgroundFile && window.__playgroundFile.name) {
-    file = window.__playgroundFile;
-  } else {
-    try {
-      const raw = sessionStorage.getItem(PLAYGROUND_FILE_KEY);
-      if (raw) file = JSON.parse(raw);
-    } catch (_) { /* ignore */ }
+  if (fresh && !useDraft) {
+    if (window.__playgroundFile && window.__playgroundFile.name) {
+      file = window.__playgroundFile;
+    } else {
+      try {
+        const raw = sessionStorage.getItem(PLAYGROUND_FILE_KEY);
+        if (raw) file = JSON.parse(raw);
+      } catch (_) { /* ignore */ }
+    }
   }
-  window.__playgroundFile = null;
-  try { sessionStorage.removeItem(PLAYGROUND_FILE_KEY); } catch (_) { /* ignore */ }
-  return { code, stdin, file };
+  clearPlaygroundHandoff();
+  if (useDraft && taskId) {
+    const saved = loadPlaygroundDraft(taskId);
+    if (saved) {
+      return {
+        fresh: true,
+        code: saved.code,
+        stdin: saved.stdin || '',
+        file: Array.isArray(saved.files) ? (saved.files[0] || null) : null,
+        files: Array.isArray(saved.files) ? saved.files : [],
+        taskId,
+      };
+    }
+  }
+  return { fresh, code, stdin, file, files: file?.name ? [file] : [], taskId: fresh ? taskId : '' };
 }
 
-function openPlaygroundWithCode(navigate, code, stdin, file) {
-  stashPlaygroundCode(code, stdin, file);
+function openPlaygroundWithCode(navigate, code, stdin, file, taskIdOrMeta) {
+  const meta = taskIdOrMeta && typeof taskIdOrMeta === 'object' ? taskIdOrMeta : null;
+  const taskId = playgroundTaskId(meta || taskIdOrMeta);
+  const force = !!(meta && meta.force);
+  if (taskId && !force) {
+    const saved = loadPlaygroundDraft(taskId);
+    if (saved) {
+      try {
+        sessionStorage.setItem(PLAYGROUND_FRESH_KEY, '1');
+        sessionStorage.setItem(PLAYGROUND_USE_DRAFT_KEY, '1');
+        sessionStorage.setItem(PLAYGROUND_TASK_KEY, taskId);
+      } catch (_) { /* private mode: the durable draft is still there */ }
+    } else {
+      stashPlaygroundCode(code, stdin, file, taskId);
+    }
+  } else {
+    stashPlaygroundCode(code, stdin, file, taskId);
+  }
   if (typeof navigate === 'function') {
     navigate(window.Routes.PLAYGROUND);
     return;
@@ -246,6 +414,34 @@ function openPlaygroundWithCode(navigate, code, stdin, file) {
   const url = '/playground';
   history.pushState(null, '', url);
   window.dispatchEvent(new PopStateEvent('popstate'));
+}
+
+function readPlaygroundBoot() {
+  const incoming = takePlaygroundStash();
+  if (incoming.fresh) {
+    return {
+      fresh: true,
+      restored: true,
+      code: incoming.code || '',
+      stdin: incoming.stdin || '',
+      files: Array.isArray(incoming.files) && incoming.files.length
+        ? incoming.files
+        : (incoming.file?.name ? [incoming.file] : []),
+      taskId: incoming.taskId || '',
+    };
+  }
+  const saved = loadPlaygroundDraft();
+  if (saved) {
+    return {
+      fresh: false,
+      restored: true,
+      code: saved.code,
+      stdin: saved.stdin || '',
+      files: Array.isArray(saved.files) ? saved.files : [],
+      taskId: saved.taskId || '',
+    };
+  }
+  return { fresh: false, restored: false, code: '', stdin: '', files: [], taskId: '' };
 }
 
 function alignedColumnOutput(text) {
@@ -259,7 +455,9 @@ function alignedColumnOutput(text) {
   const plain = rows.every((row) => row.every((cell) => /^[0-9A-Za-z?]{1,4}$/.test(cell)));
   if (!plain) return null;
   const widths = rows[0].map((_, index) => Math.max(...rows.map((row) => row[index].length)));
-  return rows.map((row) => row.map((cell, index) => cell.padEnd(widths[index], ' ')).join('  ')).join('\n');
+  return rows.map((row) => row.map((cell, index) => (
+    index === widths.length - 1 ? cell : cell.padEnd(widths[index], ' ')
+  )).join('  ')).join('\n');
 }
 
 function plainBlockText(node) {
@@ -315,7 +513,7 @@ function stripCodeChrome(pre) {
   pre.style.cssText = '';
 }
 
-function enhancePythonBlocks(root, navigate) {
+function enhancePythonBlocks(root, navigate, taskId) {
   if (!root || !root.querySelectorAll) return;
   root.querySelectorAll('pre').forEach((pre) => {
     if (theoryCodeIsClean(pre)) return;
@@ -342,7 +540,7 @@ function enhancePythonBlocks(root, navigate) {
     btn.type = 'button';
     btn.className = 'theory-code__run';
     btn.textContent = 'В интерпретатор';
-    btn.addEventListener('click', () => openPlaygroundWithCode(navigate, original));
+    btn.addEventListener('click', () => openPlaygroundWithCode(navigate, original, '', null, taskId || ''));
     actions.appendChild(btn);
     wrap.appendChild(actions);
   });
@@ -361,7 +559,9 @@ function PythonCodeEditor({
   const editorRef = React.useRef(null);
   const onChangeRef = React.useRef(onChange);
   const valueRef = React.useRef(value);
-  const [monacoApi, setMonacoApi] = React.useState(null);
+  const [monacoApi, setMonacoApi] = React.useState(() => (
+    window.monaco?.editor && window.__monacoCssReady ? window.monaco : null
+  ));
   const [loadError, setLoadError] = React.useState('');
   const [ready, setReady] = React.useState(false);
 
@@ -382,7 +582,7 @@ function PythonCodeEditor({
     return () => { disposed = true; };
   }, []);
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (!monacoApi || loadError) return undefined;
     let disposed = false;
     let resizeObs = null;
@@ -406,16 +606,16 @@ function PythonCodeEditor({
         theme: 'ba-light',
         readOnly: !!readOnly,
         automaticLayout: true,
-        fontFamily: "'JetBrains Mono', ui-monospace, monospace",
-        fontSize: 13,
-        lineHeight: 20,
+        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
+        fontSize: 14,
+        lineHeight: 22,
         minimap: { enabled: false },
         scrollBeyondLastLine: false,
         smoothScrolling: true,
         cursorBlinking: 'smooth',
         cursorSmoothCaretAnimation: 'on',
         renderLineHighlight: 'line',
-        padding: { top: 12, bottom: 12 },
+        padding: { top: 16, bottom: 16 },
         tabSize: 4,
         insertSpaces: true,
         wordWrap: 'on',
@@ -435,17 +635,13 @@ function PythonCodeEditor({
         resizeObs = new ResizeObserver(() => editor.layout());
         resizeObs.observe(hostRef.current);
       }
-      // Layout while the host is full size but still hidden. Revealing before
-      // this paints a stretched unstyled frame (the "strange picture").
+      // Layout while the host is still hidden, then reveal in this same
+      // frame so the first paint is already the finished editor.
       editor.layout();
-      raf = requestAnimationFrame(() => {
-        if (disposed) return;
-        editor.layout();
-        setReady(true);
-      });
+      if (!disposed) setReady(true);
     };
 
-    raf = requestAnimationFrame(mount);
+    mount();
     return () => {
       disposed = true;
       cancelAnimationFrame(raf);
@@ -493,8 +689,8 @@ function PythonCodeEditor({
             spellCheck="false"
             disabled={readOnly}
             aria-label={filename}
-            className="w-full bg-white text-ink font-mono text-xs leading-[1.55] p-4 resize-y focus:outline-none disabled:opacity-60"
-            style={{ minHeight: height, caretColor: '#2563EB' }}
+            className="ba-editor-fallback w-full resize-y disabled:opacity-60"
+            style={{ minHeight: height }}
           />
         )}
         {useMonaco && (
@@ -526,7 +722,20 @@ Object.assign(window, {
   enhancePythonBlocks,
   stashPlaygroundCode,
   takePlaygroundStash,
+  readPlaygroundBoot,
+  savePlaygroundDraft,
+  loadPlaygroundDraft,
+  loadTaskCodeDraft,
+  saveTaskCodeDraft,
   PLAYGROUND_CODE_KEY,
   PLAYGROUND_STDIN_KEY,
   PLAYGROUND_FILE_KEY,
 });
+
+function warmPlaygroundEditor() {
+  ensureMonacoStylesheet(MONACO_CDN_BASES[0]).catch(() => {});
+  const run = () => { ensureMonaco().catch(() => {}); };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 1500 });
+  else window.setTimeout(run, 300);
+}
+warmPlaygroundEditor();

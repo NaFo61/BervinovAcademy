@@ -279,9 +279,9 @@ function TheoryBlocksView({ lesson, navigate }) {
   const blocks = view.blocks;
   const attachments = lesson?.attachments || [];
   const imageUrls = view.images.map((image) => image.src);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (hostRef.current && window.enhancePythonBlocks) {
-      window.enhancePythonBlocks(hostRef.current, navigate);
+      window.enhancePythonBlocks(hostRef.current, navigate, lesson?.public_id || '');
     }
   }, [lesson?.content, lesson?.public_id, blocks?.length, navigate]);
   React.useEffect(() => {
@@ -362,6 +362,7 @@ function TheoryBlocksView({ lesson, navigate }) {
             hideImages
             navigate={navigate}
             lessonTitle={lesson.title}
+            lessonId={lesson.public_id}
           />
         )}
         {zoomNode}
@@ -376,6 +377,7 @@ function TheoryBlocksView({ lesson, navigate }) {
           hideImages
           navigate={navigate}
           lessonTitle={lesson.title}
+          lessonId={lesson.public_id}
         />
       )}
       {view.legacyHtml ? (

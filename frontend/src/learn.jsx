@@ -1268,7 +1268,7 @@ function TheoryLesson({ lesson, isDone, onComplete, onLogin, navigate }) {
       ) : (
         <>
           {window.LessonAttachments && (
-            <window.LessonAttachments items={lesson.attachments} navigate={navigate} lessonTitle={lesson.title} />
+            <window.LessonAttachments items={lesson.attachments} navigate={navigate} lessonTitle={lesson.title} lessonId={lesson.public_id} />
           )}
           <div
             className="theory-content mt-6"
@@ -1339,7 +1339,7 @@ function RadioLesson({ lesson, selected, setSelected, submitted, result, loading
     <div>
       <LessonHeader type="radio" title={lesson.title} label="Вопрос — один правильный ответ"/>
       {window.LessonAttachments && (
-        <window.LessonAttachments items={lesson.attachments} navigate={navigate} lessonTitle={lesson.title} statement={lesson.question_text} options={lesson.answer_options} />
+        <window.LessonAttachments items={lesson.attachments} navigate={navigate} lessonTitle={lesson.title} lessonId={lesson.public_id} statement={lesson.question_text} options={lesson.answer_options} />
       )}
 
       <div className="mt-6 p-6 bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-soft">
@@ -1476,7 +1476,7 @@ function CheckboxLesson({ lesson, selected, setSelected, submitted, result, load
     <div>
       <LessonHeader type="checkbox" title={lesson.title} label="Вопрос — несколько правильных ответов"/>
       {window.LessonAttachments && (
-        <window.LessonAttachments items={lesson.attachments} navigate={navigate} lessonTitle={lesson.title} statement={lesson.question_text} options={lesson.answer_options} />
+        <window.LessonAttachments items={lesson.attachments} navigate={navigate} lessonTitle={lesson.title} lessonId={lesson.public_id} statement={lesson.question_text} options={lesson.answer_options} />
       )}
 
       <div className="mt-6 p-6 bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-soft">
@@ -1616,6 +1616,7 @@ function ShortAnswerLesson({
           items={lesson.attachments}
           navigate={navigate}
           lessonTitle={lesson.title}
+          lessonId={lesson.public_id}
           statement={lesson.question_text}
           options={lesson.answer_options}
           plain={!!examSheet}
@@ -1676,9 +1677,10 @@ function ShortAnswerLesson({
       )}
 
       {examSheet && window.hasReferenceSolutionMaterial(lesson) && window.InlineReferenceSolution && (
-        <window.InlineReferenceSolution
+          <window.InlineReferenceSolution
           compact
           navigate={navigate}
+          lessonId={lesson.public_id}
           referenceSolution={lesson.reference_solution}
           unlocked={solutionUnlocked}
           loggedIn={loggedIn}
@@ -1929,9 +1931,14 @@ function CodeSubmissionResult({ result, points, loggedIn, onLogin, onRetry, solu
   );
 }
 
+function storedTaskCode(lesson) {
+  const saved = window.loadTaskCodeDraft?.(lesson?.public_id);
+  return saved != null ? saved : (lesson?.initial_code || DEFAULT_PYTHON_CODE);
+}
+
 function CodingLesson({ lesson, isDone, onComplete, onLogin, onRefreshLesson, navigate }) {
   const loggedIn = !!window.getAccessToken();
-  const [code, setCode] = React.useState(lesson.initial_code || DEFAULT_PYTHON_CODE);
+  const [code, setCode] = React.useState(() => storedTaskCode(lesson));
   const [submitLoading, setSubmitLoading] = React.useState(false);
   const [submitError, setSubmitError] = React.useState(null);
   const [submitResult, setSubmitResult] = React.useState(null);
@@ -1958,13 +1965,25 @@ function CodingLesson({ lesson, isDone, onComplete, onLogin, onRefreshLesson, na
     }
   }, [lesson?.public_id, loggedIn]);
 
+  const codeBaseline = React.useRef(code);
   React.useEffect(() => {
-    setCode(lesson.initial_code || DEFAULT_PYTHON_CODE);
+    const next = storedTaskCode(lesson);
+    codeBaseline.current = next;
+    setCode(next);
     setSubmitLoading(false);
     setSubmitError(null);
     setSubmitResult(null);
+  }, [lesson.public_id, lesson.initial_code]);
+
+  React.useEffect(() => {
+    if (!lesson?.public_id || code === codeBaseline.current) return;
+    codeBaseline.current = code;
+    window.saveTaskCodeDraft?.(lesson.public_id, code);
+  }, [code, lesson?.public_id]);
+
+  React.useEffect(() => {
     loadHistory();
-  }, [lesson.public_id, lesson.initial_code, loadHistory]);
+  }, [loadHistory]);
 
   React.useEffect(() => {
     window.__learnAssistantCode = code || '';
@@ -2050,6 +2069,7 @@ function CodingLesson({ lesson, isDone, onComplete, onLogin, onRefreshLesson, na
           items={lesson.attachments}
           navigate={navigate}
           lessonTitle={lesson.title}
+          lessonId={lesson.public_id}
           statement={[visibleText(lesson.description), lesson.instructions].filter(Boolean).join('\n\n')}
           tests={lesson.test_cases}
         />
@@ -2163,7 +2183,7 @@ function CodingLesson({ lesson, isDone, onComplete, onLogin, onRefreshLesson, na
                         className="h-9 px-3 rounded-lg text-xs font-semibold ring-1 ring-black/[0.08] hover:bg-black/[0.03]">
                         В редактор
                       </button>
-                      <button type="button" onClick={() => window.openPlaygroundWithCode?.(null, row.code || '')}
+                      <button type="button" onClick={() => window.openPlaygroundWithCode?.(null, row.code || '', '', null, { taskId: lesson.public_id, force: true })}
                         className="h-9 px-3 rounded-lg text-xs font-semibold text-cyan-800 bg-cyan-50 ring-1 ring-cyan-200/80 hover:bg-cyan-100">
                         Интерпретатор
                       </button>

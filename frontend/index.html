@@ -566,10 +566,11 @@
     width: 100%;
     box-sizing: border-box;
     margin: 0;
-    padding: 16px;
+    padding: 18px 20px;
     border-radius: 12px;
-    background: #0B1226;
-    color: #E2E8F0;
+    background: #ffffff;
+    color: #0B1226;
+    box-shadow: inset 0 0 0 1px rgba(11, 18, 38, 0.06);
     overflow-x: auto;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
     font-size: 14px;
@@ -577,17 +578,44 @@
     font-weight: 400;
     line-height: 1.55;
     letter-spacing: 0;
+    font-variant-ligatures: none;
+    font-feature-settings: "liga" 0, "calt" 0;
     white-space: pre;
     tab-size: 4;
   }
   .theory-content .theory-code pre code {
     font: inherit;
     letter-spacing: 0;
+    font-variant-ligatures: none;
+    font-feature-settings: "liga" 0, "calt" 0;
     white-space: pre;
     background: none;
     color: inherit;
     padding: 0;
     border-radius: 0;
+  }
+  .ba-editor-fallback {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0;
+    border: 0;
+    outline: none;
+    resize: vertical;
+    background: #ffffff;
+    color: #0B1226;
+    caret-color: #2563EB;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 14px;
+    font-style: normal;
+    font-weight: 400;
+    line-height: 22px;
+    letter-spacing: 0;
+    font-variant-ligatures: none;
+    font-feature-settings: "liga" 0, "calt" 0;
+    padding: 16px 18px;
+    white-space: pre;
+    tab-size: 4;
   }
   .theory-code__actions {
     display: flex;
@@ -690,7 +718,7 @@
   .exam-solution .theory-content ul { margin: 0.25rem 0 0.25rem 1.1rem; padding: 0; }
   .exam-solution .theory-content .theory-code { margin: 0.55rem 0 0; }
   .exam-solution .theory-content .theory-code pre {
-    padding: 16px;
+    padding: 16px 18px;
     font-size: 13px;
     line-height: 1.55;
   }
@@ -972,9 +1000,9 @@
 <script src="whiteboard.bundle.js?v=20261120" defer></script>
 <!-- WHITEBOARD_ASSETS_END -->
 
-<script type="text/babel" src="src/shared.jsx?v=20261201b"></script>
-<script type="text/babel" src="src/theory-blocks.jsx?v=20261201b"></script>
-<script type="text/babel" src="src/code-editor.jsx?v=20261130b"></script>
+<script type="text/babel" src="src/shared.jsx?v=20261201c"></script>
+<script type="text/babel" src="src/theory-blocks.jsx?v=20261201c"></script>
+<script type="text/babel" src="src/code-editor.jsx?v=20261201c"></script>
 <script type="text/babel" src="src/landing.jsx"></script>
 <script type="text/babel" src="src/catalog.jsx"></script>
 <script type="text/babel" src="src/problem.jsx"></script>
@@ -982,8 +1010,8 @@
 <script type="text/babel" src="src/profile-edit.jsx"></script>
 <script type="text/babel" src="src/auth.jsx"></script>
 <script type="text/babel" src="src/course.jsx"></script>
-<script type="text/babel" src="src/exam.jsx"></script>
-<script type="text/babel" src="src/learn.jsx?v=20261201b"></script>
+<script type="text/babel" src="src/exam.jsx?v=20261201c"></script>
+<script type="text/babel" src="src/learn.jsx?v=20261201c"></script>
 <script type="text/babel" src="src/content-editor.jsx?v=20261201e"></script>
 <script type="text/babel" src="src/mentor.jsx?v=20261201e"></script>
 <script type="text/babel" src="src/call.jsx"></script>
@@ -994,7 +1022,7 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script type="text/babel" src="src/lessons.jsx"></script>
 <script type="text/babel" src="src/certificate.jsx"></script>
-<script type="text/babel" src="src/playground.jsx"></script>
+<script type="text/babel" src="src/playground.jsx?v=20261201c"></script>
 <script type="text/babel" src="src/whiteboard.jsx?v=20261201e"></script>
 <script type="text/babel" src="src/not-found.jsx"></script>
 <script type="text/babel" src="src/app.jsx"></script>

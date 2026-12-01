@@ -1675,7 +1675,7 @@ async function downloadLessonFile(row) {
   }
 }
 
-async function openAttachmentInPlayground(row, navigate) {
+async function openAttachmentInPlayground(row, navigate, lessonId) {
   if (!window.openPlaygroundWithCode) {
     notifyUser('Интерпретатор не открылся', 'Обновите страницу и попробуйте ещё раз.');
     return;
@@ -1690,7 +1690,7 @@ async function openAttachmentInPlayground(row, navigate) {
       '# Дальше пишите решение. В конце печатайте ответ.',
       'print(len(s))',
     ].join('\n');
-    window.openPlaygroundWithCode(navigate, code, '', { name, text });
+    window.openPlaygroundWithCode(navigate, code, '', { name, text }, lessonId || '');
   } catch (_) {
     notifyUser('Файл не открылся', 'Не удалось прочитать текст. Скачайте файл и добавьте его в интерпретаторе кнопкой «Добавить txt».');
   }
@@ -1723,7 +1723,7 @@ function LessonImageZoom({ src, alt, onClose }) {
   return tree;
 }
 
-function LessonAttachments({ items, navigate, lessonTitle, hideImages, statement, options, tests, plain }) {
+function LessonAttachments({ items, navigate, lessonTitle, lessonId, hideImages, statement, options, tests, plain }) {
   const [zoom, setZoom] = React.useState(null);
   const [fileBusy, setFileBusy] = React.useState('');
   const [sheetBusy, setSheetBusy] = React.useState(false);
@@ -1865,7 +1865,7 @@ function LessonAttachments({ items, navigate, lessonTitle, hideImages, statement
                         onClick={async () => {
                           setFileBusy(row.public_id || name);
                           try {
-                            await openAttachmentInPlayground(row, navigate);
+                            await openAttachmentInPlayground(row, navigate, lessonId);
                           } finally {
                             setFileBusy('');
                           }
@@ -2184,14 +2184,14 @@ function scrollToLessonReferenceSolution() {
   document.getElementById('lesson-reference-solution')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
-function ReferenceSolutionContent({ referenceSolution, navigate }) {
+function ReferenceSolutionContent({ referenceSolution, navigate, lessonId }) {
   const hostRef = React.useRef(null);
   const solutionText = dropStudentCoaching(referenceSolution?.text || '');
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (hostRef.current && window.enhancePythonBlocks) {
-      window.enhancePythonBlocks(hostRef.current, navigate);
+      window.enhancePythonBlocks(hostRef.current, navigate, lessonId || '');
     }
-  }, [solutionText, navigate]);
+  }, [solutionText, navigate, lessonId]);
   const hasText = !!(referenceSolution && referenceSolution.text);
   const hasVideoContent = !!(referenceSolution && (referenceSolution.video || referenceSolution.has_video || referenceSolution.video_requires_pro));
   if (!referenceSolution || (!hasText && !hasVideoContent)) {
@@ -2229,7 +2229,7 @@ function ReferenceSolutionContent({ referenceSolution, navigate }) {
   );
 }
 
-function InlineReferenceSolution({ referenceSolution, unlocked, loggedIn, onLogin, wrongAttempts, sessionFails, compact, navigate }) {
+function InlineReferenceSolution({ referenceSolution, unlocked, loggedIn, onLogin, wrongAttempts, sessionFails, compact, navigate, lessonId }) {
   const fails = (wrongAttempts || 0) + (sessionFails || 0);
   const remaining = Math.max(0, SOLUTION_FAIL_THRESHOLD - fails);
 
@@ -2238,7 +2238,7 @@ function InlineReferenceSolution({ referenceSolution, unlocked, loggedIn, onLogi
       <div id="lesson-reference-solution" className="exam-solution">
         <h3>Эталонное решение</h3>
         {unlocked && loggedIn ? (
-          <ReferenceSolutionContent referenceSolution={referenceSolution} navigate={navigate} />
+          <ReferenceSolutionContent referenceSolution={referenceSolution} navigate={navigate} lessonId={lessonId} />
         ) : (
           <p>
             {!unlocked
@@ -2257,7 +2257,7 @@ function InlineReferenceSolution({ referenceSolution, unlocked, loggedIn, onLogi
           <I.Play className="w-4 h-4 text-violet-600"/>
           <h3 className="text-[14px] font-bold text-ink">Эталонное решение</h3>
         </div>
-        <ReferenceSolutionContent referenceSolution={referenceSolution} navigate={navigate} />
+        <ReferenceSolutionContent referenceSolution={referenceSolution} navigate={navigate} lessonId={lessonId} />
       </div>
     );
   }
@@ -2469,6 +2469,7 @@ function LessonDiscussionSection({
           onLogin={onLogin}
           wrongAttempts={wrongAttempts}
           sessionFails={sessionFails}
+          lessonId={lessonId}
         />
       )}
       <LessonCommentsBlock

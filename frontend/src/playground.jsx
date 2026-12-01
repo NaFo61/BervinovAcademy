@@ -133,11 +133,50 @@ sys.stdin = StringIO(${JSON.stringify(stdin)})
 }
 
 function PlaygroundPage() {
-  const stash = React.useMemo(() => window.takePlaygroundStash?.() || { code: '', stdin: '', file: null }, []);
-  const [code, setCode] = React.useState(stash.code || DEFAULT_PLAYGROUND_CODE);
-  const [stdin, setStdin] = React.useState(stash.stdin || '');
-  const [files, setFiles] = React.useState(stash.file?.name ? [stash.file] : []);
+  const boot = React.useMemo(() => (
+    window.readPlaygroundBoot?.() || { code: '', stdin: '', files: [], taskId: '', restored: false }
+  ), []);
+  const [code, setCode] = React.useState(boot.restored ? boot.code : (boot.code || DEFAULT_PLAYGROUND_CODE));
+  const [stdin, setStdin] = React.useState(boot.stdin || '');
+  const [files, setFiles] = React.useState(Array.isArray(boot.files) ? boot.files : []);
+  const taskIdRef = React.useRef(boot.taskId || '');
+  const codeRef = React.useRef(code);
+  const stdinRef = React.useRef(stdin);
+  const filesRef = React.useRef(files);
+  const savedSnap = React.useRef('');
+  codeRef.current = code;
+  stdinRef.current = stdin;
+  filesRef.current = files;
   const fileInputRef = React.useRef(null);
+
+  const persistDraft = React.useCallback((nextCode, nextStdin, nextFiles) => {
+    const snap = `${nextCode}\u0000${nextStdin}\u0000${JSON.stringify(nextFiles || [])}`;
+    if (snap === savedSnap.current) return;
+    savedSnap.current = snap;
+    window.savePlaygroundDraft?.({
+      code: nextCode,
+      stdin: nextStdin,
+      files: nextFiles,
+      taskId: taskIdRef.current,
+    });
+  }, []);
+
+  React.useEffect(() => {
+    savedSnap.current = `${code}\u0000${stdin}\u0000${JSON.stringify(files)}`;
+    const flush = () => persistDraft(codeRef.current, stdinRef.current, filesRef.current);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+    // Seed the snapshot once. Later edits compare against it and are written
+    // before the board (or a reload) can drop the in-memory copy.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  React.useEffect(() => {
+    persistDraft(code, stdin, files);
+  }, [code, stdin, files, persistDraft]);
   const [stdout, setStdout] = React.useState('');
   const [stderr, setStderr] = React.useState('');
   const [runError, setRunError] = React.useState('');
@@ -271,7 +310,7 @@ function PlaygroundPage() {
         <div className="grid lg:grid-cols-[1.4fr_1fr] gap-4">
           <window.PythonCodeEditor
             value={code}
-            onChange={setCode}
+            onChange={(next) => setCode(next)}
             height={editorH}
             filename="main.py"
             readOnly={running}

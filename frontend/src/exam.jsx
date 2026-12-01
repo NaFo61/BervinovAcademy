@@ -292,7 +292,7 @@ function ExamTheoryPanel({ lesson, marked, onMark, navigate }) {
       ) : (
         <>
           {window.LessonAttachments && (
-            <window.LessonAttachments items={lesson.attachments} navigate={navigate} lessonTitle={lesson.title} statement={lesson.content} />
+            <window.LessonAttachments items={lesson.attachments} navigate={navigate} lessonTitle={lesson.title} lessonId={lesson.public_id} statement={lesson.content} />
           )}
           <div
             className="theory-content mt-6"
@@ -357,7 +357,7 @@ function ExamRadioPanel({ lesson, step, attemptId, onUpdated, navigate }) {
     <div>
       <ExamLessonHeader kind="radio" title={lesson.title} label="Один правильный ответ"/>
       {window.LessonAttachments && (
-        <window.LessonAttachments items={lesson.attachments} navigate={navigate} lessonTitle={lesson.title} statement={lesson.question_text} options={lesson.answer_options} />
+        <window.LessonAttachments items={lesson.attachments} navigate={navigate} lessonTitle={lesson.title} lessonId={lesson.public_id} statement={lesson.question_text} options={lesson.answer_options} />
       )}
       <div className="mt-6 p-6 bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-soft">
         <p className="text-[14px] text-ink/80 leading-relaxed">{window.studentFacingText ? window.studentFacingText(lesson.question_text) : lesson.question_text}</p>
@@ -452,7 +452,7 @@ function ExamCheckboxPanel({ lesson, step, attemptId, onUpdated, navigate }) {
     <div>
       <ExamLessonHeader kind="checkbox" title={lesson.title} label="Несколько правильных ответов"/>
       {window.LessonAttachments && (
-        <window.LessonAttachments items={lesson.attachments} navigate={navigate} lessonTitle={lesson.title} statement={lesson.question_text} options={lesson.answer_options} />
+        <window.LessonAttachments items={lesson.attachments} navigate={navigate} lessonTitle={lesson.title} lessonId={lesson.public_id} statement={lesson.question_text} options={lesson.answer_options} />
       )}
       <div className="mt-6 p-6 bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-soft">
         <p className="text-[14px] text-ink/80 leading-relaxed">{window.studentFacingText ? window.studentFacingText(lesson.question_text) : lesson.question_text}</p>
@@ -494,18 +494,31 @@ function ExamCheckboxPanel({ lesson, step, attemptId, onUpdated, navigate }) {
 }
 
 function ExamCodingPanel({ lesson, step, attemptId, onUpdated, navigate }) {
-  const [code, setCode] = React.useState(lesson.initial_code || DEFAULT_PYTHON_CODE);
+  const [code, setCode] = React.useState(() => {
+    const saved = window.loadTaskCodeDraft?.(lesson?.public_id);
+    return saved != null ? saved : (lesson.initial_code || DEFAULT_PYTHON_CODE);
+  });
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState('');
   const [result, setResult] = React.useState(null);
   const answered = step?.answered;
   const passed = step?.is_correct;
 
+  const codeBaseline = React.useRef(code);
   React.useEffect(() => {
-    setCode(lesson.initial_code || DEFAULT_PYTHON_CODE);
+    const saved = window.loadTaskCodeDraft?.(lesson?.public_id);
+    const next = saved != null ? saved : (lesson.initial_code || DEFAULT_PYTHON_CODE);
+    codeBaseline.current = next;
+    setCode(next);
     setResult(null);
     setError('');
-  }, [lesson.public_id]);
+  }, [lesson.public_id, lesson.initial_code]);
+
+  React.useEffect(() => {
+    if (!lesson?.public_id || code === codeBaseline.current) return;
+    codeBaseline.current = code;
+    window.saveTaskCodeDraft?.(lesson.public_id, code);
+  }, [code, lesson?.public_id]);
 
   const submit = async () => {
     if (loading) return;
@@ -544,6 +557,7 @@ function ExamCodingPanel({ lesson, step, attemptId, onUpdated, navigate }) {
           items={lesson.attachments}
           navigate={navigate}
           lessonTitle={lesson.title}
+          lessonId={lesson.public_id}
           statement={[window.studentFacingText ? window.studentFacingText(lesson.description) : lesson.description, lesson.instructions].filter(Boolean).join('\n\n')}
           tests={lesson.test_cases}
         />
