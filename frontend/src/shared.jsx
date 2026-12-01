@@ -1340,10 +1340,11 @@ function loadDrawableImage(url) {
 
 function examImageRole(hint) {
   const raw = String(hint || '').toLowerCase().replace(/ё/g, 'е');
-  const file = raw.split('/').pop().split('?')[0].split('#')[0];
-  const blob = `${file} ${raw}`;
+  // Имя файла и адрес в хранилище разные: в адресе хеш, а «-exam» живёт в имени.
+  const files = raw.split(/[\s/]+/).map((part) => part.split('?')[0].split('#')[0]).filter(Boolean);
+  const blob = files.join(' ');
   // Уже один лист: схема и таблица нарисованы вместе.
-  if (/-exam\.[a-z0-9]+$/.test(file)) return 'sheet';
+  if (files.some((name) => /-exam\.[a-z0-9]+$/.test(name))) return 'sheet';
   const scheme = /(?:^|[^a-z])graph(?:[^a-z]|$)|(?:^|[^a-zа-я])(?:схема|граф)(?:[^a-zа-я]|$)/.test(blob);
   const table = /(?:^|[^a-z])table(?:[^a-z]|$)|таблиц/.test(blob);
   if (scheme && table) return 'sheet';
