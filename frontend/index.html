@@ -663,6 +663,37 @@
     line-height: 1.45;
   }
   .ege-sheet { margin: 1.35rem 0; width: 100%; }
+  .ege-sheet--wait { min-height: 180px; margin: 0; }
+  .exam-solution {
+    margin-top: 1.25rem;
+    padding: 0.75rem 0.9rem 0.85rem;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 0 0 1px rgba(11, 18, 38, 0.06);
+  }
+  .exam-solution h3 {
+    margin: 0 0 0.35rem;
+    font-size: 13px;
+    font-weight: 700;
+    color: rgba(11, 18, 38, 0.72);
+  }
+  .exam-solution > p,
+  .exam-solution .theory-content {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: rgba(11, 18, 38, 0.78);
+  }
+  .exam-solution .theory-content p,
+  .exam-solution .theory-content li { margin: 0.2rem 0; }
+  .exam-solution .theory-content ol,
+  .exam-solution .theory-content ul { margin: 0.25rem 0 0.25rem 1.1rem; padding: 0; }
+  .exam-solution .theory-content .theory-code { margin: 0.55rem 0 0; }
+  .exam-solution .theory-content .theory-code pre {
+    padding: 16px;
+    font-size: 13px;
+    line-height: 1.55;
+  }
   .ege-sheet__open {
     display: flex;
     flex-direction: row;
@@ -897,8 +928,8 @@
 <script src="whiteboard.bundle.js?v=20261120" defer></script>
 <!-- WHITEBOARD_ASSETS_END -->
 
-<script type="text/babel" src="src/shared.jsx?v=20261201a"></script>
-<script type="text/babel" src="src/theory-blocks.jsx?v=20261201a"></script>
+<script type="text/babel" src="src/shared.jsx?v=20261201b"></script>
+<script type="text/babel" src="src/theory-blocks.jsx?v=20261201b"></script>
 <script type="text/babel" src="src/code-editor.jsx?v=20261130b"></script>
 <script type="text/babel" src="src/landing.jsx"></script>
 <script type="text/babel" src="src/catalog.jsx"></script>
@@ -908,7 +939,7 @@
 <script type="text/babel" src="src/auth.jsx"></script>
 <script type="text/babel" src="src/course.jsx"></script>
 <script type="text/babel" src="src/exam.jsx"></script>
-<script type="text/babel" src="src/learn.jsx"></script>
+<script type="text/babel" src="src/learn.jsx?v=20261201b"></script>
 <script type="text/babel" src="src/content-editor.jsx"></script>
 <script type="text/babel" src="src/mentor.jsx"></script>
 <script type="text/babel" src="src/call.jsx"></script>
@@ -920,7 +951,7 @@
 <script type="text/babel" src="src/lessons.jsx"></script>
 <script type="text/babel" src="src/certificate.jsx"></script>
 <script type="text/babel" src="src/playground.jsx"></script>
-<script type="text/babel" src="src/whiteboard.jsx"></script>
+<script type="text/babel" src="src/whiteboard.jsx?v=20261201b"></script>
 <script type="text/babel" src="src/not-found.jsx"></script>
 <script type="text/babel" src="src/app.jsx"></script>
 </body>

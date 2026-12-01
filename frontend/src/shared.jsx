@@ -332,6 +332,46 @@ function studentFacingText(value) {
     .trim();
 }
 
+function isStudentCoaching(text) {
+  const value = String(text || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+  if (!value) return false;
+  if (/звездочк/.test(value)) return true;
+  if (/дорога есть|дороги нет/.test(value)) return true;
+  if (/личн[а-я]*\s+доск/.test(value)) return true;
+  if (/появ/.test(value) && /доск/.test(value)) return true;
+  if (/на доск/.test(value) && /(появ|попадет|откроется|перенес|положим)/.test(value)) return true;
+  return false;
+}
+
+function withoutCoachingSentences(text) {
+  const parts = String(text || '').split(/(?<=[.!?…])\s+|\n+/);
+  return parts
+    .map((part) => part.trim())
+    .filter((part) => part && !isStudentCoaching(part))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function dropStudentCoaching(value) {
+  const raw = String(value || '');
+  if (!raw.trim()) return '';
+  if (typeof document === 'undefined' || !/<[a-z!/]/i.test(raw)) return withoutCoachingSentences(raw);
+  const root = document.createElement('div');
+  root.innerHTML = raw;
+  [...root.querySelectorAll('p, li, figcaption, h2, h3, h4, blockquote')].forEach((node) => {
+    if (node.querySelector('p, li, pre, img, table, ul, ol, code')) return;
+    const next = withoutCoachingSentences(node.textContent || '');
+    if (!next) {
+      node.remove();
+      return;
+    }
+    const current = (node.textContent || '').replace(/\s+/g, ' ').trim();
+    if (next !== current) node.textContent = next;
+  });
+  return root.innerHTML;
+}
+
 function coursePaletteFromId(publicId) {
   const h = String(publicId || '').split('').reduce((s, c) => s + c.charCodeAt(0), 0);
   return COURSE_PALETTE[Math.abs(h) % COURSE_PALETTE.length];
@@ -1240,22 +1280,42 @@ async function fetchImageBlob(url) {
   }
 }
 
-function findReadyImage(url) {
-  if (typeof document === 'undefined' || !url) return null;
-  const img = [...document.images].find((node) => node.src === url || node.currentSrc === url);
-  if (!img || !img.complete || !img.naturalWidth) return null;
-  try {
-    if (new URL(img.src, window.location.href).origin !== window.location.origin) return null;
-  } catch (_) {
-    return null;
+function stripExamSvgText(svgText) {
+  if (typeof DOMParser === 'undefined') return svgText;
+  const doc = new DOMParser().parseFromString(svgText, 'image/svg+xml');
+  const svg = doc.documentElement;
+  if (!svg || String(svg.tagName || '').toLowerCase() !== 'svg') return svgText;
+  let cut = null;
+  [...svg.querySelectorAll('text')].forEach((node) => {
+    const value = (node.textContent || '').toLowerCase().replace(/ё/g, 'е');
+    if (!/звездочк|дорога есть|дороги нет/.test(value)) return;
+    const y = parseFloat(node.getAttribute('y') || '');
+    if (Number.isFinite(y) && (cut == null || y < cut)) cut = y;
+    node.remove();
+  });
+  if (cut != null && cut > 48) {
+    const nextH = Math.max(48, Math.round(cut - 10));
+    const box = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+    if (box.length === 4 && box[3] > nextH) {
+      svg.setAttribute('viewBox', `${box[0]} ${box[1]} ${box[2]} ${nextH}`);
+    }
+    if (svg.getAttribute('height')) svg.setAttribute('height', String(nextH));
   }
-  return { img, w: img.naturalWidth, h: img.naturalHeight };
+  return new XMLSerializer().serializeToString(svg);
+}
+
+async function cleanExamSvgBlob(blob) {
+  if (!blob) return blob;
+  const sniff = await blob.slice(0, 400).text();
+  const looksSvg = /<svg/i.test(sniff) || /svg/i.test(blob.type || '');
+  if (!looksSvg) return blob;
+  const text = await blob.text();
+  if (!/<svg[\s>]/i.test(text)) return blob;
+  return new Blob([stripExamSvgText(text)], { type: 'image/svg+xml' });
 }
 
 function loadDrawableImage(url) {
-  const ready = findReadyImage(url);
-  if (ready) return Promise.resolve(ready);
-  return fetchImageBlob(url).then((blob) => new Promise((resolve, reject) => {
+  return fetchImageBlob(url).then(cleanExamSvgBlob).then((blob) => new Promise((resolve, reject) => {
     const objectUrl = URL.createObjectURL(blob);
     const img = new Image();
     const timer = setTimeout(() => {
@@ -1391,25 +1451,36 @@ function ExamSheetPicture({ left, right, alt, onZoom }) {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [left, right]);
-  const picture = src ? (
-    <img src={src} alt={alt || 'Схема слева, таблица справа'} className="ege-sheet__picture" />
-  ) : (
-    <>
-      <img src={left} alt="" className="ege-sheet__draw" />
-      <img src={right} alt="" className="ege-sheet__table" />
-    </>
-  );
+  if (!src) return <figure className="ege-sheet ege-sheet--wait" aria-hidden="true" />;
   return (
     <figure className="ege-sheet">
       <button
         type="button"
         className="ege-sheet__open"
-        onClick={() => onZoom?.(src || left, alt || 'Схема и таблица')}
+        onClick={() => onZoom?.(src, alt || 'Схема и таблица')}
       >
-        {picture}
+        <img src={src} alt={alt || 'Схема слева, таблица справа'} className="ege-sheet__picture" />
       </button>
     </figure>
   );
+}
+
+async function openExamPictureOnBoard(navigate, { left, right, title } = {}) {
+  if (!left || !right || typeof navigate !== 'function') throw new Error('picture');
+  const objectUrl = await withTimeout(composeExamPicture(left, right), 8000);
+  try {
+    const blob = await fetch(objectUrl).then((response) => {
+      if (!response.ok) throw new Error('picture');
+      return response.blob();
+    });
+    const file = new File([blob], 'sxema.png', { type: 'image/png' });
+    const data = await withTimeout(uploadBoardAsset(file), 8000);
+    const url = mediaUrl(data?.url) || data?.url || '';
+    if (!url) throw new Error('no url');
+    openLessonImagesOnBoard(navigate, { urls: [url], title });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
 }
 
 function fitSheetImage(img, maxW) {
@@ -1652,7 +1723,7 @@ function LessonImageZoom({ src, alt, onClose }) {
   return tree;
 }
 
-function LessonAttachments({ items, navigate, lessonTitle, hideImages, statement, options, tests }) {
+function LessonAttachments({ items, navigate, lessonTitle, hideImages, statement, options, tests, plain }) {
   const [zoom, setZoom] = React.useState(null);
   const [fileBusy, setFileBusy] = React.useState('');
   const [sheetBusy, setSheetBusy] = React.useState(false);
@@ -1667,6 +1738,21 @@ function LessonAttachments({ items, navigate, lessonTitle, hideImages, statement
   const pairedAside = pair ? images.filter((row) => row !== pair.left && row !== pair.right) : images;
   const boardRows = pair ? [pair.left, pair.right, ...pairedAside] : images;
   const sendToBoard = async () => {
+    if (pair) {
+      setSheetBusy(true);
+      try {
+        await openExamPictureOnBoard(navigate, {
+          left: mediaUrl(pair.left.url) || pair.left.url,
+          right: mediaUrl(pair.right.url) || pair.right.url,
+          title: lessonTitle,
+        });
+      } catch (_) {
+        notifyUser('Доска не открылась', 'Не удалось собрать схему и таблицу в одну картинку.');
+      } finally {
+        setSheetBusy(false);
+      }
+      return;
+    }
     const urls = boardRows.map((row) => mediaUrl(row.url) || row.url).filter(Boolean);
     if (!urls.length) {
       notifyUser('Схема не открылась', 'У картинки нет адреса, поэтому доска не получила задание.');
@@ -1693,10 +1779,12 @@ function LessonAttachments({ items, navigate, lessonTitle, hideImages, statement
   return (
     <div className="mt-5 space-y-4">
       {images.length > 0 && (
-        <div className="rounded-2xl ring-1 ring-black/[0.06] bg-white p-3 sm:p-4">
-          <div className="text-xs font-semibold uppercase tracking-widest text-ink/50 mb-3">
-            Схема к заданию
-          </div>
+        <div className={plain ? 'mt-4' : 'rounded-2xl ring-1 ring-black/[0.06] bg-white p-3 sm:p-4'}>
+          {!plain && (
+            <div className="text-xs font-semibold uppercase tracking-widest text-ink/50 mb-3">
+              Схема к заданию
+            </div>
+          )}
           <div className="space-y-3">
             {pair ? (
               <ExamSheetPicture
@@ -1726,18 +1814,11 @@ function LessonAttachments({ items, navigate, lessonTitle, hideImages, statement
               type="button"
               disabled={sheetBusy}
               onClick={sendToBoard}
-              title="Переместить на доску схему, условие и связанные части"
+              title="На личную доску"
               className="mt-3 min-h-11 w-full sm:w-auto px-4 rounded-xl text-sm font-semibold text-violet-800 bg-violet-50 ring-1 ring-violet-200 hover:bg-violet-100 disabled:opacity-60"
             >
               {sheetBusy ? 'Собираем…' : 'На личную доску'}
             </button>
-          )}
-          {canBoard && (
-            <p className="mt-2 text-[12px] text-ink/45 leading-relaxed">
-              {statementText
-                ? 'На доску попадёт задание целиком: условие, схема и то, что к ним относится. Можно рисовать сверху. Это черновик, на оценку не влияет.'
-                : 'Картинка откроется на вашей доске. Можно рисовать сверху. Это черновик, на оценку не влияет.'}
-            </p>
           )}
           {!loggedIn && images.length > 0 && whiteboardFeatureEnabled() && (
             <p className="mt-2 text-[12px] text-ink/45">
@@ -2065,13 +2146,14 @@ function VideoExplanation({ video, title }) {
 const SOLUTION_FAIL_THRESHOLD = 3;
 
 function LessonInstructorNote({ text }) {
-  if (!text || !String(text).trim()) return null;
+  const clean = dropStudentCoaching(text || '');
+  if (!clean) return null;
   return (
     <div className="mt-5 p-4 rounded-xl bg-violet-50/80 border border-violet-100">
       <div className="text-[11px] font-semibold uppercase tracking-widest text-violet-600/80 mb-2">
         Заметка преподавателя
       </div>
-      <p className="text-[14px] text-ink/75 leading-relaxed whitespace-pre-wrap">{text}</p>
+      <p className="text-[14px] text-ink/75 leading-relaxed whitespace-pre-wrap">{clean}</p>
     </div>
   );
 }
@@ -2102,13 +2184,14 @@ function scrollToLessonReferenceSolution() {
   document.getElementById('lesson-reference-solution')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
-function ReferenceSolutionContent({ referenceSolution }) {
+function ReferenceSolutionContent({ referenceSolution, navigate }) {
   const hostRef = React.useRef(null);
+  const solutionText = dropStudentCoaching(referenceSolution?.text || '');
   React.useEffect(() => {
     if (hostRef.current && window.enhancePythonBlocks) {
-      window.enhancePythonBlocks(hostRef.current);
+      window.enhancePythonBlocks(hostRef.current, navigate);
     }
-  }, [referenceSolution?.text]);
+  }, [solutionText, navigate]);
   const hasText = !!(referenceSolution && referenceSolution.text);
   const hasVideoContent = !!(referenceSolution && (referenceSolution.video || referenceSolution.has_video || referenceSolution.video_requires_pro));
   if (!referenceSolution || (!hasText && !hasVideoContent)) {
@@ -2139,16 +2222,33 @@ function ReferenceSolutionContent({ referenceSolution }) {
         <div
           ref={hostRef}
           className={`theory-content text-ink/85 ${referenceSolution.video || referenceSolution.video_requires_pro ? 'mt-6' : ''}`}
-          dangerouslySetInnerHTML={{ __html: sanitizeHtml(referenceSolution.text) }}
+          dangerouslySetInnerHTML={{ __html: sanitizeHtml(solutionText) }}
         />
       )}
     </>
   );
 }
 
-function InlineReferenceSolution({ referenceSolution, unlocked, loggedIn, onLogin, wrongAttempts, sessionFails }) {
+function InlineReferenceSolution({ referenceSolution, unlocked, loggedIn, onLogin, wrongAttempts, sessionFails, compact, navigate }) {
   const fails = (wrongAttempts || 0) + (sessionFails || 0);
   const remaining = Math.max(0, SOLUTION_FAIL_THRESHOLD - fails);
+
+  if (compact) {
+    return (
+      <div id="lesson-reference-solution" className="exam-solution">
+        <h3>Эталонное решение</h3>
+        {unlocked && loggedIn ? (
+          <ReferenceSolutionContent referenceSolution={referenceSolution} navigate={navigate} />
+        ) : (
+          <p>
+            {!unlocked
+              ? `Откроется после правильного ответа${remaining > 0 ? ` или ещё ${remaining} ${pluralErrors(remaining)}` : ''}.`
+              : 'Войдите, чтобы посмотреть разбор.'}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   if (unlocked && loggedIn) {
     return (
@@ -2157,7 +2257,7 @@ function InlineReferenceSolution({ referenceSolution, unlocked, loggedIn, onLogi
           <I.Play className="w-4 h-4 text-violet-600"/>
           <h3 className="text-[14px] font-bold text-ink">Эталонное решение</h3>
         </div>
-        <ReferenceSolutionContent referenceSolution={referenceSolution} />
+        <ReferenceSolutionContent referenceSolution={referenceSolution} navigate={navigate} />
       </div>
     );
   }
@@ -3740,6 +3840,8 @@ Object.assign(window, {
   computeSolutionUnlocked,
   SOLUTION_FAIL_THRESHOLD,
   studentFacingText,
+  dropStudentCoaching,
+  InlineReferenceSolution,
   mapApiCourseToCard,
   mapApiCourseToCourse,
   mapApiModules,

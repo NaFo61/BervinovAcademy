@@ -271,6 +271,65 @@ function fitCamera(items, width, height) {
   };
 }
 
+function viewWorld(camera, width, height) {
+  const scale = camera && camera.scale ? camera.scale : 1;
+  const halfW = (width / 2) / scale;
+  const halfH = (height / 2) / scale;
+  const x = camera && Number.isFinite(camera.x) ? camera.x : 0;
+  const y = camera && Number.isFinite(camera.y) ? camera.y : 0;
+  return { minX: x - halfW, minY: y - halfH, maxX: x + halfW, maxY: y + halfH };
+}
+
+function boxesOverlap(a, b, gap) {
+  return a.minX < b.maxX + gap && a.maxX + gap > b.minX && a.minY < b.maxY + gap && a.maxY + gap > b.minY;
+}
+
+function emptySpot(items, w, h, camera, viewWidth, viewHeight) {
+  const gap = 32;
+  const view = viewWorld(camera, viewWidth || 800, viewHeight || 600);
+  const boxes = (items || []).map((item) => itemBounds(item)).filter(Boolean);
+  const free = (x, y) => {
+    const mine = { minX: x, minY: y, maxX: x + w, maxY: y + h };
+    return !boxes.some((box) => boxesOverlap(mine, box, gap));
+  };
+  const inside = (x, y) => (
+    x >= view.minX + 12
+    && y >= view.minY + 12
+    && x + w <= view.maxX - 12
+    && y + h <= view.maxY - 12
+  );
+  const center = {
+    x: (view.minX + view.maxX) / 2 - w / 2,
+    y: (view.minY + view.maxY) / 2 - h / 2,
+  };
+  if (free(center.x, center.y) && inside(center.x, center.y)) return center;
+  const step = 56;
+  for (let y = view.minY + 16; y + h <= view.maxY - 16; y += step) {
+    for (let x = view.minX + 16; x + w <= view.maxX - 16; x += step) {
+      if (free(x, y)) return { x, y };
+    }
+  }
+  const all = contentBox(items);
+  if (all) return { x: all.maxX + gap, y: all.minY };
+  return center;
+}
+
+function panToFit(camera, spot, w, h, viewWidth, viewHeight) {
+  const next = {
+    x: camera && Number.isFinite(camera.x) ? camera.x : 0,
+    y: camera && Number.isFinite(camera.y) ? camera.y : 0,
+    scale: camera && camera.scale ? camera.scale : 1,
+  };
+  const view = viewWorld(next, viewWidth, viewHeight);
+  if (spot.x < view.minX + 16) next.x -= (view.minX + 16) - spot.x;
+  if (spot.x + w > view.maxX - 16) next.x += (spot.x + w) - (view.maxX - 16);
+  if (spot.y < view.minY + 16) next.y -= (view.minY + 16) - spot.y;
+  if (spot.y + h > view.maxY - 16) next.y += (spot.y + h) - (view.maxY - 16);
+  next.x = clampWorld(next.x);
+  next.y = clampWorld(next.y);
+  return next;
+}
+
 function fittedSize(size) {
   const w0 = size && size.w ? size.w : 320;
   const h0 = size && size.h ? size.h : 240;
@@ -1249,15 +1308,35 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
           const title = pendingImport.title
             ? `Картинка с задания «${pendingImport.title}».`
             : 'Картинка задания на доске.';
-          let x = 24;
+          await new Promise((resolve) => {
+            window.requestAnimationFrame(() => window.requestAnimationFrame(resolve));
+          });
           let placed = 0;
           const failed = [];
           for (const src of pendingImport.urls) {
-            const ok = await placeImage(src, x, 24);
-            if (ok) {
-              placed += 1;
-              x += 520;
-            } else failed.push(src);
+            const size = await loadImageSize(src);
+            if (!size) {
+              failed.push(src);
+              continue;
+            }
+            const fitted = fittedSize(size);
+            const canvas = canvasRef.current;
+            const view = canvas ? viewOf(canvas).rect : { width: 1000, height: 700 };
+            const spot = emptySpot(
+              docRef.current.items,
+              fitted.w,
+              fitted.h,
+              cameraRef.current,
+              view.width,
+              view.height,
+            );
+            const shown = panToFit(cameraRef.current, spot, fitted.w, fitted.h, view.width, view.height);
+            if (shown.x !== cameraRef.current.x || shown.y !== cameraRef.current.y) {
+              cameraRef.current = shown;
+            }
+            const ok = await placeImage(src, spot.x, spot.y);
+            if (ok) placed += 1;
+            else failed.push(src);
           }
           if (!cancelled && placed) setNotice(`${title} Рисуйте поверх.`);
           if (!cancelled && failed.length) setSideImages(failed);

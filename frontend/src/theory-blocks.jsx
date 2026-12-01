@@ -71,9 +71,10 @@ function htmlHasVisibleContent(html) {
 
 function readTheoryHtml(html) {
   const clean = window.sanitizeHtml ? window.sanitizeHtml(html || '') : String(html || '');
-  if (typeof document === 'undefined') return { html: clean, images: [] };
+  const readable = window.dropStudentCoaching ? window.dropStudentCoaching(clean) : clean;
+  if (typeof document === 'undefined') return { html: readable, images: [] };
   const template = document.createElement('template');
-  template.innerHTML = clean;
+  template.innerHTML = readable;
   if (window.mergeExamSheets) window.mergeExamSheets(template.content);
   const holder = document.createElement('div');
   holder.append(...template.content.childNodes);
@@ -188,16 +189,11 @@ function BoardButton({ urls, title, navigate, statement, files }) {
         type="button"
         disabled={busy}
         onClick={send}
-        title="Переместить на доску схему, текст урока и связанные части"
+        title="На личную доску"
         className="mt-3 min-h-11 px-4 rounded-xl text-sm font-semibold text-violet-800 bg-violet-50 ring-1 ring-violet-200 hover:bg-violet-100 disabled:opacity-60"
       >
         {busy ? 'Собираем…' : 'На личную доску'}
       </button>
-      <p className="mt-2 text-[12px] text-ink/45 leading-relaxed">
-        {text
-          ? 'На доску попадут текст урока и схемы вместе. Можно рисовать сверху. Это черновик, на оценку не влияет.'
-          : 'Картинка откроется на вашей доске. Можно рисовать сверху. Это черновик, на оценку не влияет.'}
-      </p>
     </div>
   );
 }

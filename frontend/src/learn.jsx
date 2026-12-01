@@ -159,12 +159,14 @@ function moduleLessonsFlat(mod) {
 }
 
 function visibleText(value) {
-  if (window.studentFacingText) return window.studentFacingText(value);
-  return String(value || '')
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/\bcontent-pack\s*:\s*[a-z0-9_-]+/gi, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const plain = window.studentFacingText
+    ? window.studentFacingText(value)
+    : String(value || '')
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/\bcontent-pack\s*:\s*[a-z0-9_-]+/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  return window.dropStudentCoaching ? window.dropStudentCoaching(plain) : plain;
 }
 
 function ruPieces(n, one, few, many) {
@@ -1595,16 +1597,32 @@ function ShortAnswerLesson({
     onRefreshLesson?.();
   }, [solutionUnlocked, loggedIn, lesson.public_id, lesson.reference_solution, onRefreshLesson]);
 
+  const examSheet = window.pairExamImages
+    ? window.pairExamImages(lesson.attachments || [], lesson.question_text || '')
+    : null;
+  const taskText = visibleText(lesson.question_text);
+  const taskCard = taskText ? (
+    <div className="mt-6 p-6 bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-soft">
+      <p className="text-[14px] text-ink/80 leading-relaxed">{taskText}</p>
+    </div>
+  ) : null;
+
   return (
     <div>
       <LessonHeader type="short_answer" title={lesson.title} label="Краткий ответ"/>
+      {examSheet ? taskCard : null}
       {window.LessonAttachments && (
-        <window.LessonAttachments items={lesson.attachments} navigate={navigate} lessonTitle={lesson.title} statement={lesson.question_text} options={lesson.answer_options} />
+        <window.LessonAttachments
+          items={lesson.attachments}
+          navigate={navigate}
+          lessonTitle={lesson.title}
+          statement={lesson.question_text}
+          options={lesson.answer_options}
+          plain={!!examSheet}
+        />
       )}
 
-      <div className="mt-6 p-6 bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-soft">
-        <p className="text-[14px] text-ink/80 leading-relaxed">{visibleText(lesson.question_text)}</p>
-      </div>
+      {examSheet ? null : taskCard}
 
       <window.LessonInstructorNote text={lesson.comment} />
 
@@ -1657,11 +1675,24 @@ function ShortAnswerLesson({
         />
       )}
 
+      {examSheet && window.hasReferenceSolutionMaterial(lesson) && window.InlineReferenceSolution && (
+        <window.InlineReferenceSolution
+          compact
+          navigate={navigate}
+          referenceSolution={lesson.reference_solution}
+          unlocked={solutionUnlocked}
+          loggedIn={loggedIn}
+          onLogin={onLogin}
+          wrongAttempts={lesson.wrong_attempts}
+          sessionFails={effectiveFails}
+        />
+      )}
+
       <window.LessonDiscussionSection
         lessonKind="short_answer"
         lessonId={lesson.public_id}
         onLogin={onLogin}
-        showReferenceSolution={window.hasReferenceSolutionMaterial(lesson)}
+        showReferenceSolution={!examSheet && window.hasReferenceSolutionMaterial(lesson)}
         referenceSolution={lesson.reference_solution}
         solutionUnlocked={solutionUnlocked}
         wrongAttempts={lesson.wrong_attempts}
