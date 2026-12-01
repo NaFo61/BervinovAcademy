@@ -1,0 +1,43 @@
+/* Узкий рельс Unfold на остальных страницах админки.
+   На обзоре свой рельс, этот блок его не трогает. */
+
+@media (min-width: 1200px) {
+  body:not(.ba-workspace) #page > .relative.z-50 > div,
+  body:not(.ba-workspace) #nav-sidebar {
+    width: 72px !important;
+    transition: width 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  body:not(.ba-workspace) #page > .relative.z-50:hover > div,
+  body:not(.ba-workspace) #page > .relative.z-50:focus-within > div,
+  body:not(.ba-workspace) #page > .relative.z-50:hover #nav-sidebar,
+  body:not(.ba-workspace) #page > .relative.z-50:focus-within #nav-sidebar {
+    width: 288px !important;
+  }
+
+  body:not(.ba-workspace) #nav-sidebar a span.text-sm,
+  body:not(.ba-workspace) #nav-sidebar h2,
+  body:not(.ba-workspace) #nav-sidebar form {
+    opacity: 0;
+    max-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  body:not(.ba-workspace) #page > .relative.z-50:hover #nav-sidebar a span.text-sm,
+  body:not(.ba-workspace) #page > .relative.z-50:focus-within #nav-sidebar a span.text-sm,
+  body:not(.ba-workspace) #page > .relative.z-50:hover #nav-sidebar h2,
+  body:not(.ba-workspace) #page > .relative.z-50:focus-within #nav-sidebar h2,
+  body:not(.ba-workspace) #page > .relative.z-50:hover #nav-sidebar form,
+  body:not(.ba-workspace) #page > .relative.z-50:focus-within #nav-sidebar form {
+    opacity: 1;
+    max-width: 220px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body:not(.ba-workspace) #nav-sidebar,
+  body:not(.ba-workspace) #page > .relative.z-50 > div {
+    transition: none !important;
+  }
+}

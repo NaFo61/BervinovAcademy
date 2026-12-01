@@ -68,7 +68,8 @@ UNFOLD = {
     },
     "SITE_URL": "/",
     "STYLES": [
-        lambda request: static("admin/css/index.css"),
+        lambda request: static("admin/css/workspace.css"),
+        lambda request: static("admin/css/rail.css"),
     ],
     "COLORS": {
         "primary": {
@@ -88,9 +89,14 @@ UNFOLD = {
                 "collapsible": False,
                 "items": [
                     {
-                        "title": _("Дашборд"),
+                        "title": _("Обзор"),
                         "icon": "dashboard",
                         "link": reverse_lazy("admin:index"),
+                    },
+                    {
+                        "title": _("Занятия и финансы"),
+                        "icon": "payments",
+                        "link": "/admin/?view=finance",
                     },
                     {
                         "title": _("Созвоны"),
