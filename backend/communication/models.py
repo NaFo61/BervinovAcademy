@@ -292,6 +292,7 @@ class UserNotification(UUIDPublicIdMixin, models.Model):
         MENTOR_MESSAGE = "mentor_message", _("Сообщение от ментора")
         STUDY_REMINDER = "study_reminder", _("Напоминание об учёбе")
         STREAK_REMINDER = "streak_reminder", _("Streak под угрозой")
+        TASK_ASSIGNED = "task_assigned", _("Задание от преподавателя")
 
     user = models.ForeignKey(
         User,
@@ -306,6 +307,11 @@ class UserNotification(UUIDPublicIdMixin, models.Model):
     )
     title = models.CharField(max_length=255, verbose_name=_("Заголовок"))
     body = models.TextField(blank=True, verbose_name=_("Текст"))
+    action_path = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name=_("Куда открыть на сайте"),
+    )
     conference = models.ForeignKey(
         Conference,
         on_delete=models.CASCADE,

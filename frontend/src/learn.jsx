@@ -449,6 +449,7 @@ function LearnPage({ navigate, hashParams }) {
   const lessonParam = hashParams?.get('lesson') || null;
   const examParam   = hashParams?.get('exam') || null;
   const stepParam   = hashParams?.get('step') || null;
+  const givenParam  = hashParams?.get('given') || '';
   const ExamContent = window.ExamContent;
   const parsedLesson = (window.parseLessonParam || function (p) {
     const i = p ? p.indexOf('-') : -1;
@@ -544,7 +545,7 @@ function LearnPage({ navigate, hashParams }) {
   // ── redirect to first tile ──
   React.useEffect(() => {
     if (courseState !== 'ok') return;
-    if (examParam) return;
+    if (examParam || givenParam) return;
 
     // If module is set but lesson isn't: open first tile in module (or stay on module stub)
     if (moduleParam && !lessonId) {
@@ -577,7 +578,7 @@ function LearnPage({ navigate, hashParams }) {
         navigate(Routes.LEARN, { course: courseId, exam: firstItem.data.public_id });
       }
     }
-  }, [courseState, allLessons, lessonId, moduleParam, examParam, courseId, courseData, contentOutline, navigate]);
+  }, [courseState, allLessons, lessonId, moduleParam, examParam, givenParam, courseId, courseData, contentOutline, navigate]);
 
   // ── current index in flat list ──
   const currentIdx = React.useMemo(() => {
@@ -921,6 +922,16 @@ function LearnPage({ navigate, hashParams }) {
         </div>
 
         <div className="flex-1 overflow-y-auto scrollbar-thin py-1">
+          {window.GivenTaskList && (
+            <window.GivenTaskList
+              courseId={courseId}
+              activeId={givenParam}
+              onOpen={(id) => {
+                navigate(Routes.LEARN, { course: courseId, given: id });
+                setSidebarOpen(false);
+              }}
+            />
+          )}
           {((courseData && courseData.modules) || []).map((mod) => {
             const groups = lessonGroupsOf(mod);
             return (
@@ -988,7 +999,9 @@ function LearnPage({ navigate, hashParams }) {
 
           {/* breadcrumb */}
           <div className="flex-1 min-w-0">
-            {inExamMode && currentExam ? (
+            {givenParam ? (
+              <div className="text-[13px] font-medium text-ink/80">Мне задали</div>
+            ) : inExamMode && currentExam ? (
               <div className="flex items-center gap-1.5 text-[13px] min-w-0">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 shrink-0">КР</span>
                 <I.ChevronRight className="w-3 h-3 text-ink/30 shrink-0"/>
@@ -1004,7 +1017,7 @@ function LearnPage({ navigate, hashParams }) {
           </div>
 
           {/* counter */}
-          {!inExamMode && totalLessons > 0 && (
+          {!inExamMode && !givenParam && totalLessons > 0 && (
             <div className="text-[11px] text-ink/40 shrink-0 font-mono">
               {currentIdx + 1} / {totalLessons}
             </div>
@@ -1012,8 +1025,10 @@ function LearnPage({ navigate, hashParams }) {
         </div>
 
         {/* lesson / exam area */}
-        <div className={`flex-1 min-h-0 ${inExamMode ? 'overflow-hidden flex flex-col' : 'overflow-y-auto scrollbar-thin'}`}>
-          {inExamMode && ExamContent ? (
+        <div className={`flex-1 min-h-0 ${inExamMode && !givenParam ? 'overflow-hidden flex flex-col' : 'overflow-y-auto scrollbar-thin'}`}>
+          {givenParam && window.GivenTaskView ? (
+            <window.GivenTaskView assignmentId={givenParam} />
+          ) : inExamMode && ExamContent ? (
             <ExamContent
               courseId={courseId}
               examId={examParam}

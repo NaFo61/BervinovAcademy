@@ -3001,6 +3001,32 @@ function NotificationBell({ navigate }) {
                       </button>
                     </div>
                   )}
+                  {note.kind === 'task_assigned' && note.action_path && (
+                    <div className="mt-2">
+                      <button type="button" onClick={async () => {
+                        try {
+                          await fetchApiJson(
+                            `/api/communication/notifications/${encodeURIComponent(note.public_id)}/read/`,
+                            { method: 'POST', auth: true },
+                          );
+                        } catch (_) { /* ignore */ }
+                        setOpen(false);
+                        const raw = String(note.action_path);
+                        const q = raw.indexOf('?');
+                        const route = raw.slice(raw.charAt(0) === '/' ? 1 : 0, q === -1 ? undefined : q).split('/')[0];
+                        const params = {};
+                        if (q !== -1) {
+                          new URLSearchParams(raw.slice(q + 1)).forEach((value, key) => {
+                            params[key] = value;
+                          });
+                        }
+                        if (route) navigate(route, params);
+                      }}
+                        className="h-8 px-3 rounded-lg btn-grad text-white text-xs font-semibold">
+                        Открыть
+                      </button>
+                    </div>
+                  )}
                   {(note.kind === 'mentor_message' || note.kind === 'study_reminder' || note.kind === 'streak_reminder') && (
                     <div className="mt-2 flex gap-2">
                       <button type="button" onClick={() => {

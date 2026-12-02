@@ -1125,3 +1125,134 @@ class LessonAttachment(UUIDPublicIdMixin, models.Model):
 
     def __str__(self):
         return self.original_name or f"Attachment {self.public_id}"
+
+
+class TaskArchiveItem(UUIDPublicIdMixin, models.Model):
+    """Карточка полки заданий: номер, прототип и короткий заголовок."""
+
+    course = models.ForeignKey(
+        Course,
+        on_delete=models.CASCADE,
+        related_name="task_archive_items",
+        verbose_name=_("Курс"),
+    )
+    task_number = models.PositiveIntegerField(
+        validators=[MinValueValidator(1)],
+        verbose_name=_("Номер задания"),
+    )
+    prototype_name = models.CharField(
+        max_length=80,
+        verbose_name=_("Прототип"),
+    )
+    short_title = models.CharField(
+        max_length=200,
+        verbose_name=_("Короткое название"),
+    )
+    body = models.TextField(
+        blank=True,
+        verbose_name=_("Текст задания"),
+    )
+    answer_key = models.TextField(
+        blank=True,
+        verbose_name=_("Ответ для преподавателя"),
+    )
+    source_kind = models.CharField(
+        max_length=20,
+        blank=True,
+        verbose_name=_("Откуда взято"),
+    )
+    source_public_id = models.UUIDField(
+        null=True,
+        blank=True,
+        verbose_name=_("Задание курса"),
+    )
+    order_index = models.PositiveIntegerField(
+        default=1,
+        verbose_name=_("Порядок на полке"),
+    )
+    created_at = models.DateTimeField(
+        auto_now_add=True, verbose_name=_("Создано")
+    )
+    updated_at = models.DateTimeField(
+        auto_now=True, verbose_name=_("Обновлено")
+    )
+
+    class Meta:
+        verbose_name = _("Карточка архива")
+        verbose_name_plural = _("Архив заданий")
+        ordering = ("task_number", "prototype_name", "order_index", "id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("course", "source_kind", "source_public_id"),
+                condition=models.Q(source_public_id__isnull=False),
+                name="content_archive_source_uniq",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.task_number} задание {self.prototype_name}"
+
+
+class StudentTaskAssignment(UUIDPublicIdMixin, models.Model):
+    """Задание ученику. Пока не сдано — читается живая карточка архива."""
+
+    class Status(models.TextChoices):
+        OPEN = "open", _("Ещё не сдано")
+        SUBMITTED = "submitted", _("Сдано")
+
+    item = models.ForeignKey(
+        TaskArchiveItem,
+        on_delete=models.PROTECT,
+        related_name="assignments",
+        verbose_name=_("Карточка архива"),
+    )
+    course = models.ForeignKey(
+        Course,
+        on_delete=models.CASCADE,
+        related_name="task_assignments",
+        verbose_name=_("Курс"),
+    )
+    student = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="given_tasks",
+        verbose_name=_("Ученик"),
+    )
+    assigned_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="assigned_tasks",
+        verbose_name=_("Кто задал"),
+    )
+    status = models.CharField(
+        max_length=16,
+        choices=Status.choices,
+        default=Status.OPEN,
+        verbose_name=_("Статус"),
+    )
+    answer = models.TextField(blank=True, verbose_name=_("Ответ ученика"))
+    snapshot = models.JSONField(
+        null=True,
+        blank=True,
+        verbose_name=_("Снимок на момент сдачи"),
+    )
+    submitted_at = models.DateTimeField(
+        null=True, blank=True, verbose_name=_("Сдано")
+    )
+    created_at = models.DateTimeField(
+        auto_now_add=True, verbose_name=_("Задано")
+    )
+
+    class Meta:
+        verbose_name = _("Заданное задание")
+        verbose_name_plural = _("Заданные задания")
+        ordering = ("-created_at",)
+        indexes = [
+            models.Index(fields=["student", "status", "-created_at"]),
+            models.Index(fields=["course", "-created_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.student_id} ← {self.item_id}"

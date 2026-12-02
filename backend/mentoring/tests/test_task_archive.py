@@ -1,0 +1,244 @@
+"""Архив заданий: полка, выдача нескольким ученикам, снимок ответа."""
+
+import pytest
+from rest_framework.test import APIClient
+
+from communication.models import UserNotification
+from content.models import LessonShortAnswer, LessonTheory
+from content.task_archive import ensure_course_archive, shelf_label
+from education.models import Enrollment
+from users.models import User
+
+
+def _student(email, phone, first_name):
+    return User.objects.create_user(
+        email=email,
+        phone=phone,
+        password="password",
+        first_name=first_name,
+        last_name="Ученик",
+        role="student",
+    )
+
+
+def _enroll(user, course):
+    return Enrollment.objects.create(user=user, course=course)
+
+
+@pytest.fixture
+def graph_lessons(module):
+    LessonTheory.objects.create(
+        module=module,
+        title="1.2 Теория. Зеркальное задание",
+        content="<p>Зеркало</p>",
+        order_index=1,
+    )
+    LessonTheory.objects.create(
+        module=module,
+        title="1.1 Теория. Обычное задание",
+        content="<p>Обычное</p>",
+        order_index=2,
+    )
+    mirror = LessonShortAnswer.objects.create(
+        module=module,
+        title="1.2 Вопрос 1",
+        question_text="Сколько дорог у зеркала?",
+        correct_answer="4",
+        order_index=3,
+    )
+    plain = LessonShortAnswer.objects.create(
+        module=module,
+        title="1.1 Вопрос 1",
+        question_text="Обычный вопрос",
+        correct_answer="2",
+        order_index=4,
+    )
+    return mirror, plain
+
+
+@pytest.fixture
+def classmates(course, student_user):
+    second = _student("second-archive@academy.com", "+79007000002", "Второй")
+    third = _student("third-archive@academy.com", "+79007000003", "Третий")
+    _enroll(student_user, course)
+    _enroll(second, course)
+    _enroll(third, course)
+    return student_user, second, third
+
+
+def _client(user):
+    client = APIClient()
+    client.force_authenticate(user=user)
+    return client
+
+
+@pytest.mark.django_db
+def test_archive_lists_course_tasks_and_keeps_edits(course, graph_lessons):
+    created = ensure_course_archive(course)
+    assert created == 2
+    assert ensure_course_archive(course) == 0
+    mirror = course.task_archive_items.get(prototype_name="зеркалка")
+    assert mirror.short_title == "Вопрос 1"
+    assert mirror.body == "Сколько дорог у зеркала?"
+    assert shelf_label(mirror.task_number, mirror.prototype_name) == (
+        "1 задание зеркалка"
+    )
+    plain = course.task_archive_items.get(prototype_name="Обычное задание")
+    assert plain.task_number == 1
+    mirror.body = "Новый текст зеркалки"
+    mirror.save(update_fields=["body"])
+    ensure_course_archive(course)
+    mirror.refresh_from_db()
+    assert mirror.body == "Новый текст зеркалки"
+
+
+@pytest.mark.django_db
+def test_assign_two_students_and_freeze_submitted_attempt(
+    course, mentor_user, graph_lessons, classmates
+):
+    first, second, third = classmates
+    mentor = _client(mentor_user)
+    archive_url = f"/api/mentoring/courses/{course.public_id}/task-archive/"
+    listed = mentor.get(archive_url)
+    assert listed.status_code == 200
+    mirror = next(
+        row for row in listed.json() if row["prototype_name"] == "зеркалка"
+    )
+    assert mirror["shelf_label"] == "1 задание зеркалка"
+
+    denied = _client(first).get(archive_url)
+    assert denied.status_code == 403
+
+    edited = mentor.patch(
+        f"{archive_url}{mirror['public_id']}/",
+        {"body": "Текст до сдачи"},
+        format="json",
+    )
+    assert edited.status_code == 200
+    assert edited.json()["body"] == "Текст до сдачи"
+
+    one = mentor.post(
+        f"{archive_url}assign/",
+        {
+            "item_public_id": mirror["public_id"],
+            "student_public_ids": [str(first.public_id)],
+        },
+        format="json",
+    )
+    assert one.status_code == 400
+
+    everyone = mentor.post(
+        f"{archive_url}assign/",
+        {
+            "item_public_id": mirror["public_id"],
+            "student_public_ids": [
+                str(first.public_id),
+                str(second.public_id),
+                str(third.public_id),
+            ],
+        },
+        format="json",
+    )
+    assert everyone.status_code == 400
+
+    assigned = mentor.post(
+        f"{archive_url}assign/",
+        {
+            "item_public_id": mirror["public_id"],
+            "student_public_ids": [
+                str(first.public_id),
+                str(second.public_id),
+            ],
+        },
+        format="json",
+    )
+    assert assigned.status_code == 201
+    assert assigned.json()["created"] == 2
+    notes = UserNotification.objects.filter(
+        kind=UserNotification.Kind.TASK_ASSIGNED
+    )
+    assert notes.count() == 2
+    assert set(notes.values_list("user_id", flat=True)) == {
+        first.id,
+        second.id,
+    }
+    assert all(note.action_path.startswith("/learn?") for note in notes)
+    assert "given=" in notes.first().action_path
+
+    given = _client(first).get(
+        f"/api/mentoring/given-tasks/?course={course.public_id}"
+    )
+    assert given.status_code == 200
+    assert len(given.json()) == 1
+    assert given.json()[0]["shelf_label"] == "1 задание зеркалка"
+    assert given.json()[0]["body"] == "Текст до сдачи"
+    assignment_id = given.json()[0]["public_id"]
+
+    hidden = _client(third).get(f"/api/mentoring/given-tasks/{assignment_id}/")
+    assert hidden.status_code == 404
+
+    mentor.patch(
+        f"{archive_url}{mirror['public_id']}/",
+        {"body": "Текст после правки"},
+        format="json",
+    )
+    open_detail = _client(second).get(
+        f"/api/mentoring/given-tasks/{_open_id(second)}/"
+    )
+    assert open_detail.status_code == 200
+    assert open_detail.json()["body"] == "Текст после правки"
+
+    submitted = _client(first).post(
+        f"/api/mentoring/given-tasks/{assignment_id}/submit/",
+        {"answer": "4"},
+        format="json",
+    )
+    assert submitted.status_code == 200
+    assert submitted.json()["status"] == "submitted"
+    assert submitted.json()["body"] == "Текст после правки"
+
+    mentor.patch(
+        f"{archive_url}{mirror['public_id']}/",
+        {"body": "Уже после сдачи"},
+        format="json",
+    )
+    frozen = _client(first).get(f"/api/mentoring/given-tasks/{assignment_id}/")
+    assert frozen.json()["body"] == "Текст после правки"
+    assert frozen.json()["answer"] == "4"
+    still_open = _client(second).get(
+        f"/api/mentoring/given-tasks/{_open_id(second)}/"
+    )
+    assert still_open.json()["body"] == "Уже после сдачи"
+
+    again = _client(first).post(
+        f"/api/mentoring/given-tasks/{assignment_id}/submit/",
+        {"answer": "9"},
+        format="json",
+    )
+    assert again.status_code == 400
+
+
+def _open_id(student):
+    from content.models import StudentTaskAssignment
+
+    return str(StudentTaskAssignment.objects.get(student=student).public_id)
+
+
+@pytest.mark.django_db
+def test_teacher_can_add_archive_card(course, mentor_user):
+    client = _client(mentor_user)
+    url = f"/api/mentoring/courses/{course.public_id}/task-archive/"
+    created = client.post(
+        url,
+        {
+            "task_number": 1,
+            "prototype_name": "зеркалка",
+            "short_title": "Своя карточка",
+            "body": "Условие",
+            "answer_key": "7",
+        },
+        format="json",
+    )
+    assert created.status_code == 201
+    assert created.json()["shelf_label"] == "1 задание зеркалка"
+    assert created.json()["answer_key"] == "7"

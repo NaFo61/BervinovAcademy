@@ -14,6 +14,14 @@ from content.editor_views import (
     TechnologyListEditorView,
 )
 
+from .task_views import (
+    CourseTaskArchiveItemView,
+    CourseTaskArchiveView,
+    CourseTaskAssignView,
+    GivenTaskDetailView,
+    GivenTaskSubmitView,
+    GivenTasksView,
+)
 from .views import (
     AssignableMentorsView,
     AssignStudentMentorView,
@@ -51,6 +59,37 @@ urlpatterns = [
         "mentoring/courses/<uuid:course_public_id>/students/",
         MentorCourseStudentsView.as_view(),
         name="course-students",
+    ),
+    path(
+        "mentoring/courses/<uuid:course_public_id>/task-archive/",
+        CourseTaskArchiveView.as_view(),
+        name="task-archive",
+    ),
+    path(
+        "mentoring/courses/<uuid:course_public_id>/task-archive/assign/",
+        CourseTaskAssignView.as_view(),
+        name="task-archive-assign",
+    ),
+    path(
+        "mentoring/courses/<uuid:course_public_id>/task-archive/"
+        "<uuid:item_public_id>/",
+        CourseTaskArchiveItemView.as_view(),
+        name="task-archive-item",
+    ),
+    path(
+        "mentoring/given-tasks/",
+        GivenTasksView.as_view(),
+        name="given-tasks",
+    ),
+    path(
+        "mentoring/given-tasks/<uuid:public_id>/",
+        GivenTaskDetailView.as_view(),
+        name="given-task-detail",
+    ),
+    path(
+        "mentoring/given-tasks/<uuid:public_id>/submit/",
+        GivenTaskSubmitView.as_view(),
+        name="given-task-submit",
     ),
     path(
         "mentoring/challenges/<uuid:challenge_public_id>/",

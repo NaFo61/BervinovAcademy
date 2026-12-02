@@ -239,6 +239,7 @@ class UserNotificationSerializer(serializers.ModelSerializer):
             "kind",
             "title",
             "body",
+            "action_path",
             "conference",
             "read_at",
             "dismissed_at",

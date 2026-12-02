@@ -145,7 +145,7 @@ function personMark(person) {
 
 function MentorPage({ navigate, hashParams }) {
   const tabFromUrl = hashParams && hashParams.get ? hashParams.get('tab') : '';
-  const knownTabs = ['courses', 'lessons', 'editor', 'students', 'code', 'quiz', 'exams', 'calls'];
+  const knownTabs = ['courses', 'lessons', 'editor', 'students', 'code', 'quiz', 'exams', 'calls', 'archive', 'generate'];
   const [accessState, setAccessState] = React.useState('checking');
   const [tab, setTab] = React.useState(knownTabs.includes(tabFromUrl) ? tabFromUrl : 'courses');
   const [courses, setCourses] = React.useState([]);
@@ -467,7 +467,7 @@ function MentorPage({ navigate, hashParams }) {
         />
 
         <div className="flex flex-wrap gap-2">
-          {['courses', 'lessons', 'editor', 'students', 'code', 'quiz', 'exams', 'calls'].map((id) => (
+          {['courses', 'lessons', 'editor', 'archive', 'generate', 'students', 'code', 'quiz', 'exams', 'calls'].map((id) => (
             <button key={id} type="button" onClick={() => setTab(id)}
               className={`h-10 px-4 rounded-xl text-sm font-semibold transition-colors ${
                 tab === id ? 'grad-bg text-white shadow-soft' : 'bg-white ring-1 ring-black/[0.06] text-ink/70'
@@ -475,6 +475,8 @@ function MentorPage({ navigate, hashParams }) {
               {id === 'courses' && 'Курсы'}
               {id === 'lessons' && 'Занятия'}
               {id === 'editor' && 'Редактор'}
+              {id === 'archive' && 'Архив заданий'}
+              {id === 'generate' && 'Сгенерировать задание'}
               {id === 'students' && 'Ученики'}
               {id === 'code' && 'Код'}
               {id === 'quiz' && 'Тесты'}
@@ -515,6 +517,18 @@ function MentorPage({ navigate, hashParams }) {
           <div className="py-16 text-center text-ink/50 text-sm">Загрузка…</div>
         ) : tab === 'lessons' ? (
           <window.MentorLessonsPanel isAdmin={isAdmin} mentors={assignableMentors} />
+        ) : tab === 'archive' ? (
+          selectedCourse && window.TaskArchiveShelf ? (
+            <window.TaskArchiveShelf courseId={selectedCourse} />
+          ) : (
+            <div className="py-16 text-center text-ink/50 text-sm">Сначала выберите курс.</div>
+          )
+        ) : tab === 'generate' ? (
+          selectedCourse && window.TaskGeneratePanel ? (
+            <window.TaskGeneratePanel courseId={selectedCourse} />
+          ) : (
+            <div className="py-16 text-center text-ink/50 text-sm">Сначала выберите курс.</div>
+          )
         ) : tab === 'editor' ? (
           selectedCourse ? (
             <window.ContentEditorPanel
