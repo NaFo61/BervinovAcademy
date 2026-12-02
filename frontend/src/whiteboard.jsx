@@ -538,6 +538,12 @@ function resizedItems(origins, bounds, handle, pointer) {
   return list.map((origin) => scaleItem(origin, ax, ay, sx, sy, movingX, movingY));
 }
 
+function loadableImageSrc(src) {
+  if (!src || typeof src !== 'string') return '';
+  if (window.mediaUrl) return window.mediaUrl(src) || src;
+  return src;
+}
+
 function loadImageSize(src) {
   return new Promise((resolve) => {
     const img = new Image();
@@ -546,7 +552,7 @@ function loadImageSize(src) {
       h: img.naturalHeight || 240,
     });
     img.onerror = () => resolve(null);
-    img.src = src;
+    img.src = loadableImageSrc(src);
   });
 }
 
@@ -835,7 +841,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
           if (!img) {
             img = new Image();
             img.onload = () => paintRef.current();
-            img.src = item.src;
+            img.src = loadableImageSrc(item.src);
             imagesRef.current.set(item.src, img);
           }
           if (img.complete && img.naturalWidth) ctx.drawImage(img, item.x, item.y, item.w, item.h);
@@ -1959,7 +1965,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
             {sideImages.map((src) => (
               <img
                 key={src}
-                src={src}
+                src={loadableImageSrc(src)}
                 alt="Схема задания"
                 className="w-full h-auto rounded-lg ring-1 ring-black/[0.06] bg-[#fafafa] mb-3"
               />

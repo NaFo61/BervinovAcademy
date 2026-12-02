@@ -429,3 +429,199 @@ def test_palette_color_is_saved(student_client, student_user):
         board.snapshot_json["revision"],
     )
     assert rejected.status_code == status.HTTP_400_BAD_REQUEST
+
+
+def _signed_storage_url(file_name):
+    return (
+        "https://s3.example/bervinov-academy-videos/media/"
+        f"{file_name}?X-Amz-Algorithm=AWS4-HMAC-SHA256"
+        "&X-Amz-Expires=86400&X-Amz-Signature=expired"
+    )
+
+
+@override_settings(WHITEBOARD_ENABLED=True)
+def test_photo_stays_after_signed_link_expires(student_client, student_user):
+    """Вчерашняя подпись S3 протухает. Картинка остаётся в документе доски."""
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from rest_framework.test import APIClient
+
+    from communication.models import BoardAsset
+
+    png = b"\x89PNG\r\n\x1a\nphoto-on-board"
+    asset = BoardAsset.objects.create(
+        uploaded_by=student_user,
+        file=SimpleUploadedFile("photo.png", png, content_type="image/png"),
+        original_name="photo.png",
+        content_type="image/png",
+        size=len(png),
+    )
+    UserBoard.objects.create(
+        owner=student_user,
+        updated_by=student_user,
+        snapshot_json={
+            "kind": "academy-board",
+            "version": 1,
+            "revision": 3,
+            "items": [
+                _stroke("stroke-a"),
+                {
+                    "id": "photo0001",
+                    "type": "image",
+                    "src": _signed_storage_url(asset.file.name),
+                    "x": 40,
+                    "y": 50,
+                    "w": 320,
+                    "h": 180,
+                },
+            ],
+            "removed": ["erased001"],
+        },
+    )
+
+    opened = student_client.post(
+        "/api/communication/whiteboard/studio/token/",
+        {},
+        format="json",
+    )
+    assert opened.status_code == status.HTTP_200_OK
+    snap = opened.data["snapshot"]
+    by_id = {item["id"]: item for item in snap["items"]}
+    stable = f"/api/communication/board-assets/{asset.public_id}/file/"
+    assert by_id["stroke-a"]["type"] == "stroke"
+    assert by_id["photo0001"]["src"] == stable
+    assert "X-Amz" not in by_id["photo0001"]["src"]
+    assert snap["removed"] == ["erased001"]
+
+    board = UserBoard.objects.get(owner=student_user)
+    stored = {row["id"]: row for row in board.snapshot_json["items"]}
+    assert stored["photo0001"]["src"] == stable
+    assert stored["stroke-a"]["points"][0] == [10, 10]
+
+    anon = APIClient()
+    fetched = anon.get(stable)
+    assert fetched.status_code == status.HTTP_200_OK
+    assert b"".join(fetched.streaming_content) == png
+
+    again = student_client.post(
+        "/api/communication/whiteboard/studio/token/",
+        {},
+        format="json",
+    )
+    again_ids = [item["id"] for item in again.data["snapshot"]["items"]]
+    assert again_ids == ["stroke-a", "photo0001"]
+
+    put = _put_board(
+        student_client,
+        student_user,
+        [_stroke("stroke-b")],
+        board.snapshot_json["revision"],
+    )
+    assert put.status_code == status.HTTP_200_OK
+    board.refresh_from_db()
+    ids = [item["id"] for item in board.snapshot_json["items"]]
+    assert ids == ["stroke-a", "photo0001", "stroke-b"]
+    photo = next(
+        item
+        for item in board.snapshot_json["items"]
+        if item["id"] == "photo0001"
+    )
+    assert photo["src"] == stable
+    assert board.snapshot_json["removed"] == ["erased001"]
+
+
+@override_settings(WHITEBOARD_ENABLED=True)
+def test_new_photo_is_stored_without_a_signed_url(
+    student_client, student_user
+):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from communication.models import BoardAsset
+
+    png = b"\x89PNG\r\n\x1a\nfresh-photo"
+    uploaded = student_client.post(
+        "/api/communication/board-assets/",
+        {
+            "file": SimpleUploadedFile(
+                "fresh.png", png, content_type="image/png"
+            )
+        },
+        format="multipart",
+    )
+    assert uploaded.status_code == status.HTTP_201_CREATED
+    url = uploaded.data["url"]
+    assert url.startswith("/api/communication/board-assets/")
+    assert url.endswith("/file/")
+    assert "X-Amz" not in url
+    asset = BoardAsset.objects.get(uploaded_by=student_user)
+    assert str(asset.public_id) in url
+
+    saved = _put_board(
+        student_client,
+        student_user,
+        [
+            _stroke("stroke-a"),
+            {
+                "id": "photo0002",
+                "type": "image",
+                "src": _signed_storage_url(asset.file.name),
+                "x": 8,
+                "y": 12,
+                "w": 200,
+                "h": 120,
+            },
+        ],
+        0,
+    )
+    assert saved.status_code == status.HTTP_200_OK
+    board = UserBoard.objects.get(owner=student_user)
+    photo = next(
+        item
+        for item in board.snapshot_json["items"]
+        if item["id"] == "photo0002"
+    )
+    assert photo["src"] == url
+    assert [item["id"] for item in board.snapshot_json["items"]] == [
+        "stroke-a",
+        "photo0002",
+    ]
+
+
+@override_settings(WHITEBOARD_ENABLED=True)
+def test_lesson_picture_on_the_board_keeps_a_stable_src(
+    student_client, student_user
+):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from content.models import LessonAttachment
+
+    png = b"\x89PNG\r\n\x1a\nlesson-sheet"
+    row = LessonAttachment.objects.create(
+        file=SimpleUploadedFile("sheet.png", png, content_type="image/png"),
+        original_name="sheet.png",
+        content_type="image/png",
+        size=len(png),
+        uploaded_by=student_user,
+    )
+    saved = _put_board(
+        student_client,
+        student_user,
+        [
+            {
+                "id": "lessonpic1",
+                "type": "image",
+                "src": _signed_storage_url(row.file.name),
+                "x": 10,
+                "y": 20,
+                "w": 400,
+                "h": 220,
+            }
+        ],
+        0,
+    )
+    assert saved.status_code == status.HTTP_200_OK
+    board = UserBoard.objects.get(owner=student_user)
+    src = board.snapshot_json["items"][0]["src"]
+    assert src == (f"/api/communication/lesson-images/{row.public_id}/file/")
+    fetched = student_client.get(src)
+    assert fetched.status_code == status.HTTP_200_OK
+    assert b"".join(fetched.streaming_content) == png

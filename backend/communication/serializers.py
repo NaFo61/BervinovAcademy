@@ -3,6 +3,7 @@ from rest_framework import serializers
 
 from users.models import User
 
+from .board_document import board_asset_src
 from .models import (
     BoardAsset,
     ChatMessage,
@@ -222,13 +223,9 @@ class BoardAssetSerializer(serializers.ModelSerializer):
         )
 
     def get_url(self, obj):
-        request = self.context.get("request")
         if not obj.file:
             return None
-        url = obj.file.url
-        if request is not None:
-            return request.build_absolute_uri(url)
-        return url
+        return board_asset_src(obj.public_id)
 
 
 class UserNotificationSerializer(serializers.ModelSerializer):

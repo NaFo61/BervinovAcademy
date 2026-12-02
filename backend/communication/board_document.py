@@ -6,10 +6,11 @@ import json
 import math
 import re
 from typing import Any
+from urllib.parse import unquote, urlparse
 
 from django.db import transaction
 
-from .models import UserBoard
+from .models import BoardAsset, UserBoard
 
 KIND = "academy-board"
 VERSION = 1
@@ -20,6 +21,16 @@ WORLD_MIN = -1_000_000
 WORLD_MAX = 1_000_000
 
 _ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,40}$")
+_UUID_RE = (
+    r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
+    r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+)
+_BOARD_FILE_RE = re.compile(
+    rf"^/api/communication/board-assets/({_UUID_RE})/file/?$"
+)
+_LESSON_FILE_RE = re.compile(
+    rf"^/api/communication/lesson-images/({_UUID_RE})/file/?$"
+)
 _COLORS = {
     "#0B1226": "#0B1226",
     "#64748B": "#64748B",
@@ -64,11 +75,31 @@ def academy_board_from_snapshot(snapshot: Any) -> dict[str, Any]:
     return empty_document()
 
 
+def board_asset_src(public_id) -> str:
+    """Постоянный адрес файла. Не зависит от подписи хранилища."""
+    return f"/api/communication/board-assets/{public_id}/file/"
+
+
+def lesson_image_src(public_id) -> str:
+    return f"/api/communication/lesson-images/{public_id}/file/"
+
+
 def load_document(owner) -> dict[str, Any]:
     board = UserBoard.objects.filter(owner=owner).first()
     if board is None:
         return empty_document()
+    ensure_durable_images(board)
     return academy_board_from_snapshot(board.snapshot_json)
+
+
+def ensure_durable_images(board) -> None:
+    """Заменить протухшие ссылки на картинки, не трогая штрихи."""
+    stored = board.snapshot_json
+    healed, changed = rewrite_image_srcs(stored)
+    if not changed:
+        return
+    board.snapshot_json = healed
+    board.save(update_fields=["snapshot_json", "updated_at"])
 
 
 def commit_item(
@@ -501,11 +532,114 @@ def _points(value: Any) -> list:
     return points
 
 
+def rewrite_image_srcs(stored: Any) -> tuple[Any, bool]:
+    """Копия снимка, где у картинок постоянный адрес академии."""
+    if not isinstance(stored, dict):
+        return stored, False
+    changed = False
+
+    def walk(items: Any) -> Any:
+        nonlocal changed
+        if not isinstance(items, list):
+            return items
+        out = []
+        local = False
+        for item in items:
+            if (
+                isinstance(item, dict)
+                and item.get("type") == "image"
+                and isinstance(item.get("src"), str)
+            ):
+                src = durable_image_src(item["src"])
+                if src != item["src"]:
+                    item = {**item, "src": src}
+                    local = True
+            out.append(item)
+        if local:
+            changed = True
+            return out
+        return items
+
+    if stored.get("kind") == KIND and isinstance(stored.get("items"), list):
+        items = walk(stored.get("items"))
+        if not changed:
+            return stored, False
+        healed = dict(stored)
+        healed["items"] = items
+        return healed, True
+    nested = stored.get("academy_board")
+    if isinstance(nested, dict) and nested.get("kind") == KIND:
+        items = walk(nested.get("items"))
+        if not changed:
+            return stored, False
+        board = dict(nested)
+        board["items"] = items
+        healed = dict(stored)
+        healed["academy_board"] = board
+        return healed, True
+    return stored, False
+
+
+def durable_image_src(src: str) -> str:
+    """Ссылка с подписью живёт около суток. В доске храним свой адрес."""
+    path = _url_path(src)
+    board_match = _BOARD_FILE_RE.fullmatch(path)
+    if board_match:
+        return board_asset_src(board_match.group(1).lower())
+    lesson_match = _LESSON_FILE_RE.fullmatch(path)
+    if lesson_match:
+        return lesson_image_src(lesson_match.group(1).lower())
+    key = _storage_key(path)
+    if not key:
+        return src
+    filename = key.rsplit("/", 1)[-1]
+    if "board_assets/" in key:
+        asset = BoardAsset.objects.filter(file=key).first()
+        if asset is None and filename:
+            asset = BoardAsset.objects.filter(
+                file__endswith=f"/{filename}"
+            ).first()
+        if asset is not None:
+            return board_asset_src(asset.public_id)
+    if "lesson_attachments/" in key:
+        from content.models import LessonAttachment
+
+        row = LessonAttachment.objects.filter(file=key).first()
+        if row is None and filename:
+            row = LessonAttachment.objects.filter(
+                file__endswith=f"/{filename}"
+            ).first()
+        if row is not None:
+            return lesson_image_src(row.public_id)
+    return src
+
+
+def _url_path(src: str) -> str:
+    value = src.strip()
+    if value.lower().startswith(("http://", "https://")):
+        value = urlparse(value).path or ""
+    value = unquote(value).split("?", 1)[0]
+    if not value.startswith("/"):
+        return ""
+    return value
+
+
+def _storage_key(path: str) -> str:
+    for marker in ("board_assets/", "lesson_attachments/"):
+        index = path.find(marker)
+        if index >= 0:
+            return path[index:]
+    return ""
+
+
 def _src(value: Any) -> str:
     if not isinstance(value, str):
         raise BoardDocumentError("Неверная картинка.")
     src = value.strip()
-    if not src or len(src) > 2000:
+    if not src:
+        raise BoardDocumentError("Неверная картинка.")
+    src = durable_image_src(src)
+    if len(src) > 2000:
         raise BoardDocumentError("Неверная картинка.")
     if src.startswith("/") and not src.startswith("//"):
         return src

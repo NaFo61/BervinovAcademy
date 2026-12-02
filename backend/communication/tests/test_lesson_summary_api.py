@@ -147,7 +147,9 @@ class TestBoardAssetApi:
             format="multipart",
         )
         assert resp.status_code == status.HTTP_201_CREATED
-        assert resp.data["url"]
+        assert resp.data["url"].startswith("/api/communication/board-assets/")
+        assert resp.data["url"].endswith("/file/")
+        assert "X-Amz" not in resp.data["url"]
         assert resp.data["original_name"] == "scheme.png"
         assert BoardAsset.objects.filter(uploaded_by=student_user).count() == 1
 

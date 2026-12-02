@@ -1,9 +1,11 @@
 import json
+import mimetypes
 
 from common.drf import UUID_LOOKUP_REGEX
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db.models import Q
+from django.http import FileResponse
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -18,6 +20,7 @@ from . import services
 from .board_document import (
     BoardDocumentError,
     academy_board_from_snapshot,
+    ensure_durable_images,
     save_snapshot_put,
 )
 from .livekit_tokens import LiveKitNotConfiguredError, issue_room_token
@@ -82,6 +85,8 @@ def board_token_payload(actor, owner) -> dict:
     board = UserBoard.objects.filter(owner=owner).first()
     updated_at = None
     snapshot = None
+    if board is not None:
+        ensure_durable_images(board)
     if board and board.snapshot_json:
         snapshot = board.snapshot_json
         if board.updated_at:
@@ -247,6 +252,57 @@ class BoardAssetUploadView(APIView):
             BoardAssetSerializer(asset, context={"request": request}).data,
             status=status.HTTP_201_CREATED,
         )
+
+
+def _open_stored_file(file_field, content_type: str):
+    """Отдать файл с нашего адреса. Ссылка в доске больше не протухает."""
+    handle = file_field.open("rb")
+    guessed = (
+        content_type
+        or mimetypes.guess_type(file_field.name or "")[0]
+        or "application/octet-stream"
+    )
+    response = FileResponse(handle, content_type=guessed)
+    response["Content-Security-Policy"] = "default-src 'none'"
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, max-age=86400"
+    return response
+
+
+class BoardAssetFileView(APIView):
+    """Картинка доски. Адрес постоянный, браузер открывает его без токена."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = []
+
+    def get(self, request, public_id):
+        asset = BoardAsset.objects.filter(public_id=public_id).first()
+        if asset is None or not asset.file:
+            return Response(
+                {"detail": "Файл не найден."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return _open_stored_file(asset.file, asset.content_type)
+
+
+class LessonImageFileView(APIView):
+    """Картинка урока, поставленная на доску. Тот же постоянный адрес."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = []
+
+    def get(self, request, public_id):
+        from content.models import LessonAttachment
+
+        row = LessonAttachment.objects.filter(public_id=public_id).first()
+        if row is None or not row.file:
+            return Response(
+                {"detail": "Файл не найден."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return _open_stored_file(row.file, row.content_type)
 
 
 class MentorUserSearchView(APIView):

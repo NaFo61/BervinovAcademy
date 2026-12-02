@@ -4,8 +4,10 @@ from rest_framework.routers import DefaultRouter
 from .chat_viewsets import ChatMessageViewSet, ChatThreadViewSet
 from .viewsets import (
     AdminCallStatsView,
+    BoardAssetFileView,
     BoardAssetUploadView,
     ConferenceViewSet,
+    LessonImageFileView,
     LiveKitWebhookView,
     MentorUserSearchView,
     UserBoardSnapshotView,
@@ -46,6 +48,14 @@ urlpatterns = [
     path(
         "communication/board-assets/",
         BoardAssetUploadView.as_view(),
+    ),
+    path(
+        "communication/board-assets/<uuid:public_id>/file/",
+        BoardAssetFileView.as_view(),
+    ),
+    path(
+        "communication/lesson-images/<uuid:public_id>/file/",
+        LessonImageFileView.as_view(),
     ),
     path("communication/", include(router.urls)),
 ]
