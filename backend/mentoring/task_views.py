@@ -1,12 +1,24 @@
 """Архив заданий и список «Мне задали»."""
 
+from pathlib import Path
+
 from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+from rest_framework import serializers
+from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from content.attachments import serialize_attachment, validate_upload
 from content.editor_registry import user_can_edit_course
-from content.models import Course, StudentTaskAssignment, TaskArchiveItem
+from content.models import (
+    Course,
+    LessonAttachment,
+    StudentTaskAssignment,
+    TaskArchiveItem,
+)
 from content.task_archive import (
     TaskArchiveError,
     assign_item,
@@ -14,6 +26,7 @@ from content.task_archive import (
     create_archive_item,
     ensure_course_archive,
     item_payload,
+    link_archive_item,
     submit_assignment,
     update_archive_item,
 )
@@ -31,6 +44,19 @@ def _guard_course(user, course):
     if user_can_edit_course(user, course):
         return None
     return Response({"detail": "Нет доступа к курсу."}, status=403)
+
+
+def _authorized_item(request, course_id, item_id, *, lock=False):
+    course, missing = _course_or_response(course_id)
+    if missing:
+        return None, missing
+    denied = _guard_course(request.user, course)
+    if denied:
+        return None, denied
+    items = course.task_archive_items.all()
+    if lock:
+        items = items.select_for_update()
+    return get_object_or_404(items, public_id=item_id), None
 
 
 class CourseTaskArchiveView(APIView):
@@ -60,28 +86,107 @@ class CourseTaskArchiveView(APIView):
             item = create_archive_item(course, request.data)
         except TaskArchiveError as exc:
             return Response({"detail": exc.message}, status=exc.status)
-        return Response(item_payload(item), status=201)
+        return Response(item_payload(item, request=request), status=201)
 
 
 class CourseTaskArchiveItemView(APIView):
     permission_classes = [IsAuthenticated, IsMentorOrAdmin]
 
+    def get(self, request, course_public_id, item_public_id):
+        item, error = _authorized_item(
+            request, course_public_id, item_public_id
+        )
+        return (
+            error
+            if error is not None
+            else Response(item_payload(item, request=request))
+        )
+
+    @transaction.atomic
     def patch(self, request, course_public_id, item_public_id):
-        course, missing = _course_or_response(course_public_id)
-        if missing:
-            return missing
-        denied = _guard_course(request.user, course)
-        if denied:
-            return denied
-        try:
-            item = course.task_archive_items.get(public_id=item_public_id)
-        except TaskArchiveItem.DoesNotExist:
-            return Response({"detail": "Карточка не найдена."}, status=404)
+        item, error = _authorized_item(
+            request, course_public_id, item_public_id, lock=True
+        )
+        if error is not None:
+            return error
         try:
             item = update_archive_item(item, request.data)
         except TaskArchiveError as exc:
             return Response({"detail": exc.message}, status=exc.status)
-        return Response(item_payload(item))
+        return Response(item_payload(item, request=request))
+
+    @transaction.atomic
+    def post(self, request, course_public_id, item_public_id):
+        item, error = _authorized_item(
+            request, course_public_id, item_public_id, lock=True
+        )
+        if error is not None:
+            return error
+        module = serializers.UUIDField().run_validation(
+            request.data.get("module")
+        )
+        try:
+            lesson, created = link_archive_item(item, module)
+        except TaskArchiveError as exc:
+            return Response({"detail": exc.message}, status=exc.status)
+        return Response(
+            {"public_id": str(lesson.public_id)},
+            status=201 if created else 200,
+        )
+
+
+class CourseArchiveAttachmentView(APIView):
+    permission_classes = [IsAuthenticated, IsMentorOrAdmin]
+    parser_classes = [MultiPartParser]
+
+    def post(self, request, course_public_id, item_public_id):
+        item, error = _authorized_item(
+            request, course_public_id, item_public_id
+        )
+        if error is not None:
+            return error
+        upload = request.FILES.get("file")
+        try:
+            validate_upload(upload)
+            image = serializers.ImageField().run_validation(upload)
+        except ValidationError as exc:
+            return Response({"file": exc.messages}, status=400)
+        formats = {
+            ".png": "image/png",
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".gif": "image/gif",
+            ".webp": "image/webp",
+        }
+        format_type = formats.get(Path(image.name).suffix.lower())
+        if not format_type or image.content_type != format_type:
+            return Response(
+                {"file": "Выберите PNG, JPEG, GIF или WebP."}, status=400
+            )
+        row = LessonAttachment.objects.create(
+            archive_task=item,
+            file=image,
+            original_name=Path(image.name).name[:255],
+            content_type=format_type,
+            size=image.size,
+            uploaded_by=request.user,
+        )
+        return Response(
+            {**serialize_attachment(row, request), "can_remove": True},
+            status=201,
+        )
+
+    def delete(self, request, course_public_id, item_public_id, attachment_id):
+        item, error = _authorized_item(
+            request, course_public_id, item_public_id
+        )
+        if error is not None:
+            return error
+        row = get_object_or_404(item.attachments, public_id=attachment_id)
+        if row.file:
+            row.file.delete(save=False)
+        row.delete()
+        return Response(status=204)
 
 
 class CourseTaskAssignView(APIView):
@@ -146,7 +251,7 @@ class GivenTaskDetailView(APIView):
         row = _own_assignment(request.user, public_id)
         if row is None:
             return Response({"detail": "Задание не найдено."}, status=404)
-        return Response(assignment_payload(row))
+        return Response(assignment_payload(row, request=request))
 
 
 class GivenTaskSubmitView(APIView):
@@ -160,7 +265,7 @@ class GivenTaskSubmitView(APIView):
             row = submit_assignment(row, request.data.get("answer"))
         except TaskArchiveError as exc:
             return Response({"detail": exc.message}, status=exc.status)
-        return Response(assignment_payload(row))
+        return Response(assignment_payload(row, request=request))
 
 
 def _own_assignment(user, public_id):

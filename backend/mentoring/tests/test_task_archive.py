@@ -1,5 +1,9 @@
 """Архив заданий: полка, выдача нескольким ученикам, снимок ответа."""
 
+from io import BytesIO
+
+from PIL import Image
+from django.core.files.uploadedfile import SimpleUploadedFile
 import pytest
 from rest_framework.test import APIClient
 
@@ -117,16 +121,6 @@ def test_assign_two_students_and_freeze_submitted_attempt(
     assert edited.status_code == 200
     assert edited.json()["body"] == "Текст до сдачи"
 
-    one = mentor.post(
-        f"{archive_url}assign/",
-        {
-            "item_public_id": mirror["public_id"],
-            "student_public_ids": [str(first.public_id)],
-        },
-        format="json",
-    )
-    assert one.status_code == 400
-
     everyone = mentor.post(
         f"{archive_url}assign/",
         {
@@ -222,6 +216,114 @@ def _open_id(student):
     from content.models import StudentTaskAssignment
 
     return str(StudentTaskAssignment.objects.get(student=student).public_id)
+
+
+@pytest.mark.django_db
+def test_kege_archive_card_links_course_and_assigns_one_student(
+    course, module, mentor_user, student_user, settings, tmp_path
+):
+    settings.MEDIA_ROOT = tmp_path
+    _enroll(student_user, course)
+    mentor = _client(mentor_user)
+    learner = _client(student_user)
+    url = f"/api/mentoring/courses/{course.public_id}/task-archive/"
+    data = {
+        "task_number": 2,
+        "prototype_name": "Граф",
+        "short_title": "Найти путь",
+        "body": "Условие",
+        "answer_key": "27",
+        "solution_text": "<p>Разбор</p>",
+        "kege_number": "#000123",
+    }
+    created = mentor.post(url, data, format="json")
+    assert created.status_code == 201
+    assert created.json()["kege_number"] == "123"
+    item_id = created.json()["public_id"]
+    item_url = f"{url}{item_id}/"
+    assert (
+        mentor.post(
+            url, {**data, "kege_number": "123"}, format="json"
+        ).status_code
+        == 409
+    )
+
+    buffer = BytesIO()
+    Image.new("RGB", (4, 4), "white").save(buffer, format="PNG")
+    image = mentor.post(
+        item_url + "attachments/",
+        {
+            "file": SimpleUploadedFile(
+                "graph.png", buffer.getvalue(), content_type="image/png"
+            )
+        },
+        format="multipart",
+    )
+    assert image.status_code == 201
+    assert mentor.get(item_url).json()["attachments"] == [image.json()]
+
+    linked = mentor.post(item_url, {"module": module.public_id}, format="json")
+    assert linked.status_code == 201
+    lesson_id = linked.json()["public_id"]
+    assert (
+        mentor.post(
+            item_url, {"module": module.public_id}, format="json"
+        ).json()["public_id"]
+        == lesson_id
+    )
+    assert len(mentor.get(url).json()) == 1
+
+    assigned = mentor.post(
+        url + "assign/",
+        {
+            "item_public_id": item_id,
+            "student_public_ids": [str(student_user.public_id)],
+        },
+        format="json",
+    )
+    assert assigned.status_code == 201
+    assignment_id = assigned.json()["assignments"][0]["public_id"]
+    assignment_url = f"/api/mentoring/given-tasks/{assignment_id}/"
+    assert (
+        mentor.patch(
+            item_url,
+            {"body": "Обновлённое условие", "answer_key": "42"},
+            format="json",
+        ).status_code
+        == 200
+    )
+    lesson = learner.get(f"/api/content/short-answers/{lesson_id}/").json()
+    homework = learner.get(assignment_url).json()
+    assert lesson["question_text"] == homework["body"] == "Обновлённое условие"
+    assert (
+        homework["attachments"][0]["name"]
+        == lesson["attachments"][0]["name"]
+        == "graph.png"
+    )
+    assert "reference_solution" not in homework
+    assert lesson["reference_solution"] is None
+
+    for attempt in range(1, 4):
+        wrong = learner.post(
+            assignment_url + "submit/", {"answer": "27"}, format="json"
+        ).json()
+        assert wrong["status"] == "open"
+        assert wrong["wrong_attempts"] == attempt
+        assert ("reference_solution" in wrong) == (attempt == 3)
+    right = learner.post(
+        assignment_url + "submit/", {"answer": "42"}, format="json"
+    ).json()
+    assert right["status"] == "submitted"
+    assert right["reference_solution"] == {
+        "answer": "42",
+        "text": "<p>Разбор</p>",
+    }
+    checked = learner.post(
+        "/api/progress/short-answer/",
+        {"question": lesson_id, "answer": "42"},
+        format="json",
+    )
+    assert checked.json()["is_correct"]
 
 
 @pytest.mark.django_db

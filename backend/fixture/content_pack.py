@@ -345,7 +345,7 @@ def _upsert_short_answer(
     if existing:
         for key, value in fields.items():
             setattr(existing, key, value)
-        existing.save()
+        existing.save(update_fields=fields)
         stats.updated += 1
         return existing
 

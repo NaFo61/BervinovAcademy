@@ -148,6 +148,7 @@ function MentorPage({ navigate, hashParams }) {
   const knownTabs = ['courses', 'lessons', 'editor', 'students', 'code', 'quiz', 'exams', 'calls', 'archive', 'generate'];
   const [accessState, setAccessState] = React.useState('checking');
   const [tab, setTab] = React.useState(knownTabs.includes(tabFromUrl) ? tabFromUrl : 'courses');
+  const [assignmentItem, setAssignmentItem] = React.useState('');
   const [courses, setCourses] = React.useState([]);
   const [selectedCourse, setSelectedCourse] = React.useState(null);
   const [students, setStudents] = React.useState([]);
@@ -519,13 +520,16 @@ function MentorPage({ navigate, hashParams }) {
           <window.MentorLessonsPanel isAdmin={isAdmin} mentors={assignableMentors} />
         ) : tab === 'archive' ? (
           selectedCourse && window.TaskArchiveShelf ? (
-            <window.TaskArchiveShelf courseId={selectedCourse} />
+            <window.TaskArchiveShelf key={selectedCourse} courseId={selectedCourse} onAssign={(itemId) => {
+              setAssignmentItem(itemId);
+              setTab('generate');
+            }} />
           ) : (
             <div className="py-16 text-center text-ink/50 text-sm">Сначала выберите курс.</div>
           )
         ) : tab === 'generate' ? (
           selectedCourse && window.TaskGeneratePanel ? (
-            <window.TaskGeneratePanel courseId={selectedCourse} />
+            <window.TaskGeneratePanel key={selectedCourse} courseId={selectedCourse} initialItemId={assignmentItem} />
           ) : (
             <div className="py-16 text-center text-ink/50 text-sm">Сначала выберите курс.</div>
           )

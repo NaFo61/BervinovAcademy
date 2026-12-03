@@ -5,20 +5,26 @@ from __future__ import annotations
 import html
 import re
 
-from django.db import models, transaction
+from common.html_sanitize import sanitize_html
+from django.db import IntegrityError, models, transaction
 from django.utils import timezone
 
 from communication.models import UserNotification
+from content.attachments import serialize_attachment
 from content.models import (
     CodingChallenge,
     Course,
+    LessonAttachment,
     LessonCheckBoxQuestion,
     LessonRadioQuestion,
     LessonShortAnswer,
     LessonTheory,
+    Module,
     StudentTaskAssignment,
     TaskArchiveItem,
 )
+from content.short_answer import answers_match
+from content.solution_access import SOLUTION_FAIL_THRESHOLD
 from education.models import Enrollment
 
 _UNIT = re.compile(r"^(\d+)\.(\d+)\s*(.*)$", re.DOTALL)
@@ -123,6 +129,7 @@ def _card_from_lesson(lesson, kind: str, theory_map: dict, module):
         "short_title": short[:200],
         "body": body,
         "answer_key": answer_key,
+        "solution_text": lesson.solution_text or "",
         "order_index": lesson.order_index or 1,
         "source_kind": kind,
         "source_public_id": lesson.public_id,
@@ -156,6 +163,8 @@ def _practice_rows(course: Course):
         qs = model.objects.filter(
             _course_filter(course), is_active=True
         ).select_related("module")
+        if kind == "short_answer":
+            qs = qs.filter(archive_task__isnull=True)
         if prefetch:
             qs = qs.prefetch_related(prefetch)
         for lesson in qs.order_by("order_index", "id"):
@@ -183,6 +192,7 @@ def ensure_course_archive(course: Course) -> int:
                 "short_title": row["short_title"],
                 "body": row["body"],
                 "answer_key": row["answer_key"],
+                "solution_text": row["solution_text"],
                 "order_index": row["order_index"],
             },
         )
@@ -191,7 +201,23 @@ def ensure_course_archive(course: Course) -> int:
     return created
 
 
-def item_payload(item: TaskArchiveItem, *, with_key: bool = True) -> dict:
+def archive_attachments(item):
+    source_field = {
+        "short_answer": "short_answer",
+        "radio": "radio",
+        "checkbox": "checkbox",
+        "coding": "coding",
+    }.get(item.source_kind)
+    rows = item.attachments.all()
+    if source_field and item.source_public_id:
+        source_rows = LessonAttachment.objects.filter(
+            **{f"{source_field}__public_id": item.source_public_id}
+        )
+        return [*rows, *source_rows]
+    return list(rows)
+
+
+def item_payload(item: TaskArchiveItem, *, request=None) -> dict:
     data = {
         "public_id": str(item.public_id),
         "task_number": item.task_number,
@@ -199,10 +225,20 @@ def item_payload(item: TaskArchiveItem, *, with_key: bool = True) -> dict:
         "shelf_label": shelf_label(item.task_number, item.prototype_name),
         "short_title": item.short_title,
         "body": item.body,
+        "kege_number": item.kege_number,
         "order_index": item.order_index,
+        "source_kind": item.source_kind,
     }
-    if with_key:
-        data["answer_key"] = item.answer_key
+    data["answer_key"] = item.answer_key
+    data["solution_text"] = item.solution_text
+    if request is not None:
+        data["attachments"] = [
+            {
+                **serialize_attachment(row, request),
+                "can_remove": bool(row.archive_task_id),
+            }
+            for row in archive_attachments(item)
+        ]
     return data
 
 
@@ -215,7 +251,7 @@ def _snapshot(item: TaskArchiveItem) -> dict:
     }
 
 
-def assignment_payload(row: StudentTaskAssignment) -> dict:
+def assignment_payload(row: StudentTaskAssignment, *, request=None) -> dict:
     if row.status == StudentTaskAssignment.Status.SUBMITTED and isinstance(
         row.snapshot, dict
     ):
@@ -224,7 +260,7 @@ def assignment_payload(row: StudentTaskAssignment) -> dict:
         source = _snapshot(row.item)
     number = source.get("task_number") or row.item.task_number
     prototype = source.get("prototype_name") or row.item.prototype_name
-    return {
+    data = {
         "public_id": str(row.public_id),
         "status": row.status,
         "course_public_id": str(row.course.public_id),
@@ -234,8 +270,28 @@ def assignment_payload(row: StudentTaskAssignment) -> dict:
         "short_title": source.get("short_title") or row.item.short_title,
         "body": source.get("body") or "",
         "answer": row.answer,
+        "wrong_attempts": row.wrong_attempts,
         "submitted_at": row.submitted_at,
         "created_at": row.created_at,
+    }
+    if request is not None:
+        data["attachments"] = [
+            serialize_attachment(attachment, request)
+            for attachment in archive_attachments(row.item)
+        ]
+        if row.status == StudentTaskAssignment.Status.SUBMITTED:
+            data["reference_solution"] = source.get("reference_solution")
+        elif row.wrong_attempts >= SOLUTION_FAIL_THRESHOLD:
+            data["reference_solution"] = _reference_solution(row.item)
+    return data
+
+
+def _reference_solution(item):
+    if not item.answer_key and not item.solution_text:
+        return None
+    return {
+        "answer": item.answer_key,
+        "text": sanitize_html(item.solution_text),
     }
 
 
@@ -244,6 +300,35 @@ def _clean_text(value, field: str, limit: int) -> str:
     if not text:
         raise TaskArchiveError(f"Заполните поле «{field}».")
     return text[:limit]
+
+
+def _kege_number(raw):
+    value = str(raw if raw is not None else "").strip()
+    if not value:
+        return None
+    if not re.fullmatch(r"#?[0-9]{1,20}", value):
+        raise TaskArchiveError("Введите номер из КЭГЭ цифрами.")
+    number = value.lstrip("#").lstrip("0")
+    if not number:
+        raise TaskArchiveError("Номер из КЭГЭ должен быть больше нуля.")
+    return number
+
+
+def _save_item(item):
+    try:
+        with transaction.atomic():
+            item.save()
+    except IntegrityError:
+        if (
+            item.kege_number
+            and TaskArchiveItem.objects.filter(kege_number=item.kege_number)
+            .exclude(pk=item.pk)
+            .exists()
+        ):
+            raise TaskArchiveError(
+                f"Задание КЭГЭ №{item.kege_number} уже в архиве.", status=409
+            ) from None
+        raise
 
 
 def create_archive_item(course: Course, payload: dict) -> TaskArchiveItem:
@@ -264,8 +349,10 @@ def create_archive_item(course: Course, payload: dict) -> TaskArchiveItem:
         ),
         body=str(payload.get("body") or ""),
         answer_key=str(payload.get("answer_key") or ""),
+        kege_number=_kege_number(payload.get("kege_number")),
+        solution_text=sanitize_html(str(payload.get("solution_text") or "")),
     )
-    item.save()
+    _save_item(item)
     return item
 
 
@@ -289,11 +376,60 @@ def update_archive_item(
             payload.get("short_title"), "Короткое название", 200
         )
     if "body" in payload:
-        item.body = str(payload.get("body") or "")
+        body = str(payload.get("body") or "")
+        if not body.strip() and item.linked_lessons.exists():
+            raise TaskArchiveError(
+                "Заполните условие связанного задания курса."
+            )
+        item.body = body
     if "answer_key" in payload:
-        item.answer_key = str(payload.get("answer_key") or "")
-    item.save()
+        answer = str(payload.get("answer_key") or "")
+        if (
+            not answer.strip() or len(answer) > 500
+        ) and item.linked_lessons.exists():
+            raise TaskArchiveError(
+                "Укажите краткий ответ до 500 знаков для связанного задания."
+            )
+        item.answer_key = answer
+    if "kege_number" in payload:
+        item.kege_number = _kege_number(payload["kege_number"])
+    if "solution_text" in payload:
+        item.solution_text = sanitize_html(str(payload["solution_text"] or ""))
+    _save_item(item)
     return item
+
+
+@transaction.atomic
+def link_archive_item(item, module_public_id):
+    if item.source_kind not in ("", "short_answer"):
+        raise TaskArchiveError(
+            "Связать с модулем можно задание с кратким ответом."
+        )
+    try:
+        module = Module.objects.select_for_update().get(
+            course=item.course, public_id=module_public_id, is_active=True
+        )
+    except (Module.DoesNotExist, ValueError, TypeError):
+        raise TaskArchiveError("Модуль курса не найден.", status=404) from None
+    if (
+        len(item.answer_key) > 500
+        or not item.answer_key.strip()
+        or not item.body.strip()
+    ):
+        raise TaskArchiveError(
+            "Заполните условие и краткий ответ до 500 знаков."
+        )
+    if item.source_kind == "short_answer" and item.source_public_id:
+        original = LessonShortAnswer.objects.filter(
+            module=module, public_id=item.source_public_id
+        ).first()
+        if original and not original.archive_task_id:
+            original.archive_task = item
+            original.save(update_fields=["archive_task"])
+            return original, False
+    return LessonShortAnswer.objects.get_or_create(
+        module=module, archive_task=item, defaults={"title": item.short_title}
+    )
 
 
 def _selected_ids(raw_ids) -> list[str]:
@@ -306,16 +442,19 @@ def _selected_ids(raw_ids) -> list[str]:
         if text and text not in seen:
             seen.add(text)
             chosen.append(text)
-    if len(chosen) < 2:
-        raise TaskArchiveError("Отметьте нескольких учеников, не одного.")
+    if not chosen:
+        raise TaskArchiveError("Отметьте хотя бы одного ученика.")
     return chosen
 
 
 def _enrolled_users(course: Course) -> dict:
-    rows = Enrollment.objects.filter(course=course).select_related("user")
+    rows = Enrollment.objects.filter(
+        course=course, user__role="student", user__is_active=True
+    ).select_related("user")
     return {str(row.user.public_id): row.user for row in rows}
 
 
+@transaction.atomic
 def assign_item(
     *,
     course: Course,
@@ -359,13 +498,25 @@ def assign_item(
 
 @transaction.atomic
 def submit_assignment(row: StudentTaskAssignment, answer: str):
+    row = (
+        StudentTaskAssignment.objects.select_for_update()
+        .select_related("item", "course")
+        .get(pk=row.pk)
+    )
     if row.status == StudentTaskAssignment.Status.SUBMITTED:
         raise TaskArchiveError("Ответ уже сдан.")
     text = str(answer or "").strip()
     if not text:
         raise TaskArchiveError("Напишите ответ.")
     row.answer = text
+    key = row.item.answer_key
+    if key.strip() and row.item.source_kind in ("", "short_answer"):
+        if not answers_match(key, text):
+            row.wrong_attempts += 1
+            row.save(update_fields=["answer", "wrong_attempts"])
+            return row
     row.snapshot = _snapshot(row.item)
+    row.snapshot["reference_solution"] = _reference_solution(row.item)
     row.status = StudentTaskAssignment.Status.SUBMITTED
     row.submitted_at = timezone.now()
     row.save(

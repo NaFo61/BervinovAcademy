@@ -577,6 +577,9 @@ class LessonShortAnswerDetailSerializer(
     wrong_attempts = serializers.SerializerMethodField()
     has_reference_solution = serializers.SerializerMethodField()
     reference_solution = serializers.SerializerMethodField()
+    question_text = serializers.CharField(
+        source="effective_question_text", read_only=True
+    )
 
     def _user(self):
         request = self.context.get("request")
@@ -585,7 +588,7 @@ class LessonShortAnswerDetailSerializer(
         return request.user
 
     def get_has_reference_solution(self, obj):
-        return has_reference_solution_content(obj)
+        return bool(obj.archive_task_id) or has_reference_solution_content(obj)
 
     def get_solution_unlocked(self, obj):
         return short_answer_solution_unlocked(self._user(), obj)
@@ -594,11 +597,13 @@ class LessonShortAnswerDetailSerializer(
         return short_answer_wrong_attempts(self._user(), obj)
 
     def get_reference_solution(self, obj):
-        return build_reference_solution(
-            obj,
-            self.context.get("request"),
-            unlocked=short_answer_solution_unlocked(self._user(), obj),
+        unlocked = short_answer_solution_unlocked(self._user(), obj)
+        solution = build_reference_solution(
+            obj, self.context.get("request"), unlocked=unlocked
         )
+        if unlocked and obj.archive_task_id:
+            return {**(solution or {}), "answer": obj.effective_correct_answer}
+        return solution
 
     class Meta:
         model = LessonShortAnswer

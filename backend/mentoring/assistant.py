@@ -104,7 +104,14 @@ def _condition_from_lesson(kind: str, lesson) -> tuple[str, str]:
         text = _strip_html(lesson.content or "").strip()
         text = re.sub(r"\s+", " ", text)
         return text, ""
-    question = (getattr(lesson, "question_text", None) or "").strip()
+    question = (
+        getattr(
+            lesson,
+            "effective_question_text",
+            getattr(lesson, "question_text", ""),
+        )
+        or ""
+    ).strip()
     return question, ""
 
 

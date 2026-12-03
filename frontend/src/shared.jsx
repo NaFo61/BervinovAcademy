@@ -2270,8 +2270,9 @@ function ReferenceSolutionContent({ referenceSolution, navigate, lessonId }) {
     }
   }, [solutionText, navigate, lessonId]);
   const hasText = !!(referenceSolution && referenceSolution.text);
+  const hasAnswer = referenceSolution?.answer != null;
   const hasVideoContent = !!(referenceSolution && (referenceSolution.video || referenceSolution.has_video || referenceSolution.video_requires_pro));
-  if (!referenceSolution || (!hasText && !hasVideoContent)) {
+  if (!referenceSolution || (!hasText && !hasAnswer && !hasVideoContent)) {
     return (
       <p className="text-[13px] text-ink/45 text-center py-2">
         Материал эталонного решения ещё не добавлен.
@@ -2280,6 +2281,7 @@ function ReferenceSolutionContent({ referenceSolution, navigate, lessonId }) {
   }
   return (
     <>
+      {hasAnswer && <p className="mb-3 text-sm font-semibold whitespace-pre-wrap break-words">Ответ: {referenceSolution.answer}</p>}
       {referenceSolution.video ? (
         <VideoExplanation video={referenceSolution.video} title="Видео-разбор"/>
       ) : referenceSolution.video_requires_pro ? (

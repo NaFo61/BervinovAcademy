@@ -54,6 +54,8 @@ def lesson_attachment_upload_to(instance, filename):
 
 
 def resolved_kind(instance) -> str:
+    if getattr(instance, "archive_task_id", None):
+        return "archive"
     if getattr(instance, "theory_id", None):
         return "theory"
     if getattr(instance, "radio_id", None):
@@ -130,8 +132,19 @@ def serialize_attachment(obj, request=None) -> dict:
     }
 
 
-def serialize_lesson_attachments(lesson, request=None) -> list[dict]:
+def serialize_lesson_attachments(
+    lesson, request=None, *, include_archive=True
+) -> list[dict]:
     items = list(lesson.attachments.all())
+    if include_archive and getattr(lesson, "archive_task_id", None):
+        from content.task_archive import archive_attachments
+
+        known = {row.pk for row in items}
+        items.extend(
+            row
+            for row in archive_attachments(lesson.archive_task)
+            if row.pk not in known
+        )
     items.sort(key=lambda row: (row.created_at, row.pk))
     return [serialize_attachment(row, request) for row in items]
 

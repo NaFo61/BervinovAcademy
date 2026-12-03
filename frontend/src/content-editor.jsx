@@ -28,16 +28,16 @@ function FieldLabel({ children, hint }) {
   );
 }
 
-function TextInput({ value, onChange, placeholder, className }) {
+function TextInput({ value, onChange, placeholder, className, readOnly }) {
   return (
-    <input type="text" value={value || ''} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
+    <input type="text" value={value || ''} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} readOnly={readOnly}
       className={`w-full h-11 px-3 rounded-xl bg-white ring-1 ring-black/[0.08] text-sm focus:ring-violet-300 ${className || ''}`}/>
   );
 }
 
-function TextArea({ value, onChange, rows, placeholder, mono, className }) {
+function TextArea({ value, onChange, rows, placeholder, mono, className, readOnly }) {
   return (
-    <textarea value={value || ''} onChange={(e) => onChange(e.target.value)} rows={rows || 4} placeholder={placeholder}
+    <textarea value={value || ''} onChange={(e) => onChange(e.target.value)} rows={rows || 4} placeholder={placeholder} readOnly={readOnly}
       spellCheck={!mono}
       className={`w-full px-3 py-2.5 rounded-xl bg-white ring-1 ring-black/[0.08] text-sm resize-y focus:ring-violet-300
         ${mono ? 'font-mono text-[13px]' : ''} ${className || ''}`}/>
@@ -81,7 +81,7 @@ function SolutionFields({ form, set, videoFile, setVideoFile }) {
       </div>
       <div>
         <FieldLabel hint="HTML: текст, код в &lt;pre&gt;&lt;code&gt;, картинки, списки">Текст эталонного решения</FieldLabel>
-        <TextArea value={form.solution_text} onChange={(v) => set({ ...form, solution_text: v })} rows={10}
+        <TextArea value={form.solution_text} onChange={(v) => set({ ...form, solution_text: v })} rows={10} readOnly={!!form.archive_task_public_id}
           placeholder={'Подробный разбор…\n\n<pre><code>def solve():\n    return 42</code></pre>'}/>
       </div>
     </div>
@@ -309,6 +309,12 @@ function LessonEditorForm({ lesson, courseId, moduleId, onSaved, onDeleted, navi
       delete payload.course_public_id;
       delete payload.public_id;
       delete payload.attachments;
+      if (form.archive_task_public_id) {
+        delete payload.archive_task_public_id;
+        delete payload.question_text;
+        delete payload.correct_answer;
+        delete payload.solution_text;
+      }
       if (kind === 'theory' && window.serializeTheoryBlocksForSave) {
         payload.blocks = window.serializeTheoryBlocksForSave(form.blocks);
         delete payload.content;
@@ -482,7 +488,8 @@ function LessonEditorForm({ lesson, courseId, moduleId, onSaved, onDeleted, navi
             {(kind === 'radio' || kind === 'checkbox' || kind === 'short_answer') && (
               <div>
                 <FieldLabel>Текст вопроса</FieldLabel>
-                <TextArea value={form.question_text} onChange={(v) => setForm({ ...form, question_text: v })} rows={4}/>
+                {form.archive_task_public_id && <p className="mb-2 text-sm text-violet-700">Условие, ответ и решение редактируются в архиве заданий.</p>}
+                <TextArea value={form.question_text} onChange={(v) => setForm({ ...form, question_text: v })} rows={4} readOnly={!!form.archive_task_public_id}/>
               </div>
             )}
 
@@ -490,7 +497,7 @@ function LessonEditorForm({ lesson, courseId, moduleId, onSaved, onDeleted, navi
               <>
                 <div>
                   <FieldLabel hint="Не показывается ученику до разбора">Эталонный ответ</FieldLabel>
-                  <TextInput value={form.correct_answer} onChange={(v) => setForm({ ...form, correct_answer: v })}/>
+                  <TextInput value={form.correct_answer} onChange={(v) => setForm({ ...form, correct_answer: v })} readOnly={!!form.archive_task_public_id}/>
                 </div>
                 <div>
                   <FieldLabel>Нормализация</FieldLabel>

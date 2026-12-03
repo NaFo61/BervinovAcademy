@@ -58,7 +58,7 @@ function GivenTaskList({ courseId, activeId, onOpen }) {
   );
 }
 
-function GivenTaskView({ assignmentId }) {
+function GivenTaskView({ assignmentId, navigate }) {
   const [row, setRow] = React.useState(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState('');
@@ -120,6 +120,7 @@ function GivenTaskView({ assignmentId }) {
       <h2 className="mt-1 text-2xl font-extrabold tracking-tight">{row.shelf_label}</h2>
       <p className="mt-1 text-sm text-ink/55">{row.short_title}</p>
       <div className="mt-6">{taskBody(row.body)}</div>
+      <window.LessonAttachments items={row.attachments} navigate={navigate} lessonTitle={row.short_title} />
       {done ? (
         <div className="mt-6 rounded-2xl bg-emerald-50 ring-1 ring-emerald-100 p-4">
           <div className="text-sm font-semibold text-emerald-800">Ответ сдан</div>
@@ -133,12 +134,20 @@ function GivenTaskView({ assignmentId }) {
               onChange={(event) => setAnswer(event.target.value)}
               className="mt-1 w-full px-3 py-2 rounded-xl ring-1 ring-black/[0.08] text-sm bg-white" />
           </label>
+          {row.wrong_attempts > 0 && <p role="status" className="text-sm text-amber-800">Последний ответ неверный.</p>}
           {error && <p className="text-sm text-red-600">{error}</p>}
           <button type="button" disabled={busy || !String(answer || '').trim()} onClick={submit}
             className="h-11 px-5 rounded-xl btn-grad text-white text-sm font-semibold disabled:opacity-50">
             {busy ? 'Сдаём…' : 'Сдать'}
           </button>
         </div>
+      )}
+      {row.reference_solution && (
+        <section className="mt-5 space-y-2 rounded-xl bg-violet-50 p-4">
+          <h3 className="font-bold">Разбор</h3>
+          {row.reference_solution.answer && <p className="text-sm font-semibold">Ответ: {row.reference_solution.answer}</p>}
+          {row.reference_solution.text && taskBody(row.reference_solution.text)}
+        </section>
       )}
     </div>
   );

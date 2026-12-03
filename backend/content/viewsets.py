@@ -374,7 +374,12 @@ class LessonShortAnswerViewSet(
             LessonShortAnswer.objects.filter(is_active=True)
             .filter(public_lesson_parent_q())
             .select_related(
-                "module", "module__course", "exam", "exam__course", "course"
+                "module",
+                "module__course",
+                "exam",
+                "exam__course",
+                "course",
+                "archive_task",
             )
             .prefetch_related("attachments")
         )

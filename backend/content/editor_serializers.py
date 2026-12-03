@@ -1,6 +1,9 @@
 from rest_framework import serializers
 
-from content.attachments import LessonAttachmentsMixin
+from content.attachments import (
+    LessonAttachmentsMixin,
+    serialize_lesson_attachments,
+)
 from content.models import (
     CheckBoxAnswerOption,
     CodingChallenge,
@@ -284,12 +287,16 @@ class EditorShortAnswerSerializer(
     module_public_id = serializers.UUIDField(
         source="module.public_id", read_only=True
     )
+    archive_task_public_id = serializers.UUIDField(
+        source="archive_task.public_id", read_only=True, allow_null=True
+    )
 
     class Meta:
         model = LessonShortAnswer
         fields = (
             "public_id",
             "module_public_id",
+            "archive_task_public_id",
             "title",
             "question_text",
             "correct_answer",
@@ -317,6 +324,25 @@ class EditorShortAnswerSerializer(
         from common.html_sanitize import sanitize_html
 
         return sanitize_html(value)
+
+    def get_attachments(self, obj):
+        return serialize_lesson_attachments(
+            obj, self.context.get("request"), include_archive=False
+        )
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if instance.archive_task_id:
+            data["question_text"] = instance.effective_question_text
+            data["correct_answer"] = instance.effective_correct_answer
+            data["solution_text"] = instance.effective_solution_text
+        return data
+
+    def update(self, instance, validated_data):
+        if instance.archive_task_id:
+            for name in ("question_text", "correct_answer", "solution_text"):
+                validated_data.pop(name, None)
+        return super().update(instance, validated_data)
 
 
 class EditorCodingSerializer(

@@ -1068,7 +1068,7 @@ function LearnPage({ navigate, hashParams }) {
         {/* lesson / exam area */}
         <div className={`flex-1 min-h-0 ${inExamMode && !givenParam ? 'overflow-hidden flex flex-col' : 'overflow-y-auto scrollbar-thin'}`}>
           {givenParam && window.GivenTaskView ? (
-            <window.GivenTaskView assignmentId={givenParam} />
+            <window.GivenTaskView key={givenParam} assignmentId={givenParam} navigate={navigate} />
           ) : inExamMode && ExamContent ? (
             <ExamContent
               courseId={courseId}

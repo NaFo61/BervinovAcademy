@@ -123,6 +123,15 @@ def short_answer_solution_unlocked(user, question) -> bool:
     )
 
 
+def _solution_text(obj):
+    return (
+        getattr(
+            obj, "effective_solution_text", getattr(obj, "solution_text", "")
+        )
+        or ""
+    )
+
+
 def build_reference_solution(obj, request, *, unlocked: bool) -> dict | None:
     if not unlocked:
         return None
@@ -135,7 +144,7 @@ def build_reference_solution(obj, request, *, unlocked: bool) -> dict | None:
 
     full_video = build_video_payload(obj, request)
     has_video = bool(full_video)
-    text = (getattr(obj, "solution_text", None) or "").strip()
+    text = _solution_text(obj).strip()
     if not has_video and not text:
         return None
 
@@ -154,7 +163,7 @@ def build_reference_solution(obj, request, *, unlocked: bool) -> dict | None:
 def has_reference_solution_content(obj) -> bool:
     video_url = (getattr(obj, "video_url", None) or "").strip()
     video_file = getattr(obj, "video_file", None)
-    text = (getattr(obj, "solution_text", None) or "").strip()
+    text = _solution_text(obj).strip()
     if text:
         return True
     if video_url:

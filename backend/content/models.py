@@ -677,6 +677,13 @@ class LessonShortAnswer(UUIDPublicIdMixin, models.Model):
         EXACT = "exact", _("Точное совпадение")
         NUMERIC = "numeric", _("Числовое (зарезервировано)")
 
+    archive_task = models.ForeignKey(
+        "TaskArchiveItem",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="linked_lessons",
+    )
     module = models.ForeignKey(
         Module,
         on_delete=models.CASCADE,
@@ -777,6 +784,12 @@ class LessonShortAnswer(UUIDPublicIdMixin, models.Model):
         indexes = [
             models.Index(fields=["module", "order_index"]),
         ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=("module", "archive_task"),
+                name="unique_archive_task_per_module",
+            )
+        ]
 
     def __str__(self):
         parent = self.module or self.exam or self.course
@@ -794,11 +807,35 @@ class LessonShortAnswer(UUIDPublicIdMixin, models.Model):
         _clean_lesson_parent(self)
         _validate_module_order_index(self)
 
+    @property
+    def effective_question_text(self):
+        return (
+            self.archive_task.body
+            if self.archive_task_id
+            else self.question_text
+        )
+
+    @property
+    def effective_correct_answer(self):
+        return (
+            self.archive_task.answer_key
+            if self.archive_task_id
+            else self.correct_answer
+        )
+
+    @property
+    def effective_solution_text(self):
+        return (
+            self.archive_task.solution_text
+            if self.archive_task_id
+            else self.solution_text
+        )
+
     def check_answer(self, user_answer: str) -> bool:
         from content.short_answer import answers_match
 
         return answers_match(
-            self.correct_answer,
+            self.effective_correct_answer,
             user_answer,
             mode=self.answer_normalize,
         )
@@ -1091,6 +1128,13 @@ class LessonAttachment(UUIDPublicIdMixin, models.Model):
         related_name="attachments",
         verbose_name=_("Задача с кодом"),
     )
+    archive_task = models.ForeignKey(
+        "TaskArchiveItem",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="attachments",
+    )
     file = models.FileField(
         upload_to=lesson_attachment_upload_to,
         verbose_name=_("Файл"),
@@ -1156,6 +1200,14 @@ class TaskArchiveItem(UUIDPublicIdMixin, models.Model):
         blank=True,
         verbose_name=_("Ответ для преподавателя"),
     )
+    kege_number = models.CharField(
+        max_length=20,
+        unique=True,
+        null=True,
+        blank=True,
+        verbose_name=_("Номер из КЭГЭ"),
+    )
+    solution_text = models.TextField(blank=True, verbose_name=_("Решение"))
     source_kind = models.CharField(
         max_length=20,
         blank=True,
@@ -1233,6 +1285,7 @@ class StudentTaskAssignment(UUIDPublicIdMixin, models.Model):
         verbose_name=_("Статус"),
     )
     answer = models.TextField(blank=True, verbose_name=_("Ответ ученика"))
+    wrong_attempts = models.PositiveIntegerField(default=0)
     snapshot = models.JSONField(
         null=True,
         blank=True,

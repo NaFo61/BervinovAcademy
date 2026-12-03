@@ -15,6 +15,7 @@ from content.editor_views import (
 )
 
 from .task_views import (
+    CourseArchiveAttachmentView,
     CourseTaskArchiveItemView,
     CourseTaskArchiveView,
     CourseTaskAssignView,
@@ -75,6 +76,22 @@ urlpatterns = [
         "<uuid:item_public_id>/",
         CourseTaskArchiveItemView.as_view(),
         name="task-archive-item",
+    ),
+    path(
+        "mentoring/courses/<uuid:course_public_id>/task-archive/"
+        "<uuid:item_public_id>/attachments/",
+        CourseArchiveAttachmentView.as_view(
+            http_method_names=["post", "options"]
+        ),
+        name="task-archive-attachments",
+    ),
+    path(
+        "mentoring/courses/<uuid:course_public_id>/task-archive/"
+        "<uuid:item_public_id>/attachments/<uuid:attachment_id>/",
+        CourseArchiveAttachmentView.as_view(
+            http_method_names=["delete", "options"]
+        ),
+        name="task-archive-attachment",
     ),
     path(
         "mentoring/given-tasks/",
