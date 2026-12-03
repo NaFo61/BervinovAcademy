@@ -6,6 +6,8 @@ repos:
       - id: check-yaml
       - id: check-json
       - id: check-added-large-files
+        # Pinned UMD builds (Babel standalone is about 3 MB). Same bytes the page used to load from a CDN.
+        exclude: ^frontend/vendor/
       - id: debug-statements
       - id: check-ast
       - id: check-merge-conflict

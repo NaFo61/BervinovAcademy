@@ -54,6 +54,7 @@ copy("index.html", "index.html");
 copy("favicon.ico", "favicon.ico");
 copy("tailwind.css", "tailwind.css");
 copy("src", "src");
+copy("vendor", "vendor");
 copy("public", "public");
 copy("icons", "icons");
 copy("img", "img");
