@@ -823,6 +823,36 @@ function LearnPage({ navigate, hashParams }) {
     }
   };
 
+  React.useEffect(() => {
+    if (typeof window.rememberBoardReturn !== 'function' || !courseId) return;
+    let query = null;
+    let title = '';
+    if (lessonType && lessonId) {
+      const modId = currentLesson?.modId || moduleParam;
+      if (!modId) return;
+      query = {
+        course: courseId,
+        module: modId,
+        lesson: lessonKey(lessonType, lessonId),
+      };
+      title = lessonData?.title || currentLesson?.title || '';
+    } else if (examParam) {
+      query = { course: courseId, exam: examParam };
+      if (stepParam) query.step = stepParam;
+      title = currentExam?.title || '';
+    } else if (givenParam) {
+      query = { course: courseId, given: givenParam };
+      title = 'Мне задали';
+    }
+    if (query) window.rememberBoardReturn(Routes.LEARN, query, title);
+  }, [
+    courseId, lessonType, lessonId, moduleParam, examParam, stepParam, givenParam,
+    lessonData, currentLesson, currentExam,
+  ]);
+
+  const canOpenBoard = !!window.getAccessToken?.()
+    && (typeof window.whiteboardFeatureEnabled !== 'function' || window.whiteboardFeatureEnabled());
+
   // ── loading / error states ──
   if (!courseId || courseState === 'loading') {
     return (
@@ -1015,6 +1045,17 @@ function LearnPage({ navigate, hashParams }) {
               </div>
             )}
           </div>
+
+          {canOpenBoard && (
+            <button
+              type="button"
+              data-open-board="1"
+              onClick={() => navigate(Routes.WHITEBOARD)}
+              className="h-10 shrink-0 rounded-xl bg-violet-600 px-4 text-sm font-semibold text-white hover:bg-violet-700"
+            >
+              На доску
+            </button>
+          )}
 
           {/* counter */}
           {!inExamMode && !givenParam && totalLessons > 0 && (

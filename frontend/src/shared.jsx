@@ -1091,6 +1091,42 @@ function notifyUser(title, body) {
 }
 
 const LESSON_BOARD_IMPORT_KEY = 'bervinov.lessonBoardImport';
+const BOARD_RETURN_KEY = 'bervinov.boardReturn';
+const BOARD_RETURN_ROUTES = new Set([Routes.LEARN, Routes.COURSE, Routes.EXAM]);
+
+function pageQueryObject() {
+  const parsed = parsePathRoute();
+  const query = {};
+  if (parsed?.params?.forEach) {
+    parsed.params.forEach((value, key) => { query[key] = value; });
+  }
+  return { route: parsed?.path || '', query };
+}
+
+function rememberBoardReturn(route, query, title) {
+  if (!BOARD_RETURN_ROUTES.has(route)) return;
+  try {
+    sessionStorage.setItem(BOARD_RETURN_KEY, JSON.stringify({
+      route,
+      query: query && typeof query === 'object' ? query : {},
+      title: String(title || ''),
+    }));
+  } catch (_) { /* quota */ }
+}
+
+function readBoardReturn() {
+  try {
+    const data = JSON.parse(sessionStorage.getItem(BOARD_RETURN_KEY) || '');
+    if (!data || !BOARD_RETURN_ROUTES.has(data.route)) return null;
+    return {
+      route: data.route,
+      query: data.query && typeof data.query === 'object' ? data.query : {},
+      title: data.title || '',
+    };
+  } catch (_) {
+    return null;
+  }
+}
 
 function whiteboardFeatureEnabled() {
   const meta = document.querySelector('meta[name="whiteboard-enabled"]');
@@ -1127,13 +1163,15 @@ function consumeLessonBoardImport() {
 function openLessonImagesOnBoard(navigate, { urls, title } = {}) {
   const list = (urls || []).filter(Boolean);
   if (!list.length || typeof navigate !== 'function') return;
-  const trimmed = stripAppBase(location.pathname).replace(/^\/+|\/+$/g, '');
-  const routeId = trimmed.split('/')[0] || Routes.LEARN;
+  const here = pageQueryObject();
+  const backRoute = BOARD_RETURN_ROUTES.has(here.route) ? here.route : Routes.LEARN;
+  const backQuery = BOARD_RETURN_ROUTES.has(here.route) ? here.query : {};
+  rememberBoardReturn(backRoute, backQuery, title || '');
   try {
     sessionStorage.setItem(LESSON_BOARD_IMPORT_KEY, JSON.stringify({
-      urls: list,
-      backRoute: KNOWN_ROUTES.has(routeId) ? routeId : Routes.LEARN,
-      backQuery: Object.fromEntries(new URLSearchParams(location.search)),
+      urls: list.slice(0, 1),
+      backRoute,
+      backQuery,
       title: title || '',
     }));
   } catch (_) { /* quota */ }
@@ -1141,18 +1179,6 @@ function openLessonImagesOnBoard(navigate, { urls, title } = {}) {
 }
 
 const SHEET_FONT = '"Segoe UI", "Noto Sans", "DejaVu Sans", "Liberation Sans", Arial, sans-serif';
-
-function plainStatement(value) {
-  return String(value || '')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
 
 function sheetPlain(value) {
   return String(value || '')
@@ -1280,26 +1306,45 @@ async function fetchImageBlob(url) {
   }
 }
 
+function isExamCaption(value) {
+  const text = String(value || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+  if (!text || text.length > 80) return false;
+  if (/звездочк|дорога есть|дороги нет|длина дороги/.test(text)) return true;
+  return /^(схема( дорог)?|таблица( длин)?|как считать дороги|сколько дорог( у каждой буквы)?)$/.test(text);
+}
+
 function stripExamSvgText(svgText) {
   if (typeof DOMParser === 'undefined') return svgText;
   const doc = new DOMParser().parseFromString(svgText, 'image/svg+xml');
   const svg = doc.documentElement;
   if (!svg || String(svg.tagName || '').toLowerCase() !== 'svg') return svgText;
-  let cut = null;
+  let topCut = null;
+  let bottomCut = null;
   [...svg.querySelectorAll('text')].forEach((node) => {
-    const value = (node.textContent || '').toLowerCase().replace(/ё/g, 'е');
-    if (!/звездочк|дорога есть|дороги нет/.test(value)) return;
+    if (!isExamCaption(node.textContent || '')) return;
     const y = parseFloat(node.getAttribute('y') || '');
-    if (Number.isFinite(y) && (cut == null || y < cut)) cut = y;
     node.remove();
+    if (!Number.isFinite(y)) return;
+    if (y < 80) topCut = topCut == null ? y : Math.max(topCut, y);
+    else bottomCut = bottomCut == null ? y : Math.min(bottomCut, y);
   });
-  if (cut != null && cut > 48) {
-    const nextH = Math.max(48, Math.round(cut - 10));
-    const box = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
-    if (box.length === 4 && box[3] > nextH) {
-      svg.setAttribute('viewBox', `${box[0]} ${box[1]} ${box[2]} ${nextH}`);
+  const box = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+  if (box.length === 4 && box[3] > 48) {
+    let y0 = box[1];
+    let height = box[3];
+    if (topCut != null) {
+      const nextY = Math.round(topCut + 8);
+      if (nextY > y0 && nextY < y0 + height - 48) {
+        height -= nextY - y0;
+        y0 = nextY;
+      }
     }
-    if (svg.getAttribute('height')) svg.setAttribute('height', String(nextH));
+    if (bottomCut != null) {
+      const nextH = Math.round(bottomCut - 10 - y0);
+      if (nextH > 48 && nextH < height) height = nextH;
+    }
+    svg.setAttribute('viewBox', `${box[0]} ${y0} ${box[2]} ${height}`);
+    if (svg.getAttribute('height')) svg.setAttribute('height', String(Math.round(height)));
   }
   return new XMLSerializer().serializeToString(svg);
 }
@@ -1538,24 +1583,6 @@ function markExamSheetImages(root) {
   });
 }
 
-async function openExamPictureOnBoard(navigate, { left, right, title } = {}) {
-  if (!left || !right || typeof navigate !== 'function') throw new Error('picture');
-  const objectUrl = await withTimeout(composeExamPicture(left, right), 8000);
-  try {
-    const blob = await fetch(objectUrl).then((response) => {
-      if (!response.ok) throw new Error('picture');
-      return response.blob();
-    });
-    const file = new File([blob], 'sxema.png', { type: 'image/png' });
-    const data = await withTimeout(uploadBoardAsset(file), 8000);
-    const url = mediaUrl(data?.url) || data?.url || '';
-    if (!url) throw new Error('no url');
-    openLessonImagesOnBoard(navigate, { urls: [url], title });
-  } finally {
-    URL.revokeObjectURL(objectUrl);
-  }
-}
-
 function fitSheetImage(img, maxW) {
   const scale = img.w > maxW ? maxW / img.w : 1;
   return {
@@ -1567,46 +1594,46 @@ function fitSheetImage(img, maxW) {
 
 function layoutSheetImages(images, contentW) {
   const gap = 28;
-  if (images.length === 2) {
+  if (images.length >= 2) {
     const slot = Math.floor((contentW - gap) / 2);
-    const fitted = images.map((img) => fitSheetImage(img, slot));
+    const fitted = images.slice(0, 2).map((img) => fitSheetImage(img, slot));
     const rowH = Math.max(fitted[0].dh, fitted[1].dh);
-    if (rowH <= 760) return { row: true, items: fitted, height: rowH, gap };
+    const rest = images.slice(2).map((img) => fitSheetImage(img, contentW));
+    const restH = rest.reduce((sum, img) => sum + gap + img.dh, 0);
+    if (rowH <= 900) {
+      return { row: true, items: fitted, rest, rowH, height: rowH + restH, gap };
+    }
   }
   const stacked = images.map((img) => fitSheetImage(img, contentW));
   const height = stacked.reduce((sum, img, index) => sum + img.dh + (index ? gap : 0), 0);
-  return { row: false, items: stacked, height, gap };
+  return { row: false, items: stacked, rest: [], rowH: 0, height, gap };
 }
 
-async function composeTaskSheetBlob({ title, statement, imageUrls, textOnly = false } = {}) {
+async function composeTaskSheetBlob({ statement, imageUrls, textOnly = false } = {}) {
   const text = sheetPlain(statement);
-  const urls = (imageUrls || []).filter(Boolean);
-  if (!text || typeof document === 'undefined') return null;
-  if (!urls.length && !textOnly) return null;
+  const urls = textOnly ? [] : (imageUrls || []).filter(Boolean);
+  if ((!text && !urls.length) || typeof document === 'undefined') return null;
   const loaded = urls.length
-    ? await Promise.all(urls.map((url) => withTimeout(loadDrawableImage(url), 4000).catch(() => null)))
+    ? await Promise.all(urls.map((url) => withTimeout(loadDrawableImage(url), 4000)))
     : [];
   const images = loaded.filter(Boolean);
-  if (urls.length && !images.length) throw new Error('images');
+  if (urls.length && images.length !== urls.length) throw new Error('images');
   const cssW = 1240;
-  const pad = 40;
+  const pad = 36;
   const contentW = cssW - pad * 2;
   const measure = document.createElement('canvas').getContext('2d');
   measure.font = `22px ${SHEET_FONT}`;
-  let bodyLines = wrapCanvasLines(measure, text, contentW);
+  let bodyLines = text ? wrapCanvasLines(measure, text, contentW) : [];
   if (bodyLines.length > 160) {
     bodyLines = bodyLines.slice(0, 160);
     bodyLines.push('Дальше текст остаётся на странице урока.');
   }
-  const heading = plainStatement(title);
-  measure.font = `700 26px ${SHEET_FONT}`;
-  const titleLines = heading ? wrapCanvasLines(measure, heading, contentW) : [];
   const layout = images.length
     ? layoutSheetImages(images, contentW)
-    : { row: false, items: [], height: 0, gap: 0 };
-  const titleH = titleLines.length ? titleLines.length * 34 + 8 : 0;
+    : { row: false, items: [], rest: [], rowH: 0, height: 0, gap: 0 };
   const bodyH = bodyLines.length * 32;
-  const cssH = pad + titleH + bodyH + (images.length ? 28 + layout.height : 0) + pad;
+  const gapAfterText = bodyLines.length && images.length ? 24 : 0;
+  const cssH = Math.max(80, pad + bodyH + gapAfterText + layout.height + pad);
   const pixel = cssH > 7000 ? 1 : 2;
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(cssW * pixel);
@@ -1615,40 +1642,32 @@ async function composeTaskSheetBlob({ title, statement, imageUrls, textOnly = fa
   ctx.setTransform(pixel, 0, 0, pixel, 0, 0);
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, cssW, cssH);
-  ctx.strokeStyle = '#e2e8f0';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(1, 1, cssW - 2, cssH - 2);
   ctx.textBaseline = 'top';
   let y = pad;
-  if (titleLines.length) {
-    ctx.fillStyle = '#1e1b4b';
-    ctx.font = `700 26px ${SHEET_FONT}`;
-    for (const line of titleLines) {
-      ctx.fillText(line, pad, y);
-      y += 34;
-    }
-    y += 8;
-  }
   ctx.fillStyle = '#1f2937';
   ctx.font = `22px ${SHEET_FONT}`;
   for (const line of bodyLines) {
     ctx.fillText(line, pad, y);
     y += 32;
   }
-  y += 28;
+  y += gapAfterText;
+  const paint = (item, x, iy) => ctx.drawImage(item.img, x, iy, item.dw, item.dh);
   if (layout.row) {
     let x = pad;
     for (const item of layout.items) {
-      const iy = y + Math.round((layout.height - item.dh) / 2);
-      ctx.drawImage(item.img, x, iy, item.dw, item.dh);
+      paint(item, x, y + Math.round((layout.rowH - item.dh) / 2));
       x += item.dw + layout.gap;
     }
-  } else {
-    let iy = y;
-    for (const item of layout.items) {
-      ctx.drawImage(item.img, pad, iy, item.dw, item.dh);
-      iy += item.dh + layout.gap;
+    y += layout.rowH + (layout.rest.length ? layout.gap : 0);
+    for (const item of layout.rest) {
+      paint(item, pad, y);
+      y += item.dh + layout.gap;
     }
+  } else {
+    layout.items.forEach((item, index) => {
+      paint(item, pad, y);
+      y += item.dh + (index < layout.items.length - 1 ? layout.gap : 0);
+    });
   }
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('timeout')), 4000);
@@ -1673,42 +1692,36 @@ function withTimeout(promise, ms) {
   });
 }
 
+function orderTaskImages(images) {
+  const rank = (row) => {
+    const role = examImageRole(attachmentHint(row));
+    if (role === 'scheme') return 0;
+    if (role === 'sheet') return 1;
+    if (role === 'table') return 2;
+    if (role === 'note') return 3;
+    return 4;
+  };
+  return (Array.isArray(images) ? [...images] : []).sort((a, b) => rank(a) - rank(b));
+}
+
 async function openTaskSheetOnBoard(navigate, { urls, title, statement } = {}) {
   const list = (urls || []).filter(Boolean);
   const text = sheetPlain(statement);
-  if (!list.length || typeof navigate !== 'function') return;
-  if (!text) {
+  if ((!list.length && !text) || typeof navigate !== 'function') return;
+  if (list.length === 1 && !text) {
     openLessonImagesOnBoard(navigate, { urls: list, title });
     return;
   }
-  try {
-    const blob = await withTimeout(
-      composeTaskSheetBlob({ title, statement: text, imageUrls: list }),
-      8000,
-    );
-    if (!blob) throw new Error('empty');
-    const file = new File([blob], 'zadanie.png', { type: 'image/png' });
-    const data = await withTimeout(uploadBoardAsset(file), 8000);
-    const url = mediaUrl(data?.url) || data?.url || '';
-    if (!url) throw new Error('no url');
-    openLessonImagesOnBoard(navigate, { urls: [url], title });
-  } catch (_) {
-    try {
-      const textBlob = await withTimeout(
-        composeTaskSheetBlob({ title, statement: text, textOnly: true }),
-        4000,
-      );
-      if (!textBlob) throw new Error('empty');
-      const textFile = new File([textBlob], 'zadanie.png', { type: 'image/png' });
-      const textData = await withTimeout(uploadBoardAsset(textFile), 8000);
-      const textUrl = mediaUrl(textData?.url) || textData?.url || '';
-      if (textUrl) {
-        openLessonImagesOnBoard(navigate, { urls: [textUrl, ...list], title });
-        return;
-      }
-    } catch (_) { /* картинки всё равно откроем */ }
-    openLessonImagesOnBoard(navigate, { urls: list, title });
-  }
+  const blob = await withTimeout(
+    composeTaskSheetBlob({ statement: text, imageUrls: list }),
+    8000,
+  );
+  if (!blob) throw new Error('empty');
+  const file = new File([blob], 'zadanie.png', { type: 'image/png' });
+  const data = await withTimeout(uploadBoardAsset(file), 8000);
+  const url = mediaUrl(data?.url) || data?.url || '';
+  if (!url) throw new Error('no url');
+  openLessonImagesOnBoard(navigate, { urls: [url], title });
 }
 
 function safeFileName(name) {
@@ -1806,47 +1819,16 @@ function LessonAttachments({ items, navigate, lessonTitle, lessonId, hideImages,
   if (!images.length && !files.length) return null;
   const loggedIn = !!getAccessToken();
   const canBoard = loggedIn && whiteboardFeatureEnabled() && images.length > 0 && typeof navigate === 'function';
-  const statementText = buildExerciseBoardText({ statement, options, files, tests });
+  const statementText = buildExerciseBoardText({ statement, options, tests });
   const sheets = combinedExamImages(images);
   const halves = images.filter((row) => !sheets.includes(row));
   const pair = pairExamImages(halves, statement);
   const pairedAside = pair ? halves.filter((row) => row !== pair.left && row !== pair.right) : halves;
-  const boardRows = pair ? [pair.left, pair.right, ...pairedAside] : images;
   const imageHref = (row) => mediaUrl(row?.url) || row?.url || '';
   const sendToBoard = async () => {
-    if (sheets.length && !pair) {
-      const urls = [...sheets, ...pairedAside].map(imageHref).filter(Boolean);
-      if (!urls.length) {
-        notifyUser('Схема не открылась', 'У картинки нет адреса, поэтому доска не получила задание.');
-        return;
-      }
-      openLessonImagesOnBoard(navigate, { urls, title: lessonTitle });
-      return;
-    }
-    if (pair) {
-      setSheetBusy(true);
-      try {
-        await openExamPictureOnBoard(navigate, {
-          left: imageHref(pair.left),
-          right: imageHref(pair.right),
-          title: lessonTitle,
-        });
-      } catch (_) {
-        const urls = [imageHref(pair.left), imageHref(pair.right)].filter(Boolean);
-        if (urls.length) openLessonImagesOnBoard(navigate, { urls, title: lessonTitle });
-        else notifyUser('Доска не открылась', 'Не удалось собрать схему и таблицу в одну картинку.');
-      } finally {
-        setSheetBusy(false);
-      }
-      return;
-    }
-    const urls = boardRows.map(imageHref).filter(Boolean);
+    const urls = orderTaskImages(images).map(imageHref).filter(Boolean);
     if (!urls.length) {
       notifyUser('Схема не открылась', 'У картинки нет адреса, поэтому доска не получила задание.');
-      return;
-    }
-    if (!statementText) {
-      openLessonImagesOnBoard(navigate, { urls, title: lessonTitle });
       return;
     }
     setSheetBusy(true);
@@ -1857,7 +1839,7 @@ function LessonAttachments({ items, navigate, lessonTitle, lessonId, hideImages,
         statement: statementText,
       });
     } catch (_) {
-      openLessonImagesOnBoard(navigate, { urls, title: lessonTitle });
+      notifyUser('Доска не открылась', 'Не удалось собрать задание в одну картинку.');
     } finally {
       setSheetBusy(false);
     }
@@ -3940,6 +3922,9 @@ Object.assign(window, {
   isLessonImageAttachment,
   openLessonImagesOnBoard,
   openTaskSheetOnBoard,
+  rememberBoardReturn,
+  readBoardReturn,
+  notifyUser,
   examImageRole,
   pairExamImages,
   hasExamPicture,

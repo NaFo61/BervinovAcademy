@@ -157,7 +157,7 @@ function theoryExerciseText(view) {
   return chunks.join('\n\n');
 }
 
-function BoardButton({ urls, title, navigate, statement, files }) {
+function BoardButton({ urls, title, navigate, statement }) {
   const loggedIn = !!window.getAccessToken?.();
   const enabled = typeof window.whiteboardFeatureEnabled === 'function'
     ? window.whiteboardFeatureEnabled()
@@ -169,21 +169,18 @@ function BoardButton({ urls, title, navigate, statement, files }) {
     return <p className="mt-2 text-[12px] text-ink/45">Войдите, чтобы рисовать на личной доске.</p>;
   }
   const text = window.buildExerciseBoardText
-    ? window.buildExerciseBoardText({ statement, files })
+    ? window.buildExerciseBoardText({ statement })
     : '';
   const send = async () => {
-    if (text && window.openTaskSheetOnBoard) {
-      setBusy(true);
-      try {
-        await window.openTaskSheetOnBoard(navigate, { urls: list, title, statement: text });
-      } catch (_) {
-        window.openLessonImagesOnBoard(navigate, { urls: list, title });
-      } finally {
-        setBusy(false);
-      }
-      return;
+    if (!window.openTaskSheetOnBoard) return;
+    setBusy(true);
+    try {
+      await window.openTaskSheetOnBoard(navigate, { urls: list, title, statement: text });
+    } catch (_) {
+      window.notifyUser?.('Доска не открылась', 'Не удалось собрать задание в одну картинку.');
+    } finally {
+      setBusy(false);
     }
-    window.openLessonImagesOnBoard(navigate, { urls: list, title });
   };
   return (
     <div>
@@ -323,19 +320,12 @@ function TheoryBlocksView({ lesson, navigate }) {
   const zoomNode = zoom && window.LessonImageZoom
     ? <window.LessonImageZoom src={zoom.src} alt={zoom.alt} onClose={() => setZoom(null)} />
     : null;
-  const relatedFiles = attachments.filter((row) => {
-    const isImage = typeof window.isLessonImageAttachment === 'function'
-      ? window.isLessonImageAttachment
-      : () => false;
-    return !isImage(row);
-  });
   const board = (
     <BoardButton
       urls={imageUrls}
       title={lesson?.title}
       navigate={navigate}
       statement={theoryExerciseText(view)}
-      files={relatedFiles}
     />
   );
   if (blocks) {

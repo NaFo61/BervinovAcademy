@@ -334,6 +334,37 @@ function panToFit(camera, spot, w, h, viewWidth, viewHeight) {
   return next;
 }
 
+function viewCenterSpot(camera, w, h, viewWidth, viewHeight) {
+  const view = viewWorld(camera, viewWidth || 800, viewHeight || 600);
+  return {
+    x: clampWorld((view.minX + view.maxX) / 2 - w / 2),
+    y: clampWorld((view.minY + view.maxY) / 2 - h / 2),
+  };
+}
+
+function fitImportedSize(size, viewWidth, viewHeight, cameraScale) {
+  const w0 = size && size.w ? size.w : 320;
+  const h0 = size && size.h ? size.h : 240;
+  const zoom = cameraScale > 0 ? cameraScale : 1;
+  const worldW = (viewWidth || 1000) / zoom;
+  const worldH = (viewHeight || 700) / zoom;
+  const maxW = Math.max(280 / zoom, worldW * 0.72);
+  const maxH = Math.max(180 / zoom, worldH * 0.62);
+  let fit = Math.min(maxW / w0, maxH / h0);
+  if (!Number.isFinite(fit) || fit <= 0) fit = 1;
+  let w = Math.max(32, Math.round(w0 * fit));
+  let h = Math.max(32, Math.round(h0 * fit));
+  if (w > 2000) {
+    h = Math.max(32, Math.round(h * (2000 / w)));
+    w = 2000;
+  }
+  if (h > 2000) {
+    w = Math.max(32, Math.round(w * (2000 / h)));
+    h = 2000;
+  }
+  return { w, h };
+}
+
 function fittedSize(size) {
   const w0 = size && size.w ? size.w : 320;
   const h0 = size && size.h ? size.h : 240;
@@ -614,6 +645,8 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
   const [isOwn, setIsOwn] = React.useState(!ownerFromQuery);
   const [ownerName, setOwnerName] = React.useState('');
   const [backNav, setBackNav] = React.useState(null);
+  const [placing, setPlacing] = React.useState(false);
+  const placingRef = React.useRef(null);
   const [sideImages, setSideImages] = React.useState([]);
   const [docVersion, setDocVersion] = React.useState(0);
 
@@ -660,7 +693,10 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     saveTimerRef.current = window.setTimeout(async () => {
       if (stoppedRef.current || socketOpen() || !snapUrlRef.current) return;
       const seen = genRef.current;
-      const doc = docRef.current;
+      const placingId = placingRef.current && placingRef.current.id;
+      const doc = placingId
+        ? { ...docRef.current, items: (docRef.current.items || []).filter((item) => item.id !== placingId) }
+        : docRef.current;
       try {
         const saved = await window.apiJson(snapUrlRef.current, {
           method: 'PUT',
@@ -668,13 +704,16 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
           body: boardSavePayload(doc, [...pendingRef.current.removes]),
         });
         if (stoppedRef.current || genRef.current !== seen) return;
+        const heldId = placingRef.current && placingRef.current.id;
+        const held = heldId ? pendingRef.current.upserts.get(heldId) : null;
         pendingRef.current.upserts.clear();
         pendingRef.current.removes.clear();
+        if (heldId && held) pendingRef.current.upserts.set(heldId, held);
         setBoard({
           ...docRef.current,
           revision: Math.max(docRef.current.revision, Number(saved?.revision) || 0),
         });
-        setStatus('Сохранено');
+        if (!placingRef.current) setStatus('Сохранено');
       } catch (_) {
         if (!stoppedRef.current) setStatus('Не удалось сохранить');
       }
@@ -926,6 +965,26 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       const chosen = unionBounds(selected);
       drawSelection(chosen);
       canvas.dataset.handles = chosen && !marqueeRef.current ? '1' : '0';
+      const placingId = placingRef.current && placingRef.current.id;
+      canvas.dataset.placing = placingId ? '1' : '0';
+      if (placingId) {
+        const held = itemsNow.find((item) => item.id === placingId);
+        const heldBox = itemBounds(held);
+        if (heldBox) {
+          const gap = 10 / camera.scale;
+          ctx.save();
+          ctx.strokeStyle = '#7C3AED';
+          ctx.lineWidth = 3 / camera.scale;
+          ctx.setLineDash([14 / camera.scale, 8 / camera.scale]);
+          ctx.strokeRect(
+            heldBox.minX - gap,
+            heldBox.minY - gap,
+            heldBox.maxX - heldBox.minX + gap * 2,
+            heldBox.maxY - heldBox.minY + gap * 2,
+          );
+          ctx.restore();
+        }
+      }
       const editing = editorRef.current;
       const node = editorNodeRef.current;
       if (editing && node) {
@@ -959,9 +1018,13 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     const access = window.getAccessToken();
     const path = snapUrlRef.current;
     if (!access || !path || !doc) return;
+    const placingId = placingRef.current && placingRef.current.id;
+    const safe = placingId
+      ? { ...doc, items: (doc.items || []).filter((item) => item.id !== placingId) }
+      : doc;
     const url = `${window.getApiBase()}${path}`;
     const body = JSON.stringify(
-      boardSavePayload(doc, [...pendingRef.current.removes]),
+      boardSavePayload(safe, [...pendingRef.current.removes]),
     );
     fetch(url, {
       method: 'PUT',
@@ -1210,6 +1273,37 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     return true;
   }, [commitItem, remember]);
 
+  const holdForPlacement = React.useCallback((src, size) => {
+    const canvas = canvasRef.current;
+    const view = canvas ? viewOf(canvas).rect : { width: 1000, height: 700 };
+    const fitted = fitImportedSize(size, view.width, view.height, cameraRef.current.scale);
+    const spot = viewCenterSpot(cameraRef.current, fitted.w, fitted.h, view.width, view.height);
+    const item = {
+      id: newId(),
+      type: 'image',
+      src,
+      x: spot.x,
+      y: spot.y,
+      w: fitted.w,
+      h: fitted.h,
+    };
+    pendingRef.current.removes.delete(item.id);
+    pendingRef.current.upserts.set(item.id, item);
+    const doc = docRef.current;
+    setBoard({
+      ...doc,
+      items: (doc.items || []).filter((row) => row.id !== item.id).concat(item),
+    });
+    toolRef.current = 'select';
+    setTool('select');
+    setSelection([item.id]);
+    placingRef.current = { id: item.id };
+    setPlacing(true);
+    setStatus('Перетащите картинку и отпустите');
+    scheduleDraw();
+    return item.id;
+  }, [scheduleDraw, setBoard, setSelection]);
+
   const addImageFile = React.useCallback(async (file) => {
     if (!file || !String(file.type || '').startsWith('image/')) {
       setNotice('Нужна картинка: png, jpg или webp.');
@@ -1240,8 +1334,15 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     const pendingImport = !ownerFromQuery && window.consumeLessonBoardImport
       ? window.consumeLessonBoardImport()
       : null;
-    if (pendingImport?.backRoute) {
-      setBackNav({ route: pendingImport.backRoute, query: pendingImport.backQuery || {} });
+    const savedReturn = window.readBoardReturn ? window.readBoardReturn() : null;
+    const back = pendingImport?.backRoute
+      ? { route: pendingImport.backRoute, query: pendingImport.backQuery || {}, title: pendingImport.title || '' }
+      : savedReturn;
+    if (back?.route) {
+      setBackNav({ route: back.route, query: back.query || {}, title: back.title || '' });
+      if (window.rememberBoardReturn) {
+        window.rememberBoardReturn(back.route, back.query || {}, back.title || '');
+      }
     }
     const tokenPath = ownerFromQuery
       ? `/api/communication/whiteboard/users/${encodeURIComponent(ownerFromQuery)}/token/`
@@ -1255,7 +1356,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       const ws = new WebSocket(url);
       wsRef.current = ws;
       ws.onopen = () => {
-        if (!cancelled) setStatus('На связи');
+        if (!cancelled && !placingRef.current) setStatus('На связи');
       };
       ws.onmessage = (event) => {
         let message;
@@ -1318,32 +1419,10 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
           await new Promise((resolve) => {
             window.requestAnimationFrame(() => window.requestAnimationFrame(resolve));
           });
-          const failed = [];
-          for (const src of pendingImport.urls) {
-            const size = await loadImageSize(src);
-            if (!size) {
-              failed.push(src);
-              continue;
-            }
-            const fitted = fittedSize(size);
-            const canvas = canvasRef.current;
-            const view = canvas ? viewOf(canvas).rect : { width: 1000, height: 700 };
-            const spot = emptySpot(
-              docRef.current.items,
-              fitted.w,
-              fitted.h,
-              cameraRef.current,
-              view.width,
-              view.height,
-            );
-            const shown = panToFit(cameraRef.current, spot, fitted.w, fitted.h, view.width, view.height);
-            if (shown.x !== cameraRef.current.x || shown.y !== cameraRef.current.y) {
-              cameraRef.current = shown;
-            }
-            const ok = await placeImage(src, spot.x, spot.y);
-            if (!ok) failed.push(src);
-          }
-          if (!cancelled && failed.length) setSideImages(failed);
+          const src = pendingImport.urls[0];
+          const size = await loadImageSize(src);
+          if (!cancelled && size) holdForPlacement(src, size);
+          else if (!cancelled) setNotice('Картинка задания не открылась. Вернитесь к уроку и нажмите ещё раз.');
         }
       } catch (err) {
         if (!cancelled) setError(err?.message || 'Не удалось открыть доску.');
@@ -1371,7 +1450,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     ownerFromQuery,
     applyRemoteHello,
     flushSnapshot,
-    placeImage,
+    holdForPlacement,
     removeFromServer,
     scheduleDraw,
     setBoard,
@@ -1511,6 +1590,25 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     const drag = dragRef.current;
     dragRef.current = null;
     liveItemRef.current = null;
+    if (drag && drag.placing) {
+      if (!drag.moved) {
+        scheduleDraw();
+        return;
+      }
+      const moved = (drag.ids || [])
+        .map((id) => (docRef.current.items || []).find((row) => row.id === id))
+        .filter(Boolean)
+        .map(copyItem);
+      placingRef.current = null;
+      setPlacing(false);
+      if (moved.length) {
+        remember([], moved);
+        moved.forEach((item) => commitItem(item));
+      }
+      if (socketOpen()) setStatus('На связи');
+      scheduleDraw();
+      return;
+    }
     if (!drag || !drag.moved) {
       if (drag && drag.hitId && (drag.ids || []).length > 1) setSelection([drag.hitId]);
       scheduleDraw();
@@ -1671,6 +1769,26 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       }
       return;
     }
+    if (placingRef.current && toolRef.current === 'select') {
+      const held = (docRef.current.items || []).find((item) => item.id === placingRef.current.id);
+      if (held && hitsItem(held, point[0], point[1], pad)) {
+        setSelection([held.id]);
+        dragRef.current = {
+          ids: [held.id],
+          start: point,
+          origins: { [held.id]: copyItem(held) },
+          moved: false,
+          hitId: held.id,
+          placing: true,
+        };
+        scheduleDraw();
+        return;
+      }
+      if (held) {
+        scheduleDraw();
+        return;
+      }
+    }
     if (toolRef.current === 'select') {
       const selectedNow = (docRef.current.items || []).filter((item) => selectionRef.current.has(item.id));
       const rawFrame = unionBounds(selectedNow);
@@ -1804,7 +1922,11 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
         return next;
       });
       docRef.current = { ...doc, items };
-      queueLiveItems(moved);
+      if (drag.placing) {
+        moved.forEach((item) => pendingRef.current.upserts.set(item.id, copyItem(item)));
+      } else {
+        queueLiveItems(moved);
+      }
       scheduleDraw();
       return;
     }
@@ -1941,14 +2063,18 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       {!embedded && <div className="shrink-0 h-14 px-3 sm:px-5 flex items-center gap-3 border-b border-black/[0.08] bg-white">
         <button
           type="button"
+          data-board-back={backNav?.route ? '1' : '0'}
           onClick={() => {
             if (backNav?.route) navigate(backNav.route, backNav.query);
             else if (!isOwn) navigate(Routes.MENTOR);
             else navigate(Routes.PROFILE);
           }}
-          className="h-9 px-3 rounded-lg text-sm font-medium text-ink/70 hover:bg-black/[0.04] shrink-0"
+          title={backNav?.title ? `К уроку: ${backNav.title}` : 'К уроку'}
+          className={backNav?.route
+            ? 'h-10 px-4 rounded-xl bg-violet-600 text-sm font-semibold text-white hover:bg-violet-700 shrink-0'
+            : 'h-9 px-3 rounded-lg text-sm font-medium text-ink/70 hover:bg-black/[0.04] shrink-0'}
         >
-          ← {backNav?.route ? 'К заданию' : (!isOwn ? 'К ученикам' : 'Назад')}
+          {backNav?.route ? 'К уроку' : (!isOwn ? '← К ученикам' : '← Назад')}
         </button>
         <div className="min-w-0 flex-1">
           <div className="text-base font-semibold text-ink truncate">
@@ -2051,7 +2177,12 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
               }}
             />
           )}
-          <div className="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center gap-2 pointer-events-none">
+          {placing && (
+            <div className="absolute top-3 left-1/2 z-30 -translate-x-1/2 rounded-full bg-violet-600 px-4 py-2 text-sm font-semibold text-white shadow-soft pointer-events-none">
+              Перетащите картинку и отпустите
+            </div>
+          )}
+          <div className={`absolute ${placing ? 'top-14' : 'top-3'} left-3 right-3 z-20 flex flex-wrap items-center gap-2 pointer-events-none`}>
             <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-2xl bg-white/95 p-1 shadow-soft ring-1 ring-black/[0.06]">
               <button type="button" title="Отменить (Ctrl+Z)" aria-label="Отменить" disabled={!canUndo} onClick={undo} className={iconBtn(false)}>
                 <Icon><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11" /></Icon>
