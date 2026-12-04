@@ -1,26 +1,5 @@
 // Полка заданий и вкладка «Сгенерировать задание» в кабинете ментора.
 
-function shelfGroups(items) {
-  const groups = [];
-  const index = new Map();
-  (items || []).forEach((item) => {
-    const key = `${item.task_number}\0${item.prototype_name}`;
-    if (!index.has(key)) {
-      const group = {
-        key,
-        number: item.task_number,
-        prototype: item.prototype_name,
-        label: item.shelf_label,
-        items: [],
-      };
-      index.set(key, group);
-      groups.push(group);
-    }
-    index.get(key).items.push(item);
-  });
-  return groups;
-}
-
 function personLabel(row) {
   const name = [row.first_name, row.last_name].filter(Boolean).join(' ').trim();
   return name || row.email || 'Ученик';
@@ -64,19 +43,9 @@ function ArchiveDetailsFields({ draft, setDraft }) {
   );
 }
 
-function ArchiveImages({ editUrl }) {
-  const [items, setItems] = React.useState([]);
-  const [busy, setBusy] = React.useState(true);
+function ArchiveImages({ editUrl, items, setItems }) {
+  const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
-
-  React.useEffect(() => {
-    let active = true;
-    window.fetchApiJson(editUrl, { auth: true })
-      .then((data) => { if (active) setItems(data.attachments || []); })
-      .catch((err) => { if (active) setError(err.message); })
-      .finally(() => { if (active) setBusy(false); });
-    return () => { active = false; };
-  }, [editUrl]);
 
   const upload = async (files) => {
     if (busy || !files.length) return;
@@ -130,7 +99,6 @@ function ArchiveImages({ editUrl }) {
         placeholder="Или вставьте сюда скриншот через Ctrl+V"
         className="w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      <window.LessonAttachments items={items} />
       {items.filter((row) => row.can_remove).map((row) => (
         <div key={row.public_id} className="flex items-center justify-between gap-2 text-sm">
           <span className="min-w-0 truncate">{row.name}</span>
@@ -201,16 +169,61 @@ function ArchiveModuleLink({ item, courseId }) {
   );
 }
 
+function ArchiveBody({ text }) {
+  if (!text?.trim()) return null;
+  if (/<\/?[a-z][a-z0-9]*(?:\s|>|\/)/i.test(text)) {
+    return (
+      <div className="theory-content break-words overflow-x-auto"
+        dangerouslySetInnerHTML={{ __html: window.sanitizeHtml(text) }} />
+    );
+  }
+  return <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-ink/80">{text}</p>;
+}
+
 function ArchiveCard({ item, courseId, initialOpen, onSaved, onAssign }) {
-  const [open, setOpen] = React.useState(initialOpen);
+  const article = React.useRef(null);
+  const [near, setNear] = React.useState(false);
+  const [actionsOpen, setActionsOpen] = React.useState(initialOpen);
+  const [editing, setEditing] = React.useState(initialOpen);
+  const [attachments, setAttachments] = React.useState(item.attachments ?? null);
+  const [attachmentError, setAttachmentError] = React.useState('');
   const [draft, setDraft] = React.useState(() => archiveDraft(item));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
+  const needsAttachments = (near || editing) && attachments === null;
+
+  React.useEffect(() => {
+    if (!window.IntersectionObserver) {
+      setNear(true);
+      return undefined;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setNear(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: '160px' });
+    observer.observe(article.current);
+    return () => observer.disconnect();
+  }, []);
+
+  React.useEffect(() => {
+    if (!needsAttachments || attachmentError) return undefined;
+    let active = true;
+    window.fetchApiJson(item.editUrl, { auth: true })
+      .then((data) => { if (active) setAttachments(data.attachments || []); })
+      .catch(() => { if (active) setAttachmentError('Не удалось загрузить вложения.'); });
+    return () => { active = false; };
+  }, [item.editUrl, needsAttachments, attachmentError]);
+
+  React.useEffect(() => {
+    if (initialOpen) article.current.scrollIntoView({ block: 'center' });
+  }, [initialOpen]);
 
   const start = () => {
     setDraft(archiveDraft(item));
     setError('');
-    setOpen(true);
+    setEditing(true);
   };
 
   const save = async () => {
@@ -225,7 +238,8 @@ function ArchiveCard({ item, courseId, initialOpen, onSaved, onAssign }) {
           task_number: Number(draft.task_number),
         },
       });
-      setOpen(false);
+      setAttachments(saved.attachments || []);
+      setEditing(false);
       onSaved(saved);
     } catch (err) {
       setError(err.message || 'Не удалось сохранить');
@@ -235,29 +249,43 @@ function ArchiveCard({ item, courseId, initialOpen, onSaved, onAssign }) {
   };
 
   return (
-    <article className="rounded-2xl bg-white ring-1 ring-black/[0.06] p-4 shadow-soft">
-      <div className="flex items-start gap-4">
-        <div className="w-12 shrink-0 text-center">
-          <div className="text-2xl font-extrabold tracking-tight text-ink">{item.task_number}</div>
-          <div className="text-[10px] uppercase tracking-widest text-ink/40">номер</div>
-        </div>
+    <article ref={article} className="px-4 py-5 sm:px-7 sm:py-6">
+      <div className="mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <div className="font-semibold text-ink">{item.shelf_label}</div>
-          <div className="mt-0.5 text-sm text-ink/60">{item.short_title}</div>
-          {item.kege_number && <div className="mt-1 text-xs text-violet-700">КЭГЭ №{item.kege_number}</div>}
+          <h3 className="font-semibold text-ink break-words">{item.short_title}</h3>
+          {item.kege_number && <p className="mt-1 text-xs text-ink/55">КЭГЭ №{item.kege_number}</p>}
         </div>
-        <button type="button" onClick={() => onAssign(item.public_id)}
-          className="h-9 px-3 rounded-xl text-xs font-semibold text-violet-700 hover:bg-violet-50">Назначить ДЗ</button>
-        <button type="button" onClick={start}
-          className="h-9 px-3 rounded-xl text-xs font-semibold text-violet-700 ring-1 ring-violet-200 hover:bg-violet-50">
-          Править
+        <button type="button" aria-expanded={actionsOpen} onClick={() => setActionsOpen((open) => !open)}
+          className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-ink/65 hover:bg-violet-50 hover:text-violet-700">
+          Действия
         </button>
       </div>
-      {open && draft && (
+      {item.body?.trim()
+        ? <ArchiveBody text={item.body} />
+        : <p className="text-sm text-ink/60">Условие пока не добавлено.</p>}
+      {attachments?.length > 0 && <window.LessonAttachments items={attachments} statement={item.body} plain />}
+      {attachmentError && (
+        <p role="status" className="mt-2 text-sm text-ink/65">
+          {attachmentError}{' '}
+          <button type="button" className="text-violet-700 underline" onClick={() => setAttachmentError('')}>Повторить</button>
+        </p>
+      )}
+      {actionsOpen && (
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-black/[0.06] pt-3">
+          <button type="button" onClick={() => onAssign(item.public_id)}
+            className="py-1 text-sm font-semibold text-violet-700">Назначить ДЗ</button>
+          {!editing && <button type="button" onClick={start}
+            className="py-1 text-sm font-semibold text-violet-700">Редактировать</button>}
+          {(!item.source_kind || item.source_kind === 'short_answer') && (
+            <ArchiveModuleLink item={item} courseId={courseId} />
+          )}
+        </div>
+      )}
+      {actionsOpen && editing && (
         <div className="mt-4 space-y-3 border-t border-black/[0.06] pt-4">
           <div className="grid sm:grid-cols-3 gap-3">
             <label className="block text-xs text-ink/55">
-              Номер
+              Номер ЕГЭ
               <input value={draft.task_number}
                 onChange={(event) => setDraft({ ...draft, task_number: event.target.value })}
                 className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
@@ -283,31 +311,29 @@ function ArchiveCard({ item, courseId, initialOpen, onSaved, onAssign }) {
               className="mt-1 w-full px-3 py-2 rounded-xl ring-1 ring-black/[0.08] text-sm" />
           </label>
           <ArchiveDetailsFields draft={draft} setDraft={setDraft} />
-          <ArchiveImages editUrl={item.editUrl} />
+          {attachments !== null && <ArchiveImages editUrl={item.editUrl} items={attachments} setItems={setAttachments} />}
           {error && <p className="text-sm text-red-600">{error}</p>}
           <div className="flex gap-2">
             <button type="button" disabled={busy} onClick={save}
               className="h-10 px-4 rounded-xl btn-grad text-white text-sm font-semibold disabled:opacity-60">
               {busy ? 'Сохраняем…' : 'Сохранить'}
             </button>
-            <button type="button" onClick={() => setOpen(false)}
+            <button type="button" onClick={() => setEditing(false)}
               className="h-10 px-4 rounded-xl text-sm font-semibold text-ink/60">
-              Закрыть
+              Отмена
             </button>
           </div>
-          {(!item.source_kind || item.source_kind === 'short_answer') && (
-            <ArchiveModuleLink item={item} courseId={courseId} />
-          )}
         </div>
       )}
     </article>
   );
 }
 
-function NewArchiveCard({ courseId, onCreated }) {
-  const empty = archiveDraft({});
-  const [open, setOpen] = React.useState(false);
-  const [draft, setDraft] = React.useState(empty);
+function NewArchiveCard({ courseId, number, prototype, onCreated, onCancel }) {
+  const [draft, setDraft] = React.useState(() => archiveDraft({
+    task_number: number,
+    prototype_name: prototype,
+  }));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
 
@@ -323,8 +349,6 @@ function NewArchiveCard({ courseId, onCreated }) {
           body: { ...draft, task_number: Number(draft.task_number) },
         },
       );
-      setDraft(empty);
-      setOpen(false);
       onCreated(saved);
     } catch (err) {
       setError(err.message || 'Не удалось добавить');
@@ -333,21 +357,12 @@ function NewArchiveCard({ courseId, onCreated }) {
     }
   };
 
-  if (!open) {
-    return (
-      <button type="button" onClick={() => setOpen(true)}
-        className="h-10 px-4 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm font-semibold text-violet-700">
-        Добавить карточку
-      </button>
-    );
-  }
-
   return (
     <div className="rounded-2xl bg-white ring-1 ring-black/[0.06] p-4 space-y-3">
-      <h3 className="font-bold">Новая карточка</h3>
+      <h3 className="font-bold">Новое задание</h3>
       <div className="grid sm:grid-cols-3 gap-3">
         <label className="block text-xs text-ink/55">
-          Номер
+          Номер ЕГЭ
           <input value={draft.task_number}
             onChange={(event) => setDraft({ ...draft, task_number: event.target.value })}
             className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
@@ -378,7 +393,7 @@ function NewArchiveCard({ courseId, onCreated }) {
           className="h-10 px-4 rounded-xl btn-grad text-white text-sm font-semibold disabled:opacity-60">
           {busy ? 'Добавляем…' : 'Добавить'}
         </button>
-        <button type="button" onClick={() => setOpen(false)}
+        <button type="button" onClick={onCancel} disabled={busy}
           className="h-10 px-4 rounded-xl text-sm font-semibold text-ink/60">
           Отмена
         </button>
@@ -389,6 +404,8 @@ function NewArchiveCard({ courseId, onCreated }) {
 
 function TaskArchiveShelf({ courseId, onAssign }) {
   const [items, setItems] = React.useState([]);
+  const [selection, setSelection] = React.useState({ number: null, prototype: '' });
+  const [adding, setAdding] = React.useState(false);
   const [query, setQuery] = React.useState('');
   const [newCardId, setNewCardId] = React.useState('');
   const [loading, setLoading] = React.useState(true);
@@ -422,52 +439,93 @@ function TaskArchiveShelf({ courseId, onAssign }) {
         ? { ...item, ...saved }
         : item
     )));
+    setNewCardId('');
   };
 
-  if (loading) return <p className="text-sm text-ink/50">Собираем полку…</p>;
+  if (loading) return <p className="text-sm text-ink/50">Загрузка заданий…</p>;
   if (error) return <p className="text-sm text-red-600">{error}</p>;
 
   const search = query.trim().toLowerCase();
   const normalizedNumber = search.replace(/^#?0*/, '');
-  const groups = shelfGroups(items.filter((item) => !search
+  const matching = items.filter((item) => !search
     || item.kege_number === normalizedNumber
-    || [item.short_title, item.prototype_name].some((value) => value.toLowerCase().includes(search))));
+    || [item.short_title, item.prototype_name].some((value) => value.toLowerCase().includes(search)));
+  const numbers = [...new Set(matching.map((item) => item.task_number))].sort((a, b) => a - b);
+  const number = numbers.includes(selection.number) ? selection.number : numbers[0];
+  const numbered = matching.filter((item) => item.task_number === number);
+  const prototypes = [...new Set(numbered.map((item) => item.prototype_name))];
+  const prototype = prototypes.includes(selection.prototype) ? selection.prototype : prototypes[0];
+  const visible = numbered.filter((item) => item.prototype_name === prototype)
+    .sort((a, b) => a.order_index - b.order_index);
+
   return (
-    <div className="space-y-6" data-screen-label="Task archive">
-      <div>
+    <section className="max-w-4xl space-y-4" data-screen-label="Task archive">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-extrabold tracking-tight">Архив заданий</h2>
-        <p className="text-sm text-ink/55 mt-1">
-          Полка курса: номер, прототип и короткое название. Можно поправить карточку или добавить свою.
-        </p>
+        <button type="button" onClick={() => setAdding(true)} disabled={adding}
+          className="h-10 px-4 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm font-semibold text-violet-700 disabled:opacity-50">
+          Добавить задание
+        </button>
       </div>
-      <NewArchiveCard courseId={courseId} onCreated={(saved) => {
-        setNewCardId(saved.public_id);
-        setQuery('');
-        setItems((prev) => [...prev, {
-          ...saved,
-          editUrl: `/api/mentoring/courses/${encodeURIComponent(courseId)}/task-archive/${encodeURIComponent(saved.public_id)}/`,
-        }]);
-      }} />
-      <label className="block text-sm text-ink/70">
-        Поиск заданий
-        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)}
-          placeholder="Название, прототип или номер из КЭГЭ"
-          className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
-      </label>
-      {groups.length === 0 ? (
-        <p className="text-sm text-ink/50">{search ? 'Задания не найдены.' : 'В курсе пока нет заданий.'}</p>
-      ) : groups.map((group) => (
-        <section key={group.key} className="space-y-3">
-          <h3 className="text-sm font-bold text-ink/70">{group.label}</h3>
-          <div className="space-y-3">
-            {group.items.map((item) => (
-              <ArchiveCard key={item.public_id} item={item} courseId={courseId}
-                initialOpen={item.public_id === newCardId} onSaved={replace} onAssign={onAssign} />
-            ))}
+      {adding && <NewArchiveCard courseId={courseId} number={number} prototype={prototype}
+        onCancel={() => setAdding(false)} onCreated={(saved) => {
+          setAdding(false);
+          setNewCardId(saved.public_id);
+          setSelection({ number: saved.task_number, prototype: saved.prototype_name });
+          setQuery('');
+          setItems((prev) => [...prev, {
+            ...saved,
+            editUrl: `/api/mentoring/courses/${encodeURIComponent(courseId)}/task-archive/${encodeURIComponent(saved.public_id)}/`,
+          }]);
+        }} />}
+      {items.length > 0 && (
+        <div className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-black/[0.06]">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-sm font-semibold">
+              Номер ЕГЭ
+              <select value={number ?? ''} disabled={!numbers.length}
+                onChange={(event) => {
+                  setSelection({ number: Number(event.target.value), prototype: '' });
+                  setNewCardId('');
+                }}
+                className="mt-1 w-full h-11 px-3 rounded-xl bg-paper ring-1 ring-black/[0.08] text-sm disabled:opacity-50">
+                {!numbers.length && <option value="">Нет заданий</option>}
+                {numbers.map((value) => <option key={value} value={value}>Задание {value}</option>)}
+              </select>
+            </label>
+            <label className="block text-sm font-semibold">
+              Прототип
+              <select value={prototype ?? ''} disabled={!prototypes.length}
+                onChange={(event) => {
+                  setSelection({ number, prototype: event.target.value });
+                  setNewCardId('');
+                }}
+                className="mt-1 w-full h-11 px-3 rounded-xl bg-paper ring-1 ring-black/[0.08] text-sm disabled:opacity-50">
+                {!prototypes.length && <option value="">Нет прототипов</option>}
+                {prototypes.map((name) => <option key={name} value={name}>{name}</option>)}
+              </select>
+            </label>
           </div>
-        </section>
-      ))}
-    </div>
+          <details onToggle={(event) => { if (!event.currentTarget.open) setQuery(''); }}>
+            <summary className="w-fit cursor-pointer text-sm font-medium text-violet-700">Поиск заданий</summary>
+            <input type="search" aria-label="Поиск заданий" value={query}
+              onChange={(event) => { setQuery(event.target.value); setNewCardId(''); }}
+              placeholder="Название, прототип или номер из КЭГЭ"
+              className="mt-2 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+          </details>
+        </div>
+      )}
+      {visible.length ? (
+        <ol aria-label="Задания выбранного прототипа" className="rounded-2xl bg-white ring-1 ring-black/[0.06]">
+          {visible.map((item, index) => (
+            <li key={item.public_id} className={index ? 'border-t border-black/[0.06]' : ''}>
+              <ArchiveCard item={item} courseId={courseId}
+                initialOpen={item.public_id === newCardId} onSaved={replace} onAssign={onAssign} />
+            </li>
+          ))}
+        </ol>
+      ) : <p className="text-sm text-ink/60">{search ? 'Задания не найдены.' : 'В курсе пока нет заданий.'}</p>}
+    </section>
   );
 }
 

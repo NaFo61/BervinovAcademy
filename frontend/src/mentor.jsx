@@ -459,13 +459,15 @@ function MentorPage({ navigate, hashParams }) {
           <div className="p-4 rounded-xl bg-red-50 text-red-700 text-sm ring-1 ring-red-200">{error}</div>
         )}
 
-        <NewStudentsBlock
-          count={newStudentsCount}
-          items={newStudents}
-          loading={newStudentsLoading}
-          onOpenProfile={openProfile}
-          onOpenBoard={openBoard}
-        />
+        {tab !== 'archive' && (
+          <NewStudentsBlock
+            count={newStudentsCount}
+            items={newStudents}
+            loading={newStudentsLoading}
+            onOpenProfile={openProfile}
+            onOpenBoard={openBoard}
+          />
+        )}
 
         <div className="flex flex-wrap gap-2">
           {['courses', 'lessons', 'editor', 'archive', 'generate', 'students', 'code', 'quiz', 'exams', 'calls'].map((id) => (
