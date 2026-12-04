@@ -277,7 +277,10 @@ function TheoryBlocksView({ lesson, navigate }) {
   const view = prepareTheoryView(lesson);
   const blocks = view.blocks;
   const attachments = lesson?.attachments || [];
-  const imageUrls = view.images.map((image) => image.src);
+  const attachmentsByPath = new Map(attachments.map((row) => [imageIdentity(row.url), row]));
+  const imageUrls = view.images.map(({ src }) => (
+    window.lessonImageFileUrl(attachmentsByPath.get(imageIdentity(src))) || src
+  ));
   React.useLayoutEffect(() => {
     if (hostRef.current && window.enhancePythonBlocks) {
       window.enhancePythonBlocks(hostRef.current, navigate, lesson?.public_id || '');

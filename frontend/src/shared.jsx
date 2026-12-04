@@ -594,6 +594,14 @@ function mediaUrl(path) {
   return base + (path.startsWith('/') ? path : '/' + path);
 }
 
+function lessonImageFileUrl(row) {
+  const id = row?.public_id;
+  if (/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id || '')) {
+    return mediaUrl(`/api/communication/lesson-images/${id}/file/`);
+  }
+  return mediaUrl(row?.url);
+}
+
 function formatDrfError(data, depth = 0) {
   if (depth > 8) return '…';
   if (data == null || typeof data !== 'object') return null;
@@ -1293,7 +1301,7 @@ function fetchWithTimeout(url, options, ms) {
 
 async function fetchImageBlob(url) {
   const pull = async (target, options) => {
-    const response = await fetchWithTimeout(target, options, 4000);
+    const response = await fetchWithTimeout(target, options, 8000);
     if (!response.ok) throw new Error('image');
     return asImageBlob(await response.blob(), target);
   };
@@ -1614,7 +1622,7 @@ async function composeTaskSheetBlob({ statement, imageUrls, textOnly = false } =
   const urls = textOnly ? [] : (imageUrls || []).filter(Boolean);
   if ((!text && !urls.length) || typeof document === 'undefined') return null;
   const loaded = urls.length
-    ? await Promise.all(urls.map((url) => withTimeout(loadDrawableImage(url), 4000)))
+    ? await Promise.all(urls.map((url) => withTimeout(loadDrawableImage(url), 16000)))
     : [];
   const images = loaded.filter(Boolean);
   if (urls.length && images.length !== urls.length) throw new Error('images');
@@ -1714,11 +1722,11 @@ async function openTaskSheetOnBoard(navigate, { urls, title, statement } = {}) {
   }
   const blob = await withTimeout(
     composeTaskSheetBlob({ statement: text, imageUrls: list }),
-    8000,
+    20000,
   );
   if (!blob) throw new Error('empty');
   const file = new File([blob], 'zadanie.png', { type: 'image/png' });
-  const data = await withTimeout(uploadBoardAsset(file), 8000);
+  const data = await withTimeout(uploadBoardAsset(file), 20000);
   const url = mediaUrl(data?.url) || data?.url || '';
   if (!url) throw new Error('no url');
   openLessonImagesOnBoard(navigate, { urls: [url], title });
@@ -1871,7 +1879,7 @@ function LessonAttachments({ items, navigate, lessonTitle, lessonId, hideImages,
   const pairedAside = pair ? halves.filter((row) => row !== pair.left && row !== pair.right) : halves;
   const imageHref = (row) => mediaUrl(row?.url) || row?.url || '';
   const sendToBoard = async () => {
-    const urls = orderTaskImages(images).map(imageHref).filter(Boolean);
+    const urls = orderTaskImages(images).map(lessonImageFileUrl).filter(Boolean);
     if (!urls.length) {
       notifyUser('Схема не открылась', 'У картинки нет адреса, поэтому доска не получила задание.');
       return;
@@ -3967,6 +3975,7 @@ Object.assign(window, {
   AppNoticeHost,
   LessonImageZoom,
   LessonAttachments,
+  lessonImageFileUrl,
   renderExamTruthQuestion,
   isLessonImageAttachment,
   openLessonImagesOnBoard,

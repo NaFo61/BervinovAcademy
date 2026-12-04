@@ -120,7 +120,8 @@ function GivenTaskView({ assignmentId, navigate }) {
       <h2 className="mt-1 text-2xl font-extrabold tracking-tight">{row.shelf_label}</h2>
       <p className="mt-1 text-sm text-ink/55">{row.short_title}</p>
       <div className="mt-6">{window.renderExamTruthQuestion(row.body) || taskBody(row.body)}</div>
-      <window.LessonAttachments items={row.attachments} navigate={navigate} lessonTitle={row.short_title} />
+      <window.LessonAttachments items={row.attachments} navigate={navigate} lessonTitle={row.short_title}
+        statement={row.body} />
       {done ? (
         <div className="mt-6 rounded-2xl bg-emerald-50 ring-1 ring-emerald-100 p-4">
           <div className="text-sm font-semibold text-emerald-800">Ответ сдан</div>
