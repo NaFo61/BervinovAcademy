@@ -157,6 +157,66 @@ function theoryExerciseText(view) {
   return chunks.join('\n\n');
 }
 
+function legacyTheoryBoardCondition(paragraph) {
+  const solutionLabel = /^(ответ|решение|разбор|подсказка|вывод)(?:[\s.:]|$)/iu;
+  const label = paragraph.firstElementChild;
+  const statement = /^условие\s*[.:]/iu.test(paragraph.textContent.trim())
+    || (label?.matches('strong, b') && /^условие\s*[.:]?$/iu.test(label.textContent.trim()));
+  const heading = paragraph.previousElementSibling;
+  const formula = /^F[₁1]?\s*=/iu.test(paragraph.textContent.trim())
+    && heading?.matches('h3') && /^пример\s/iu.test(heading.textContent.trim())
+    && paragraph.nextElementSibling?.matches('table');
+  if (!statement && !formula) return [];
+  if ([...paragraph.querySelectorAll('strong, b')].some((node) => solutionLabel.test(node.textContent.trim()))) return [];
+
+  const parts = [paragraph];
+  // Older packs use separate siblings for the statement and its illustrations.
+  for (let node = paragraph.nextElementSibling; node; node = node.nextElementSibling) {
+    const illustration = node.matches('figure, img, table, .ege-sheet')
+      || (node.matches('p') && !node.textContent.trim() && node.querySelector('img'));
+    if (!illustration || node.matches('.answer, .solution') || solutionLabel.test(node.textContent.trim())) break;
+    parts.push(node);
+    if (formula) break;
+  }
+  return parts;
+}
+
+function theoryBoardHtml(html, tasks, attachmentsByPath) {
+  const content = document.createElement('template');
+  content.innerHTML = html;
+  const marker = 'div.theory-task-condition';
+
+  for (const node of content.content.querySelectorAll(`${marker}, p`)) {
+    if (node.closest('.answer, .solution, details') || node.parentElement?.closest(marker)) continue;
+    const parts = node.matches(marker) ? [node] : legacyTheoryBoardCondition(node);
+    if (!parts.length) continue;
+
+    const fragment = document.createElement('template');
+    fragment.content.append(...parts.map((part) => part.cloneNode(true)));
+    fragment.content.querySelectorAll('.answer, .solution, details').forEach((part) => part.remove());
+    if (!fragment.content.textContent.trim() && !fragment.content.querySelector('img[src]')) continue;
+
+    const urls = new Set();
+    fragment.content.querySelectorAll('img[src]').forEach((img) => {
+      const src = img.getAttribute('src');
+      const row = attachmentsByPath.get(imageIdentity(src));
+      const url = window.lessonImageFileUrl(row) || resolveImageUrl(src);
+      if (url) {
+        img.setAttribute('src', url);
+        urls.add(url);
+      }
+    });
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'mt-3 mb-4 min-h-11 px-4 rounded-xl text-sm font-semibold text-violet-800 bg-violet-50 ring-1 ring-violet-200 hover:bg-violet-100 disabled:opacity-60';
+    button.textContent = 'На доску';
+    button.dataset.theoryBoardExample = String(tasks.length);
+    tasks.push({ conditionHtml: fragment.innerHTML, urls: [...urls] });
+    parts.at(-1).after(button);
+  }
+  return content.innerHTML;
+}
+
 function BoardButton({ urls, title, navigate, statement }) {
   const loggedIn = !!window.getAccessToken?.();
   const enabled = typeof window.whiteboardFeatureEnabled === 'function'
@@ -275,12 +335,34 @@ function TheoryBlocksView({ lesson, navigate }) {
   const hostRef = React.useRef(null);
   const [zoom, setZoom] = React.useState(null);
   const view = prepareTheoryView(lesson);
-  const blocks = view.blocks;
   const attachments = lesson?.attachments || [];
   const attachmentsByPath = new Map(attachments.map((row) => [imageIdentity(row.url), row]));
+  const canSend = !!window.getAccessToken?.() && window.whiteboardFeatureEnabled?.()
+    && typeof navigate === 'function';
+  const tasks = [];
+  const withBoardButtons = (html) => canSend ? theoryBoardHtml(html, tasks, attachmentsByPath) : html;
+  const blocks = view.blocks?.map((block) => (
+    block.type === 'text' || block.type === 'callout'
+      ? { ...block, html: withBoardButtons(block.html) }
+      : block
+  ));
+  const legacyHtml = withBoardButtons(view.legacyHtml);
   const imageUrls = view.images.map(({ src }) => (
     window.lessonImageFileUrl(attachmentsByPath.get(imageIdentity(src))) || src
   ));
+  const sendExample = async (event) => {
+    const button = event.target.closest('button[data-theory-board-example]');
+    const task = button && tasks[button.dataset.theoryBoardExample];
+    if (!canSend || !task || button.disabled) return;
+    button.disabled = true;
+    try {
+      await window.openTaskSheetOnBoard(navigate, { ...task, title: lesson.title });
+    } catch (_) {
+      window.openLessonImagesOnBoard(navigate, { ...task, title: lesson.title });
+    } finally {
+      button.disabled = false;
+    }
+  };
   React.useLayoutEffect(() => {
     if (hostRef.current && window.enhancePythonBlocks) {
       window.enhancePythonBlocks(hostRef.current, navigate, lesson?.public_id || '');
@@ -323,7 +405,7 @@ function TheoryBlocksView({ lesson, navigate }) {
   const zoomNode = zoom && window.LessonImageZoom
     ? <window.LessonImageZoom src={zoom.src} alt={zoom.alt} onClose={() => setZoom(null)} />
     : null;
-  const board = (
+  const board = tasks.length === 0 && (
     <BoardButton
       urls={imageUrls}
       title={lesson?.title}
@@ -333,7 +415,7 @@ function TheoryBlocksView({ lesson, navigate }) {
   );
   if (blocks) {
     return (
-      <div ref={hostRef}>
+      <div ref={hostRef} onClick={sendExample}>
         {blocks.length > 0 && (
           <div className="mt-6 space-y-5">
             {theoryPieces(blocks).map((piece) => (
@@ -365,7 +447,7 @@ function TheoryBlocksView({ lesson, navigate }) {
     );
   }
   return (
-    <div ref={hostRef}>
+    <div ref={hostRef} onClick={sendExample}>
       {window.LessonAttachments && (
         <window.LessonAttachments
           items={attachments}
@@ -375,10 +457,10 @@ function TheoryBlocksView({ lesson, navigate }) {
           lessonId={lesson.public_id}
         />
       )}
-      {view.legacyHtml ? (
+      {legacyHtml ? (
         <div
           className="theory-content mt-6"
-          dangerouslySetInnerHTML={{ __html: window.sanitizeHtml(view.legacyHtml) }}
+          dangerouslySetInnerHTML={{ __html: window.sanitizeHtml(legacyHtml) }}
         />
       ) : null}
       {board}

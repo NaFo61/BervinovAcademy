@@ -647,6 +647,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
   const [backNav, setBackNav] = React.useState(null);
   const [placing, setPlacing] = React.useState(false);
   const placingRef = React.useRef(null);
+  const [conditionHtml, setConditionHtml] = React.useState('');
   const [sideImages, setSideImages] = React.useState([]);
   const [docVersion, setDocVersion] = React.useState(0);
 
@@ -1334,6 +1335,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     const pendingImport = !ownerFromQuery && window.consumeLessonBoardImport
       ? window.consumeLessonBoardImport()
       : null;
+    setConditionHtml(pendingImport?.conditionHtml || '');
     const savedReturn = window.readBoardReturn ? window.readBoardReturn() : null;
     const back = pendingImport?.backRoute
       ? { route: pendingImport.backRoute, query: pendingImport.backQuery || {}, title: pendingImport.title || '' }
@@ -2083,11 +2085,14 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
         </div>
       </div>}
       <div className="relative flex-1 min-h-0 overflow-hidden flex flex-col lg:flex-row">
-        {sideImages.length > 0 && (
-          <div className="shrink-0 lg:w-[42%] max-h-[38vh] lg:max-h-none lg:h-full overflow-auto bg-white border-b lg:border-b-0 lg:border-r border-black/[0.08] p-3">
+        {(conditionHtml || sideImages.length > 0) && (
+          <aside className="shrink-0 lg:w-[42%] max-h-[38vh] lg:max-h-none lg:h-full overflow-auto bg-white border-b lg:border-b-0 lg:border-r border-black/[0.08] p-3" aria-label={conditionHtml ? 'Условие задания' : 'Схема задания'}>
             <div className="text-[11px] font-semibold uppercase tracking-widest text-ink/45 mb-2">
-              Схема задания
+              {conditionHtml ? 'Условие задания' : 'Схема задания'}
             </div>
+            {conditionHtml && (
+              <div className="theory-content" dangerouslySetInnerHTML={{ __html: conditionHtml }} />
+            )}
             {sideImages.map((src) => (
               <img
                 key={src}
@@ -2096,7 +2101,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
                 className="w-full h-auto rounded-lg ring-1 ring-black/[0.06] bg-[#fafafa] mb-3"
               />
             ))}
-          </div>
+          </aside>
         )}
         <div className="relative flex-1 min-h-0 overflow-hidden">
           {error && (

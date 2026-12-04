@@ -1156,9 +1156,11 @@ function consumeLessonBoardImport() {
     if (!raw) return null;
     const data = JSON.parse(raw);
     const urls = Array.isArray(data?.urls) ? data.urls.filter(Boolean) : [];
-    if (!urls.length) return null;
+    const conditionHtml = typeof data?.conditionHtml === 'string' ? sanitizeHtml(data.conditionHtml) : '';
+    if (!urls.length && !conditionHtml) return null;
     return {
       urls,
+      conditionHtml,
       backRoute: data.backRoute || '',
       backQuery: data.backQuery && typeof data.backQuery === 'object' ? data.backQuery : {},
       title: data.title || '',
@@ -1168,9 +1170,9 @@ function consumeLessonBoardImport() {
   }
 }
 
-function openLessonImagesOnBoard(navigate, { urls, title } = {}) {
+function openLessonImagesOnBoard(navigate, { urls, title, conditionHtml = '' } = {}) {
   const list = (urls || []).filter(Boolean);
-  if (!list.length || typeof navigate !== 'function') return;
+  if ((!list.length && !conditionHtml) || typeof navigate !== 'function') return;
   const here = pageQueryObject();
   const backRoute = BOARD_RETURN_ROUTES.has(here.route) ? here.route : Routes.LEARN;
   const backQuery = BOARD_RETURN_ROUTES.has(here.route) ? here.query : {};
@@ -1178,11 +1180,15 @@ function openLessonImagesOnBoard(navigate, { urls, title } = {}) {
   try {
     sessionStorage.setItem(LESSON_BOARD_IMPORT_KEY, JSON.stringify({
       urls: list.slice(0, 1),
+      conditionHtml,
       backRoute,
       backQuery,
       title: title || '',
     }));
-  } catch (_) { /* quota */ }
+  } catch (_) {
+    notifyUser('Не удалось перенести на доску', 'Обновите страницу и попробуйте ещё раз.');
+    return;
+  }
   navigate(Routes.WHITEBOARD);
 }
 
@@ -1712,12 +1718,12 @@ function orderTaskImages(images) {
   return (Array.isArray(images) ? [...images] : []).sort((a, b) => rank(a) - rank(b));
 }
 
-async function openTaskSheetOnBoard(navigate, { urls, title, statement } = {}) {
+async function openTaskSheetOnBoard(navigate, { urls, title, statement, conditionHtml = '' } = {}) {
   const list = (urls || []).filter(Boolean);
   const text = sheetPlain(statement);
-  if ((!list.length && !text) || typeof navigate !== 'function') return;
-  if (list.length === 1 && !text) {
-    openLessonImagesOnBoard(navigate, { urls: list, title });
+  if ((!list.length && !text && !conditionHtml) || typeof navigate !== 'function') return;
+  if (list.length <= 1 && !text) {
+    openLessonImagesOnBoard(navigate, { urls: list, title, conditionHtml });
     return;
   }
   const blob = await withTimeout(
@@ -1729,7 +1735,7 @@ async function openTaskSheetOnBoard(navigate, { urls, title, statement } = {}) {
   const data = await withTimeout(uploadBoardAsset(file), 20000);
   const url = mediaUrl(data?.url) || data?.url || '';
   if (!url) throw new Error('no url');
-  openLessonImagesOnBoard(navigate, { urls: [url], title });
+  openLessonImagesOnBoard(navigate, { urls: [url], title, conditionHtml });
 }
 
 function safeFileName(name) {
