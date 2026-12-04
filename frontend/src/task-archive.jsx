@@ -1,8 +1,91 @@
 // Полка заданий и вкладка «Сгенерировать задание» в кабинете ментора.
 
+const ARCHIVE_IMAGE_ACCEPT = '.png,.jpg,.jpeg,.gif,.webp';
+const ARCHIVE_MAX_IMAGE_SIZE = 20 * 1024 * 1024;
+
 function personLabel(row) {
   const name = [row.first_name, row.last_name].filter(Boolean).join(' ').trim();
   return name || row.email || 'Ученик';
+}
+
+function ArchivePicker({ label, options, value, onChange, empty = 'Выберите', disabled }) {
+  const id = React.useId();
+  const trigger = React.useRef(null);
+  const list = React.useRef(null);
+  const [open, setOpen] = React.useState(false);
+  const [above, setAbove] = React.useState(false);
+  const selected = options.find((option) => option.value === value);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const option = list.current?.querySelector('[aria-selected="true"]') || list.current?.firstElementChild;
+    option?.focus();
+  }, [open]);
+
+  const show = () => {
+    const rect = trigger.current.getBoundingClientRect();
+    setAbove(window.innerHeight - rect.bottom < 240 && rect.top > 240);
+    setOpen(true);
+  };
+
+  const close = () => {
+    setOpen(false);
+    trigger.current.focus();
+  };
+
+  const handleKeys = (event) => {
+    if (event.key === 'Escape' && open) {
+      event.preventDefault();
+      close();
+      return;
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    if (!open) {
+      show();
+      return;
+    }
+    const rows = [...list.current.children];
+    const current = rows.indexOf(document.activeElement);
+    const next = {
+      ArrowDown: Math.min(current + 1, rows.length - 1),
+      ArrowUp: Math.max(current - 1, 0),
+      Home: 0,
+      End: rows.length - 1,
+    }[event.key];
+    rows[next]?.focus();
+  };
+
+  return (
+    <div className="relative min-w-0" onKeyDown={handleKeys}
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
+      <span id={id + '-label'} className="mb-1.5 block text-sm font-semibold text-ink">{label}</span>
+      <button ref={trigger} type="button" disabled={disabled || !options.length}
+        aria-labelledby={id + '-label ' + id + '-value'} aria-haspopup="listbox" aria-expanded={open}
+        aria-controls={open ? id + '-options' : undefined}
+        onClick={() => open ? setOpen(false) : show()}
+        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-sm font-semibold hover:border-violet-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500 disabled:opacity-50">
+        <span id={id + '-value'} className="min-w-0 truncate">{selected?.label || empty}</span>
+        <window.I.ChevronDown className={`h-4 w-4 shrink-0 text-ink/60 ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div ref={list} id={id + '-options'} role="listbox" aria-labelledby={id + '-label'}
+          className={`absolute inset-x-0 z-30 max-h-64 overflow-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-soft ${above ? 'bottom-full mb-1.5' : 'top-full mt-1.5'}`}>
+          {options.map((option) => {
+            const active = option.value === value;
+            return (
+              <button key={option.value} type="button" role="option" aria-selected={active} tabIndex={-1}
+                onClick={() => { onChange(option.value); close(); }}
+                className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-violet-50 focus:bg-violet-50 focus:outline-none ${active ? 'font-semibold text-violet-800' : 'text-ink'}`}>
+                <span className="min-w-0 break-words">{option.label}</span>
+                {active && <window.I.Check className="h-4 w-4 shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function archiveDraft(item) {
@@ -25,7 +108,6 @@ function ArchiveDetailsFields({ draft, setDraft }) {
         <input value={draft.kege_number} inputMode="numeric" maxLength={21} placeholder="Например, 12345"
           onChange={(event) => setDraft({ ...draft, kege_number: event.target.value })}
           className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
-        <span className="block mt-1 text-ink/55">Чтобы одно и то же задание не сдало ДЗ дважды.</span>
       </label>
       <label className="block text-xs text-ink/60">
         Правильный ответ
@@ -43,6 +125,12 @@ function ArchiveDetailsFields({ draft, setDraft }) {
   );
 }
 
+function uploadArchiveImage(editUrl, file) {
+  const form = new FormData();
+  form.append('file', file);
+  return window.fetchApiForm(editUrl + 'attachments/', form, { method: 'POST' });
+}
+
 function ArchiveImages({ editUrl, items, setItems }) {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
@@ -53,9 +141,7 @@ function ArchiveImages({ editUrl, items, setItems }) {
     setError('');
     try {
       for (const file of files) {
-        const form = new FormData();
-        form.append('file', file);
-        const row = await window.fetchApiForm(editUrl + 'attachments/', form, { method: 'POST' });
+        const row = await uploadArchiveImage(editUrl, file);
         setItems((current) => [...current, row]);
       }
     } catch (err) {
@@ -88,7 +174,7 @@ function ArchiveImages({ editUrl, items, setItems }) {
     }}>
       <label className="block text-xs text-ink/60">
         Картинки к условию
-        <input type="file" multiple accept=".png,.jpg,.jpeg,.gif,.webp" disabled={busy}
+        <input type="file" multiple accept={ARCHIVE_IMAGE_ACCEPT} disabled={busy}
           className="mt-1 block w-full text-sm"
           onChange={(event) => {
             upload(Array.from(event.target.files));
@@ -152,13 +238,12 @@ function ArchiveModuleLink({ item, courseId }) {
           Добавить в модуль
         </button>
       ) : modules.length ? (
-        <div className="flex flex-wrap gap-2">
-          <select aria-label="Модуль курса" value={moduleId} disabled={busy}
-            className="h-10 max-w-full rounded-xl px-2 ring-1 ring-black/[0.08] text-sm"
-            onChange={(event) => { setModuleId(event.target.value); setMessage(''); }}>
-            <option value="">Выберите модуль</option>
-            {modules.map((module) => <option key={module.public_id} value={module.public_id}>{module.title}</option>)}
-          </select>
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="min-w-[220px] max-w-full">
+            <ArchivePicker label="Модуль курса" value={moduleId} disabled={busy} empty="Выберите модуль"
+              options={modules.map((module) => ({ value: module.public_id, label: module.title }))}
+              onChange={(next) => { setModuleId(next); setMessage(''); }} />
+          </div>
           <button type="button" onClick={link} disabled={!moduleId || busy}
             className="h-10 px-4 rounded-xl text-sm font-semibold text-violet-700 disabled:opacity-50">Связать</button>
         </div>
@@ -171,6 +256,8 @@ function ArchiveModuleLink({ item, courseId }) {
 
 function ArchiveBody({ text }) {
   if (!text?.trim()) return null;
+  const truthQuestion = window.renderExamTruthQuestion(text);
+  if (truthQuestion) return truthQuestion;
   if (/<\/?[a-z][a-z0-9]*(?:\s|>|\/)/i.test(text)) {
     return (
       <div className="theory-content break-words overflow-x-auto"
@@ -180,12 +267,12 @@ function ArchiveBody({ text }) {
   return <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-ink/80">{text}</p>;
 }
 
-function ArchiveCard({ item, courseId, initialOpen, onSaved, onAssign }) {
+function ArchiveCard({ item, courseId, isNew, onSaved, onAssign }) {
   const article = React.useRef(null);
   const titleId = React.useId();
   const [near, setNear] = React.useState(false);
-  const [actionsOpen, setActionsOpen] = React.useState(initialOpen);
-  const [editing, setEditing] = React.useState(initialOpen);
+  const [actionsOpen, setActionsOpen] = React.useState(false);
+  const [editing, setEditing] = React.useState(false);
   const [attachments, setAttachments] = React.useState(item.attachments ?? null);
   const [attachmentError, setAttachmentError] = React.useState('');
   const [draft, setDraft] = React.useState(() => archiveDraft(item));
@@ -218,8 +305,8 @@ function ArchiveCard({ item, courseId, initialOpen, onSaved, onAssign }) {
   }, [item.editUrl, needsAttachments, attachmentError]);
 
   React.useEffect(() => {
-    if (initialOpen) article.current.scrollIntoView({ block: 'center' });
-  }, [initialOpen]);
+    if (isNew) article.current.scrollIntoView({ block: 'center' });
+  }, [isNew]);
 
   const start = () => {
     setDraft(archiveDraft(item));
@@ -331,6 +418,23 @@ function ArchiveCard({ item, courseId, initialOpen, onSaved, onAssign }) {
   );
 }
 
+function ArchiveImagePreview({ file, onRemove }) {
+  const [url, setUrl] = React.useState('');
+  React.useEffect(() => {
+    const objectUrl = URL.createObjectURL(file);
+    setUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file]);
+  return (
+    <li className="flex items-center gap-3 rounded-xl bg-paper p-2 text-sm">
+      {url && <img src={url} alt="" className="h-12 w-16 shrink-0 rounded-lg bg-white object-contain" />}
+      <span className="min-w-0 flex-1 truncate" title={file.name}>{file.name}</span>
+      <button type="button" onClick={onRemove} aria-label={`Убрать ${file.name}`}
+        className="rounded-lg px-2 py-2 text-xs font-semibold text-red-700 hover:bg-red-50">Убрать</button>
+    </li>
+  );
+}
+
 function NewArchiveCard({ courseId, number, prototype, onCreated, onCancel }) {
   const [draft, setDraft] = React.useState(() => archiveDraft({
     task_number: number,
@@ -338,69 +442,130 @@ function NewArchiveCard({ courseId, number, prototype, onCreated, onCancel }) {
   }));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
+  const [files, setFiles] = React.useState([]);
+  const [savedCard, setSavedCard] = React.useState(null);
+  const fileId = React.useRef(0);
 
-  const save = async () => {
+  const queueFiles = (selected) => {
+    if (busy) return;
+    const valid = [];
+    const rejected = [];
+    for (const file of selected) {
+      if (!/\.(?:png|jpe?g|gif|webp)$/i.test(file.name)
+        || !file.size || file.size > ARCHIVE_MAX_IMAGE_SIZE) {
+        rejected.push(file.name);
+      } else {
+        valid.push({ file, id: fileId.current++ });
+      }
+    }
+    setFiles((pending) => [...pending, ...valid]);
+    setError(rejected.length
+      ? `Не добавлены: ${rejected.join(', ')}. Подойдут PNG, JPEG, GIF и WebP до 20 МБ.`
+      : '');
+  };
+
+  const save = async (event) => {
+    event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError('');
+    let uploading = null;
+    const path = `/api/mentoring/courses/${encodeURIComponent(courseId)}/task-archive/`;
+    const editUrl = savedCard && path + encodeURIComponent(savedCard.public_id) + '/';
     try {
-      const saved = await window.fetchApiJson(
-        `/api/mentoring/courses/${encodeURIComponent(courseId)}/task-archive/`,
-        {
-          method: 'POST',
-          auth: true,
-          body: { ...draft, task_number: Number(draft.task_number) },
-        },
-      );
+      let saved = await window.fetchApiJson(editUrl || path, {
+        method: editUrl ? 'PATCH' : 'POST',
+        auth: true,
+        body: { ...draft, task_number: Number(draft.task_number) },
+      });
+      setSavedCard(saved);
+      const uploadUrl = path + encodeURIComponent(saved.public_id) + '/';
+      for (const { file, id } of files) {
+        uploading = file;
+        const row = await uploadArchiveImage(uploadUrl, file);
+        saved = { ...saved, attachments: [...(saved.attachments || []), row] };
+        setSavedCard(saved);
+        setFiles((pending) => pending.filter((entry) => entry.id !== id));
+      }
       onCreated(saved);
     } catch (err) {
-      setError(err.message || 'Не удалось добавить');
+      setError(uploading
+        ? `Задание сохранено. Фото «${uploading.name}» не загрузилось. ${err.message}`
+        : err.message || 'Не удалось сохранить задание.');
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="rounded-2xl bg-white ring-1 ring-black/[0.06] p-4 space-y-3">
+    <form className="rounded-2xl bg-white ring-1 ring-black/[0.06] p-4 sm:p-5 space-y-4"
+      onSubmit={save} onPaste={(event) => {
+        const images = Array.from(event.clipboardData.files).filter((file) => file.type.startsWith('image/'));
+        if (images.length && !busy) {
+          event.preventDefault();
+          queueFiles(images);
+        }
+      }}>
       <h3 className="font-bold">Новое задание</h3>
-      <div className="grid sm:grid-cols-3 gap-3">
+      <fieldset disabled={busy} className="min-w-0 space-y-4">
+        <div className="grid sm:grid-cols-3 gap-3">
+          <label className="block text-xs text-ink/55">
+            Номер ЕГЭ
+            <input type="number" min={1} required value={draft.task_number}
+              onChange={(event) => setDraft({ ...draft, task_number: event.target.value })}
+              className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+          </label>
+          <label className="block text-xs text-ink/55 sm:col-span-2">
+            Прототип, например зеркалка
+            <input required maxLength={80} value={draft.prototype_name}
+              onChange={(event) => setDraft({ ...draft, prototype_name: event.target.value })}
+              className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+          </label>
+        </div>
         <label className="block text-xs text-ink/55">
-          Номер ЕГЭ
-          <input value={draft.task_number}
-            onChange={(event) => setDraft({ ...draft, task_number: event.target.value })}
+          Короткое название
+          <input required maxLength={200} value={draft.short_title}
+            onChange={(event) => setDraft({ ...draft, short_title: event.target.value })}
             className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
         </label>
-        <label className="block text-xs text-ink/55 sm:col-span-2">
-          Прототип, например зеркалка
-          <input value={draft.prototype_name}
-            onChange={(event) => setDraft({ ...draft, prototype_name: event.target.value })}
-            className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+        <label className="block text-xs text-ink/55">
+          Текст задания
+          <textarea value={draft.body} rows={4}
+            onChange={(event) => setDraft({ ...draft, body: event.target.value })}
+            className="mt-1 w-full px-3 py-2 rounded-xl ring-1 ring-black/[0.08] text-sm" />
         </label>
-      </div>
-      <label className="block text-xs text-ink/55">
-        Короткое название
-        <input value={draft.short_title}
-          onChange={(event) => setDraft({ ...draft, short_title: event.target.value })}
-          className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
-      </label>
-      <label className="block text-xs text-ink/55">
-        Текст задания
-        <textarea value={draft.body} rows={4}
-          onChange={(event) => setDraft({ ...draft, body: event.target.value })}
-          className="mt-1 w-full px-3 py-2 rounded-xl ring-1 ring-black/[0.08] text-sm" />
-      </label>
-      <ArchiveDetailsFields draft={draft} setDraft={setDraft} />
-      {error && <p className="text-sm text-red-600">{error}</p>}
-      <div className="flex gap-2">
-        <button type="button" disabled={busy} onClick={save}
+        <div className="space-y-2" onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
+          event.preventDefault();
+          queueFiles(Array.from(event.dataTransfer.files));
+        }}>
+          <label className="flex flex-col items-center gap-1 rounded-xl border border-dashed border-violet-300 bg-violet-50 px-3 py-4 text-center cursor-pointer focus-within:ring-2 focus-within:ring-violet-500">
+            <span className="text-sm font-semibold text-violet-800">Добавить фото</span>
+            <span className="text-xs text-ink/65">Выбрать файлы, перетащить или вставить через Ctrl+V</span>
+            <input type="file" multiple accept={ARCHIVE_IMAGE_ACCEPT} className="sr-only" aria-label="Добавить фото"
+              onChange={(event) => {
+                queueFiles(Array.from(event.target.files));
+                event.target.value = '';
+              }} />
+          </label>
+          {files.length > 0 && <ul className="space-y-1">
+            {files.map(({ file, id }) => <ArchiveImagePreview key={id} file={file}
+              onRemove={() => setFiles((pending) => pending.filter((entry) => entry.id !== id))} />)}
+          </ul>}
+        </div>
+        <ArchiveDetailsFields draft={draft} setDraft={setDraft} />
+      </fieldset>
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={busy}
           className="h-10 px-4 rounded-xl btn-grad text-white text-sm font-semibold disabled:opacity-60">
-          {busy ? 'Добавляем…' : 'Добавить'}
+          {busy ? 'Сохраняем…' : savedCard ? 'Повторить сохранение' : 'Сохранить задание'}
         </button>
-        <button type="button" onClick={onCancel} disabled={busy}
+        <button type="button" onClick={() => savedCard ? onCreated(savedCard) : onCancel()} disabled={busy}
           className="h-10 px-4 rounded-xl text-sm font-semibold text-ink/60">
-          Отмена
+          {savedCard ? 'Открыть сохранённое задание' : 'Отмена'}
         </button>
       </div>
-    </div>
+    </form>
   );
 }
 
@@ -483,30 +648,12 @@ function TaskArchiveShelf({ courseId, onAssign }) {
       {items.length > 0 && (
         <div className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-black/[0.06]">
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-sm font-semibold">
-              Номер ЕГЭ
-              <select value={number ?? ''} disabled={!numbers.length}
-                onChange={(event) => {
-                  setSelection({ number: Number(event.target.value), prototype: '' });
-                  setNewCardId('');
-                }}
-                className="mt-1 w-full h-11 px-3 rounded-xl bg-paper ring-1 ring-black/[0.08] text-sm disabled:opacity-50">
-                {!numbers.length && <option value="">Нет заданий</option>}
-                {numbers.map((value) => <option key={value} value={value}>Задание {value}</option>)}
-              </select>
-            </label>
-            <label className="block text-sm font-semibold">
-              Прототип
-              <select value={prototype ?? ''} disabled={!prototypes.length}
-                onChange={(event) => {
-                  setSelection({ number, prototype: event.target.value });
-                  setNewCardId('');
-                }}
-                className="mt-1 w-full h-11 px-3 rounded-xl bg-paper ring-1 ring-black/[0.08] text-sm disabled:opacity-50">
-                {!prototypes.length && <option value="">Нет прототипов</option>}
-                {prototypes.map((name) => <option key={name} value={name}>{name}</option>)}
-              </select>
-            </label>
+            <ArchivePicker label="Номер ЕГЭ" value={number} empty="Нет заданий"
+              options={numbers.map((value) => ({ value, label: `Задание ${value}` }))}
+              onChange={(next) => { setSelection({ number: next, prototype: '' }); setNewCardId(''); }} />
+            <ArchivePicker label="Прототип" value={prototype} empty="Нет прототипов"
+              options={prototypes.map((value) => ({ value, label: value }))}
+              onChange={(next) => { setSelection({ number, prototype: next }); setNewCardId(''); }} />
           </div>
           <details onToggle={(event) => { if (!event.currentTarget.open) setQuery(''); }}>
             <summary className="w-fit cursor-pointer text-sm font-medium text-violet-700">Поиск заданий</summary>
@@ -522,7 +669,7 @@ function TaskArchiveShelf({ courseId, onAssign }) {
           {visible.map((item, index) => (
             <li key={item.public_id} className={index ? 'border-t border-black/[0.06]' : ''}>
               <ArchiveCard item={item} courseId={courseId}
-                initialOpen={item.public_id === newCardId} onSaved={replace} onAssign={onAssign} />
+                isNew={item.public_id === newCardId} onSaved={replace} onAssign={onAssign} />
             </li>
           ))}
         </ol>
@@ -643,29 +790,15 @@ function TaskGeneratePanel({ courseId, initialItemId }) {
       {error && <p className="text-sm text-red-600">{error}</p>}
       {hint && <p className="text-sm text-emerald-700">{hint}</p>}
       <div className="grid sm:grid-cols-2 gap-3">
-        <label className="block text-xs text-ink/55">
-          Номер задания
-          <select value={number} onChange={(event) => {
-            const next = event.target.value;
+        <ArchivePicker label="Номер задания" value={number} empty="Нет заданий"
+          options={numbers.map((value) => ({ value, label: `Задание ${value}` }))}
+          onChange={(next) => {
             setNumber(next);
             const nextProto = items.find((item) => String(item.task_number) === next);
             setPrototype(nextProto ? nextProto.prototype_name : '');
-          }}
-            className="mt-1 w-full h-11 px-3 rounded-xl ring-1 ring-black/[0.08] bg-white text-sm">
-            {numbers.map((value) => (
-              <option key={value} value={value}>{value}</option>
-            ))}
-          </select>
-        </label>
-        <label className="block text-xs text-ink/55">
-          Прототип
-          <select value={prototype} onChange={(event) => setPrototype(event.target.value)}
-            className="mt-1 w-full h-11 px-3 rounded-xl ring-1 ring-black/[0.08] bg-white text-sm">
-            {prototypes.map((value) => (
-              <option key={value} value={value}>{number} задание {value}</option>
-            ))}
-          </select>
-        </label>
+          }} />
+        <ArchivePicker label="Прототип" value={prototype} empty="Нет прототипов"
+          options={prototypes.map((value) => ({ value, label: value }))} onChange={setPrototype} />
       </div>
       <div className="rounded-2xl bg-white ring-1 ring-black/[0.06] p-4">
         <div className="text-xs font-semibold uppercase tracking-widest text-ink/40">Карточка</div>

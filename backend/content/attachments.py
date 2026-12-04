@@ -8,6 +8,8 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 from rest_framework import serializers
 
+from content.truth_tables import attachment_truth_table
+
 ALLOWED_EXTENSIONS = frozenset(
     {
         ".pdf",
@@ -123,13 +125,17 @@ def serialize_attachment(obj, request=None) -> dict:
             url = ""
         if request and url.startswith("/"):
             url = request.build_absolute_uri(url)
-    return {
+    payload = {
         "public_id": str(obj.public_id),
         "name": obj.original_name or Path(obj.file.name).name,
         "size": obj.size,
         "content_type": obj.content_type or "",
         "url": url,
     }
+    truth_table = attachment_truth_table(obj)
+    if truth_table:
+        payload["truth_table"] = truth_table
+    return payload
 
 
 def serialize_lesson_attachments(

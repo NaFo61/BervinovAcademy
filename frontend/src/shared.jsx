@@ -1809,6 +1809,49 @@ function LessonImageZoom({ src, alt, onClose }) {
   return tree;
 }
 
+function ExamTruthTable({ table }) {
+  return (
+    <div className="ege-truth-table-wrap">
+      <table className="ege-truth-table" aria-label="Фрагмент таблицы истинности">
+        <thead>
+          <tr>{table.headers.map((value, index) => (
+            <th key={index} scope="col" aria-label={value || `Столбец ${index + 1}`}>{value}</th>
+          ))}</tr>
+        </thead>
+        <tbody>
+          {table.rows.map((row, rowIndex) => (
+            <tr key={rowIndex}>{row.map((value, index) => <td key={index}>{value}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function renderExamTruthQuestion(statement) {
+  const match = String(statement || '').trim().match(
+    /^Функция\s+([^\n]+?)\.\s*Во фрагменте везде F\s*=\s*([01])\.\s*Строки:\s*([^.]+)\.\s*(.*)$/is,
+  );
+  if (!match) return null;
+  const [, formula, result, fragment, instruction] = match;
+  const rows = fragment.split(';').map((row) => row.split(',').map((cell) => cell.trim().toLowerCase()));
+  if (rows.length !== 3 || rows.some((row) => row.length !== 4
+    || row.some((cell) => !['0', '1', 'пусто', ''].includes(cell)))) return null;
+  const table = {
+    headers: ['', '', '', '', 'F'],
+    rows: rows.map((row) => [...row.map((cell) => cell === 'пусто' ? '' : cell), result]),
+  };
+  return (
+    <div className="space-y-3 text-[15px] leading-relaxed text-ink/80">
+      <p>Дана логическая функция от четырёх переменных.</p>
+      <p className="ege-truth-formula">F = {formula}</p>
+      <p>В таблице приведён фрагмент из трёх различных строк. Столбцы переменных не подписаны.</p>
+      <ExamTruthTable table={table} />
+      <p>Определите порядок переменных в столбцах. {instruction}</p>
+    </div>
+  );
+}
+
 function LessonAttachments({ items, navigate, lessonTitle, lessonId, hideImages, statement, options, tests, plain }) {
   const [zoom, setZoom] = React.useState(null);
   const [fileBusy, setFileBusy] = React.useState('');
@@ -1820,8 +1863,10 @@ function LessonAttachments({ items, navigate, lessonTitle, lessonId, hideImages,
   const loggedIn = !!getAccessToken();
   const canBoard = loggedIn && whiteboardFeatureEnabled() && images.length > 0 && typeof navigate === 'function';
   const statementText = buildExerciseBoardText({ statement, options, tests });
-  const sheets = combinedExamImages(images);
-  const halves = images.filter((row) => !sheets.includes(row));
+  const tables = images.filter((row) => row.truth_table);
+  const pictures = images.filter((row) => !row.truth_table);
+  const sheets = combinedExamImages(pictures);
+  const halves = pictures.filter((row) => !sheets.includes(row));
   const pair = pairExamImages(halves, statement);
   const pairedAside = pair ? halves.filter((row) => row !== pair.left && row !== pair.right) : halves;
   const imageHref = (row) => mediaUrl(row?.url) || row?.url || '';
@@ -1848,13 +1893,14 @@ function LessonAttachments({ items, navigate, lessonTitle, lessonId, hideImages,
   return (
     <div className="mt-5 space-y-4">
       {images.length > 0 && (
-        <div className={plain ? 'mt-4' : 'rounded-2xl ring-1 ring-black/[0.06] bg-white p-3 sm:p-4'}>
-          {!plain && (
+        <div className={plain || !pictures.length ? 'mt-4' : 'rounded-2xl ring-1 ring-black/[0.06] bg-white p-3 sm:p-4'}>
+          {!plain && pictures.length > 0 && (
             <div className="text-xs font-semibold uppercase tracking-widest text-ink/50 mb-3">
               Схема к заданию
             </div>
           )}
           <div className="space-y-3">
+            {tables.map((row) => <ExamTruthTable key={row.public_id} table={row.truth_table} />)}
             {sheets.map((row) => (
               <ExamSinglePicture
                 key={row.public_id || row.name}
@@ -3921,6 +3967,7 @@ Object.assign(window, {
   AppNoticeHost,
   LessonImageZoom,
   LessonAttachments,
+  renderExamTruthQuestion,
   isLessonImageAttachment,
   openLessonImagesOnBoard,
   openTaskSheetOnBoard,

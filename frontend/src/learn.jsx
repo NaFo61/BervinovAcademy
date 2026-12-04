@@ -1659,7 +1659,7 @@ function ShortAnswerLesson({
   const taskText = visibleText(lesson.question_text);
   const taskCard = taskText ? (
     <div className="mt-6 p-6 bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-soft">
-      <p className="text-[14px] text-ink/80 leading-relaxed">{taskText}</p>
+      {window.renderExamTruthQuestion(taskText) || <p className="text-[14px] text-ink/80 leading-relaxed">{taskText}</p>}
     </div>
   ) : null;
 
