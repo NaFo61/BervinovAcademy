@@ -182,6 +182,7 @@ function ArchiveBody({ text }) {
 
 function ArchiveCard({ item, courseId, initialOpen, onSaved, onAssign }) {
   const article = React.useRef(null);
+  const titleId = React.useId();
   const [near, setNear] = React.useState(false);
   const [actionsOpen, setActionsOpen] = React.useState(initialOpen);
   const [editing, setEditing] = React.useState(initialOpen);
@@ -252,10 +253,11 @@ function ArchiveCard({ item, courseId, initialOpen, onSaved, onAssign }) {
     <article ref={article} className="px-4 py-5 sm:px-7 sm:py-6">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h3 className="font-semibold text-ink break-words">{item.short_title}</h3>
+          <h3 id={titleId} className="font-semibold text-ink break-words">{item.short_title}</h3>
           {item.kege_number && <p className="mt-1 text-xs text-ink/55">КЭГЭ №{item.kege_number}</p>}
         </div>
-        <button type="button" aria-expanded={actionsOpen} onClick={() => setActionsOpen((open) => !open)}
+        <button type="button" aria-expanded={actionsOpen} aria-describedby={titleId}
+          onClick={() => setActionsOpen((open) => !open)}
           className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-ink/65 hover:bg-violet-50 hover:text-violet-700">
           Действия
         </button>
