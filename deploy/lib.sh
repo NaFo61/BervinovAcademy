@@ -260,6 +260,10 @@ _ice_safe_reason() {
   local line=""
   line="$(grep -E '^(ERROR|FATAL|psql:|docker:)' "$errfile" 2>/dev/null | head -n 1 || true)"
   line="${line//$'\r'/}"
+  if [[ "$line" == *'user "'* || "$line" == *'password authentication'* || "$line" == *[0-9]*.[0-9]* ]]; then
+    echo "role setup failed: authentication failed"
+    return 0
+  fi
   if [[ -z "$line" || "$line" == *"://"* || "$line" == *"@"* || ${#line} -gt 160 ]]; then
     echo "role setup failed"
     return 0
@@ -269,6 +273,37 @@ _ice_safe_reason() {
     return 0
   fi
   echo "role setup failed: ${line}"
+}
+
+# Сокет внутри контейнера, без пароля в команде. Иначе клиент
+# уходит в сеть по имени сервиса и требует пароль, которого у него нет.
+_ice_run_psql() {
+  local pg="$1"
+  local bin="$2"
+  local db="$3"
+  local user="$4"
+  local sql="$5"
+  local out="$6"
+  local err="$7"
+  local socket=""
+  for socket in /var/run/postgresql /tmp; do
+    if docker exec \
+      -e PGHOST= -e PGHOSTADDR= -e PGPASSWORD= \
+      -i "$pg" \
+      "$bin" -h "$socket" -q -v ON_ERROR_STOP=1 -U "$user" -d "$db" \
+      <"$sql" >"$out" 2>"$err"; then
+      return 0
+    fi
+    if docker exec \
+      -e PGHOST= -e PGHOSTADDR= \
+      -i "$pg" \
+      sh -c 'PW="${POSTGRES_PASSWORD:-${POSTGRESQL_PASSWORD:-}}"; PGPASSWORD="$PW" exec "$1" -h "$2" -q -v ON_ERROR_STOP=1 -U "$3" -d "$4"' \
+      sh "$bin" "$socket" "$user" "$db" \
+      <"$sql" >"$out" 2>"$err"; then
+      return 0
+    fi
+  done
+  return 1
 }
 
 # Создаёт учётку только для академии. Пароль бота не меняет.
@@ -353,9 +388,7 @@ SQL
     [[ "$name" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
     [[ "$tried" == *" $name "* ]] && continue
     tried+="$name "
-    if docker exec -i "$pg" \
-      "$bin" -q -v ON_ERROR_STOP=1 -U "$name" -d "$db" \
-      <"$sql" >"$out" 2>"$err"; then
+    if _ice_run_psql "$pg" "$bin" "$db" "$name" "$sql" "$out" "$err"; then
       rm -f "$sql" "$out" "$err"
       return 0
     fi
@@ -579,7 +612,19 @@ try:
             raise RuntimeError("grants")
     conn.close()
 except Exception as exc:
-    print(type(exc).__name__)
+    text = str(exc).lower()
+    if "password authentication failed" in text or "authentication failed" in text:
+        print("auth-failed")
+    elif "could not translate host" in text or "name or service not known" in text:
+        print("dns-failed")
+    elif "timeout" in text:
+        print("timeout")
+    elif "connection refused" in text:
+        print("refused")
+    elif "ssl" in text:
+        print("ssl-failed")
+    else:
+        print(type(exc).__name__)
     sys.exit(1)
 print("ice-bridge-ok")
 PY

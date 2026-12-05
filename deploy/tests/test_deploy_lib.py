@@ -497,7 +497,7 @@ class TestIceBridge:
                   ;;
                 exec\ *printenv\ POSTGRESQL_USERNAME)
                   ;;
-                exec\ -i\ *psql*)
+                exec\ *psql*)
                   if [[ -n "${ICE_SQL_CAPTURE:-}" ]]; then
                     cat > "${ICE_SQL_CAPTURE}"
                   else
