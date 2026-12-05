@@ -1685,7 +1685,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       y: spot.y,
       w: fitted.w,
       h: fitted.h,
-      z: nextFrontLayer(doc.items),
+      z: nextFrontLayer((docRef.current.items || [])),
     };
     pendingRef.current.removes.delete(item.id);
     pendingRef.current.upserts.set(item.id, item);
