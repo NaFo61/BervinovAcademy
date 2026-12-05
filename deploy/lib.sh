@@ -175,17 +175,58 @@ ice_rewrite_host() {
   [[ "$after" == */* ]] || return 1
   hostport="${after%%/*}"
   path="${after#*/}"
-  if [[ "$hostport" == *:* ]]; then
-    parsed_port="${hostport##*:}"
-  else
-    parsed_port="5432"
+  path="${path%%\?*}"
+  if [[ "$hostport" != *:* ]]; then
+    hostport="${hostport}:5432"
   fi
-  [[ "$parsed_port" =~ ^[0-9]+$ ]] || parsed_port="5432"
-  _rewritten="postgresql://${userpass}@ice-postgres:${parsed_port}/${path}"
+  parsed_port="${hostport##*:}"
+  [[ "$parsed_port" =~ ^[0-9]+$ ]] || return 1
+  # Хост оставляем как у бота. Новое имя в сети академии Postgres не слушает.
+  _rewritten="postgresql://${userpass}@${hostport}/${path}"
+}
+
+_ice_host_from_url() {
+  local source="$1"
+  local -n _hostref="$2"
+  local rest="" after="" hostport=""
+  rest="${source#*://}"
+  [[ "$rest" == *@* ]] || return 1
+  after="${rest#*@}"
+  hostport="${after%%/*}"
+  hostport="${hostport%%\?*}"
+  if [[ "$hostport" == *:* ]]; then
+    _hostref="${hostport%%:*}"
+  else
+    _hostref="$hostport"
+  fi
+  [[ "$_hostref" =~ ^[A-Za-z0-9._-]+$ ]] || return 1
+}
+
+_ice_container_name() {
+  local cid="$1"
+  local name=""
+  name="$(docker inspect -f '{{.Name}}' "$cid" 2>/dev/null || true)"
+  name="${name#/}"
+  [[ -n "$name" ]] || return 1
+  printf '%s' "$name"
+}
+
+_ice_has_alias() {
+  local cid="$1"
+  local host="$2"
+  local aliases=""
+  [[ -n "$host" ]] || return 1
+  aliases="$(
+    docker inspect \
+      -f '{{range $n, $c := .NetworkSettings.Networks}}{{range $c.Aliases}}{{println .}}{{end}}{{end}}' \
+      "$cid" 2>/dev/null || true
+  )"
+  printf '%s\n' "$aliases" | grep -Fxq "$host"
 }
 
 find_ice_postgres() {
   local app="$1"
+  local want_host="${2:-}"
   local override="${ICE_POSTGRES_CONTAINER:-}"
   local app_nets="" cid="" image="" name="" nets="" n="" named=""
   if [[ -n "$override" ]]; then
@@ -199,11 +240,18 @@ find_ice_postgres() {
         "$app" 2>/dev/null || true
     )"
   fi
+  if [[ -n "$want_host" ]]; then
+    while IFS= read -r cid; do
+      [[ -z "$cid" ]] && continue
+      if _ice_has_alias "$cid" "$want_host"; then
+        _ice_container_name "$cid" && return 0
+      fi
+    done < <(docker ps -q 2>/dev/null || true)
+  fi
   while IFS= read -r cid; do
     [[ -z "$cid" ]] && continue
     image="$(docker inspect -f '{{.Config.Image}}' "$cid" 2>/dev/null || true)"
-    name="$(docker inspect -f '{{.Name}}' "$cid" 2>/dev/null || true)"
-    name="${name#/}"
+    name="$(_ice_container_name "$cid" || true)"
     case "$image" in
       *postgres*|*postgresql*|*pgvector*|*timescale*|*postgis*) ;;
       *)
@@ -275,8 +323,9 @@ _ice_safe_reason() {
   echo "role setup failed: ${line}"
 }
 
-# Сокет внутри контейнера, без пароля в команде. Иначе клиент
-# уходит в сеть по имени сервиса и требует пароль, которого у него нет.
+# Пароль берётся внутри контейнера и в команду на хосте не попадает.
+# Сначала 127.0.0.1: сокет часто лежит не в /tmp, а клиент без -h
+# уходит на имя сервиса и получает отказ.
 _ice_run_psql() {
   local pg="$1"
   local bin="$2"
@@ -286,6 +335,14 @@ _ice_run_psql() {
   local out="$6"
   local err="$7"
   local socket=""
+  if docker exec \
+    -e PGHOST= -e PGHOSTADDR= \
+    -i "$pg" \
+    sh -c 'PW="${POSTGRES_PASSWORD:-${POSTGRESQL_PASSWORD:-}}"; export PGPASSWORD="$PW"; exec "$1" -h 127.0.0.1 -q -v ON_ERROR_STOP=1 -U "$2" -d "$3"' \
+    sh "$bin" "$user" "$db" \
+    <"$sql" >"$out" 2>"$err"; then
+    return 0
+  fi
   for socket in /var/run/postgresql /tmp; do
     if docker exec \
       -e PGHOST= -e PGHOSTADDR= -e PGPASSWORD= \
@@ -403,9 +460,10 @@ _ice_prepare_dedicated_url() {
   local db="$2"
   local port="$3"
   local -n _urlref="$4"
-  local app="" pg="" existing="" pw="" db_user="" rest="" userpass=""
+  local app="" pg="" existing="" pw="" db_user="" rest="" userpass="" host=""
   app="${ICE_APP_CONTAINER:-pivovarov-ice-app-1}"
-  pg="$(find_ice_postgres "$app")" || return 1
+  _ice_host_from_url "${raw:-}" host || return 1
+  pg="$(find_ice_postgres "$app" "$host")" || return 1
   # Имя берём из уже прочитанного адреса, в лог его не пишем.
   rest="${raw:-}"
   rest="${rest#*://}"
@@ -414,16 +472,16 @@ _ice_prepare_dedicated_url() {
   existing=""
   read_env_file_value "$env_file" ICE_DATABASE_URL existing || true
   pw=""
-  if [[ "$existing" == postgresql://academy_ice:*@ice-postgres:"${port}"/"${db}" ]]; then
+  if [[ "$existing" == postgresql://academy_ice:*@"${host}":"${port}"/"${db}" || "$existing" == postgresql://academy_ice:*@ice-postgres:"${port}"/"${db}" ]]; then
     pw="${existing#postgresql://academy_ice:}"
-    pw="${pw%%@ice-postgres:${port}/${db}}"
+    pw="${pw%%@*}"
   fi
   if [[ ! "$pw" =~ ^[0-9a-f]{48}$ ]]; then
     pw="$(_ice_new_password)"
   fi
   [[ "$pw" =~ ^[0-9a-f]{48}$ ]] || return 1
   _ice_ensure_role "$pg" "$db" "$pw" "$db_user" || return 1
-  _urlref="postgresql://academy_ice:${pw}@ice-postgres:${port}/${db}"
+  _urlref="postgresql://academy_ice:${pw}@${host}:${port}/${db}"
 }
 
 _wire_ice_env_impl() {
@@ -454,10 +512,6 @@ _wire_ice_env_impl() {
     echo "ice bridge: dedicated database role ready"
   else
     echo "ice bridge: dedicated role unavailable, rewriting host only" >&2
-    if ! find_ice_postgres "$app" >/dev/null; then
-      echo "ice bridge: postgres container not found" >&2
-      return 1
-    fi
     if ! ice_rewrite_host "$raw" url; then
       echo "ice bridge: could not build database url" >&2
       return 1
@@ -500,47 +554,57 @@ detect_academy_network() {
   printf '%s' "$name"
 }
 
+_ice_container_on_network() {
+  local cid="$1"
+  local net="$2"
+  local already=""
+  already="$(
+    docker inspect \
+      -f '{{range $k, $v := .NetworkSettings.Networks}}{{println $k}}{{end}}' \
+      "$cid" 2>/dev/null || true
+  )"
+  printf '%s\n' "$already" | grep -Fxq "$net"
+}
+
+# Академия подключается к сети бота. Postgres уже слушает там своё имя.
+# Подключать базу в сеть академии бесполезно: новый адрес она не слушает.
 _attach_ice_network_impl() {
-  local app="" pg="" net="" info="" try="" err=""
+  local app="" cid="" nets="" net="" academy="" svc="" joined=""
   if ! ice_source_present; then
     echo "ice bridge: source not found, skip attach"
     return 0
   fi
   app="${ICE_APP_CONTAINER:-pivovarov-ice-app-1}"
-  pg="$(find_ice_postgres "$app")" || {
-    echo "ice bridge: postgres container not found" >&2
+  if ! docker inspect "$app" >/dev/null 2>&1; then
+    echo "ice bridge: ice app container not found" >&2
     return 1
-  }
-  net="$(detect_academy_network)" || {
-    echo "ice bridge: academy network not found" >&2
-    return 1
-  }
-  err="$(mktemp)"
-  chmod 600 "$err"
-  for try in 1 2 3; do
-    info="$(
-      docker inspect \
-        -f '{{range $name, $conf := .NetworkSettings.Networks}}{{println $name}}{{range $conf.Aliases}}{{println .}}{{end}}{{end}}' \
-        "$pg" 2>/dev/null || true
-    )"
-    if printf '%s\n' "$info" | grep -Fxq 'ice-postgres'; then
-      rm -f "$err"
-      echo "ice bridge: network alias ready"
-      return 0
-    fi
-    if printf '%s\n' "$info" | grep -Fxq "$net"; then
-      docker network disconnect "$net" "$pg" >/dev/null 2>&1 || true
-    fi
-    if docker network connect --alias ice-postgres "$net" "$pg" >/dev/null 2>"$err"; then
-      rm -f "$err"
-      echo "ice bridge: postgres attached to academy network"
-      return 0
-    fi
-    sleep "${ICE_ATTACH_SLEEP:-2}"
+  fi
+  academy="$(detect_academy_network 2>/dev/null || true)"
+  nets="$(
+    docker inspect \
+      -f '{{range $k, $v := .NetworkSettings.Networks}}{{println $k}}{{end}}' \
+      "$app" 2>/dev/null || true
+  )"
+  joined=0
+  for svc in backend celery celery-beat; do
+    cid="$(docker compose ps -q "$svc" 2>/dev/null | head -n 1 || true)"
+    [[ -n "$cid" ]] || continue
+    while IFS= read -r net; do
+      [[ -z "$net" || "$net" == "$academy" ]] && continue
+      if _ice_container_on_network "$cid" "$net"; then
+        joined=1
+        continue
+      fi
+      if docker network connect "$net" "$cid" >/dev/null 2>&1; then
+        joined=1
+      fi
+    done <<<"$nets"
   done
-  rm -f "$err"
-  echo "ice bridge: could not attach postgres to academy network" >&2
-  return 1
+  if [[ "$joined" -ne 1 ]]; then
+    echo "ice bridge: could not join the bot network" >&2
+    return 1
+  fi
+  echo "ice bridge: backend joined the bot network"
 }
 
 attach_ice_network() {

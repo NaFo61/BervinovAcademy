@@ -111,9 +111,9 @@ class TestDeployFilesExist:
         assert "wait_for_health" in text
         assert "DOCKERHUB_USER" in text
         assert text.index("wire_ice_env") < text.index("docker compose up")
-        assert text.index("docker compose up") < text.index("attach_ice_network")
-        assert text.index("attach_ice_network") < text.index("reload_ice_backend")
-        assert text.index("reload_ice_backend") < text.index("wait_for_health")
+        assert text.index("docker compose up") < text.index("reload_ice_backend")
+        assert text.index("reload_ice_backend") < text.index("attach_ice_network")
+        assert text.index("attach_ice_network") < text.index("wait_for_health")
         assert text.index("wait_for_health") < text.index("verify_ice_bridge")
 
     def test_restart_uses_retry_helpers(self):
@@ -441,7 +441,7 @@ def _dedicated_url_ok(text: str) -> bool:
             continue
         rest = line[len("ICE_DATABASE_URL=") :]
         prefix = "postgresql://academy_ice:"
-        suffix = "@ice-postgres:5432/pivovarov_ice"
+        suffix = "@postgres:5432/pivovarov_ice"
         if not rest.startswith(prefix) or not rest.endswith(suffix):
             return False
         pw = rest[len(prefix) : -len(suffix)]
@@ -452,7 +452,7 @@ def _dedicated_url_ok(text: str) -> bool:
 def _rewritten_url_ok(text: str) -> bool:
     needle = (
         "ICE_DATABASE_URL=postgresql://"
-        f"{_DUMMY_USER}:{_DUMMY_SECRET}@ice-postgres:5432/pivovarov_ice"
+        f"{_DUMMY_USER}:{_DUMMY_SECRET}@db:5432/pivovarov_ice"
     )
     return needle in text.splitlines()
 
@@ -487,7 +487,10 @@ class TestIceBridge:
                   echo /pivovarov-ice-postgres-1
                   ;;
                 inspect\ -f\ *Networks*)
-                  echo pivovarov-ice_default
+                  case "$args" in
+                    *backend1*) echo bervinov-academy_internal ;;
+                    *) echo pivovarov-ice_default ;;
+                  esac
                   ;;
                 ps\ -q)
                   echo pg1
@@ -563,7 +566,10 @@ class TestIceBridge:
         assert result.returncode == 0, combined
         assert not _log_has_secret(combined)
         assert "ice bridge: dedicated database role ready" in combined
-        assert "ice bridge: postgres attached to academy network" in combined
+        assert "ice bridge: backend joined the bot network" in combined
+        assert "network connect pivovarov-ice_default backend1" in (
+            tmp_path / "docker.log"
+        ).read_text(encoding="utf-8")
         assert "ice bridge: database reachable" in combined
         assert _dedicated_url_ok(result.academy_text)
         assert f"ICE_BOT_USERNAME=pivovarovicebot" in result.academy_text

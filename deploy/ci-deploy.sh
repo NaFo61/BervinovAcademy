@@ -35,15 +35,16 @@ warmup_sandbox
 echo "[ci-deploy] starting stack"
 docker compose up -d --remove-orphans
 
-echo "[ci-deploy] attaching ice network"
-if ! attach_ice_network; then
-  echo "[ci-deploy] ice network attach failed" >&2
-  exit 1
-fi
-
 echo "[ci-deploy] reloading backend"
 if ! reload_ice_backend .env; then
   echo "[ci-deploy] backend did not reload with ice env" >&2
+  exit 1
+fi
+
+# Пересоздание backend сбрасывает лишние сети, поэтому подключаемся после него.
+echo "[ci-deploy] joining the bot network"
+if ! attach_ice_network; then
+  echo "[ci-deploy] ice network attach failed" >&2
   exit 1
 fi
 

@@ -280,9 +280,9 @@ volumes:
     name: bervinov_academy_tldraw_sync_data
 
 # internal — сеть академии.
-# Контейнер Postgres бота pivovarov-ice сюда не входит сам.
-# ci-deploy.sh / restart.sh после запуска подключают его с именем ice-postgres,
-# чтобы backend видел базу бота. Секрет в этот файл не кладём.
+# База бота слушает только свою сеть. После запуска backend
+# подключается к сети бота и ходит по тому же имени, что и бот.
+# Секрет в этот файл не кладём.
 networks:
   internal:
     driver: bridge

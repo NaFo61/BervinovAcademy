@@ -55,7 +55,7 @@ docker compose up -d --remove-orphans
 print_success "Сервисы запущены"
 
 if ! attach_ice_network; then
-  print_error "База бота не попала в сеть академии."
+  print_error "Академия не подключилась к сети бота."
   exit 1
 fi
 
