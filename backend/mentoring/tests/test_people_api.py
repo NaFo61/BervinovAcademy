@@ -37,6 +37,8 @@ class TestMentorPeopleApi:
         )
         assert row["on_course"] is False
         assert row["is_my_student"] is False
+        assert row["assigned_mentor"] is None
+        assert row["is_assigned_to_me"] is False
         assert row["courses"] == []
         assert row["email"] == student_user.email
         ids = [item["user_public_id"] for item in resp.data["results"]]

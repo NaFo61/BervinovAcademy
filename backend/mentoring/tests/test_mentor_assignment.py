@@ -59,11 +59,14 @@ def student_client(student_user):
 
 @pytest.mark.django_db
 class TestMentorAssignment:
-    def test_resolve_falls_back_to_admin(self, student_user, admin_user):
+    def test_resolve_without_claim_has_no_mentor(
+        self, student_user, admin_user
+    ):
         mentor, source = resolve_student_mentor(student_user)
-        assert mentor is not None
-        assert mentor.pk == admin_user.pk
-        assert source == "default_admin"
+        assert mentor is None
+        assert source == "none"
+        assert admin_user.is_mentor
+        assert admin_user.is_admin
 
     def test_resolve_prefers_assigned(
         self, student_user, mentor_user, admin_user
@@ -87,11 +90,56 @@ class TestMentorAssignment:
         profile = Student.objects.get(user=student_user)
         assert profile.assigned_mentor_id == mentor_user.pk
 
-    def test_my_mentor(self, student_client, student_user, admin_user):
+    def test_my_mentor_empty_until_claimed(
+        self, student_client, student_user, admin_user
+    ):
         resp = student_client.get("/api/mentoring/my-mentor/")
         assert resp.status_code == 200
-        assert resp.data["source"] == "default_admin"
-        assert resp.data["mentor"]["public_id"] == str(admin_user.public_id)
+        assert resp.data["source"] == "none"
+        assert resp.data["mentor"] is None
+
+    def test_mentor_cannot_assign_someone_else(
+        self, mentor_client, student_user, admin_user
+    ):
+        resp = mentor_client.post(
+            f"/api/mentoring/students/{student_user.public_id}/assign-mentor/",
+            {"mentor_public_id": str(admin_user.public_id)},
+            format="json",
+        )
+        assert resp.status_code == 400
+
+    def test_admin_takes_student(
+        self, student_user, admin_user, student_client
+    ):
+        admin_client = APIClient()
+        admin_client.force_authenticate(user=admin_user)
+        resp = admin_client.post(
+            f"/api/mentoring/students/{student_user.public_id}/assign-mentor/",
+            {"mentor_public_id": str(admin_user.public_id)},
+            format="json",
+        )
+        assert resp.status_code == 200
+        assert resp.data["source"] == "assigned"
+        assert resp.data["assigned_mentor"]["public_id"] == str(
+            admin_user.public_id
+        )
+        mine = student_client.get("/api/mentoring/my-mentor/")
+        assert mine.status_code == 200
+        assert mine.data["mentor"]["public_id"] == str(admin_user.public_id)
+        chat = student_client.get(
+            "/api/communication/chat/threads/open/",
+            {"assigned": "1"},
+        )
+        assert chat.status_code == 200
+        assert chat.data["mentor"]["public_id"] == str(admin_user.public_id)
+
+    def test_assigned_chat_without_mentor(self, student_client, admin_user):
+        resp = student_client.get(
+            "/api/communication/chat/threads/open/",
+            {"assigned": "1"},
+        )
+        assert resp.status_code == 400
+        assert "не назначен" in str(resp.data).lower()
 
     def test_open_assigned_thread_without_pro(
         self, student_client, student_user, mentor_user, admin_user

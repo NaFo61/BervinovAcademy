@@ -14,6 +14,7 @@ from rest_framework.test import APIClient
 from communication.models import UserNotification
 from education.models import Enrollment
 from notify.study_reminders import send_abandoned_and_streak_reminders
+from users.models import Student
 from users.oauth import resolve_or_create_user, unlink_provider
 
 
@@ -97,7 +98,10 @@ def test_oauth_create_vk_user():
     )
     assert created
     assert user.vk_id == 555
+    assert user.role == "student"
     assert not user.has_usable_password()
+    profile = Student.objects.get(user=user)
+    assert profile.assigned_mentor_id is None
 
 
 @pytest.mark.django_db

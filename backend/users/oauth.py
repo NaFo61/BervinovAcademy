@@ -20,6 +20,8 @@ from rest_framework.exceptions import (
     ValidationError,
 )
 
+from users.models import Student
+
 logger = logging.getLogger(__name__)
 User = get_user_model()
 
@@ -499,6 +501,8 @@ def resolve_or_create_user(profile: dict[str, Any]):
         kwargs["phone"] = None
 
     user = User.objects.create_user(**kwargs)
+    if user.role == "student":
+        Student.ensure_for_user(user)
     _maybe_fill_oauth_avatar(user, profile)
     return user, True
 

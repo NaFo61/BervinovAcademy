@@ -156,12 +156,16 @@ def resolve_open_target(
         from mentoring.assignment import resolve_student_mentor
 
         mentor, source = resolve_student_mentor(actor)
-        if mentor is None:
+        if mentor is None or source == "none":
             raise ValidationError(
-                {"detail": "Ментор не найден. Обратитесь к администратору."}
+                {
+                    "detail": (
+                        "Ментор ещё не назначен. "
+                        "Когда ментор возьмёт вас к себе, "
+                        "здесь появится переписка."
+                    )
+                }
             )
-        if source == "none":
-            raise ValidationError({"detail": "Ментор не найден."})
         return mentor
 
     if user_public_id and course_public_id:

@@ -277,7 +277,9 @@ class User(UUIDPublicIdMixin, AbstractBaseUser, PermissionsMixin):
 
     @property
     def is_mentor(self):
-        return self.role == "mentor"
+        # Админ — тоже ментор: свои ученики и переписка.
+        # Админка остаётся только у role=admin (is_staff).
+        return self.role in ("mentor", "admin")
 
     @property
     def is_admin(self):
@@ -316,7 +318,9 @@ class Student(UUIDPublicIdMixin, models.Model):
         blank=True,
         related_name="assigned_students",
         verbose_name=_("Назначенный ментор"),
-        help_text=_("Ментор ученика. Если пусто — admin или ментор курса."),
+        help_text=_(
+            "Личный ментор. Пусто, пока ментор сам не возьмёт ученика."
+        ),
         limit_choices_to={"role__in": ("mentor", "admin"), "is_active": True},
     )
 
@@ -327,6 +331,14 @@ class Student(UUIDPublicIdMixin, models.Model):
 
     def __str__(self):
         return self.user.get_full_name() or str(self.user)
+
+    @classmethod
+    def ensure_for_user(cls, user):
+        """Ученик в системе без ментора, пока его не возьмут."""
+        if getattr(user, "role", None) != "student":
+            return None
+        profile, _created = cls.objects.get_or_create(user=user)
+        return profile
 
 
 class Specialization(UUIDPublicIdMixin, AutoTranslateMixin, models.Model):

@@ -136,6 +136,11 @@ function ChallengeTestsPanel({ challenge, loading, onClose }) {
   );
 }
 
+function mentorPersonName(mentor) {
+  if (!mentor) return 'Ментор';
+  return [mentor.first_name, mentor.last_name].filter(Boolean).join(' ') || 'Ментор';
+}
+
 function personMark(person) {
   const titles = (person.courses || []).map((course) => course.course_title).filter(Boolean).join(', ');
   if (person.is_my_student) return titles ? `Ваш ученик · ${titles}` : 'Ваш ученик';
@@ -206,7 +211,14 @@ function MentorPage({ navigate, hashParams }) {
     }
   };
 
-  const assignMentor = async (studentPublicId, mentorPublicId) => {
+  const myPublicId = React.useMemo(() => {
+    const token = window.getAccessToken();
+    if (!token || !window.parseJwtPayload) return '';
+    return window.parseJwtPayload(token)?.public_id || '';
+  }, [accessState]);
+
+  const claimStudent = async (studentPublicId) => {
+    if (!myPublicId) return;
     setAssignBusy(studentPublicId);
     setError('');
     try {
@@ -215,7 +227,7 @@ function MentorPage({ navigate, hashParams }) {
         {
           method: 'POST',
           auth: true,
-          body: { mentor_public_id: mentorPublicId || null },
+          body: { mentor_public_id: myPublicId },
         },
       );
       if (selectedCourse) {
@@ -225,8 +237,11 @@ function MentorPage({ navigate, hashParams }) {
         );
         setStudents(studentsResp?.students || []);
       }
+      const registered = await window.fetchApiJson('/api/mentoring/people/', { auth: true });
+      setPeople(registered?.results || []);
+      setPeopleCount(registered?.count || 0);
     } catch (e) {
-      setError(e.message || 'Не удалось назначить ментора');
+      setError(e.message || 'Не удалось взять ученика');
     } finally {
       setAssignBusy(null);
     }
@@ -444,7 +459,7 @@ function MentorPage({ navigate, hashParams }) {
         <div className="max-w-7xl mx-auto px-5 sm:px-8">
           <h1 className="text-3xl font-extrabold tracking-tight">Рабочее место ментора</h1>
           <p className="text-sm text-ink/60 mt-2 max-w-2xl">
-            Курсы, уроки, ученики, проверка и доступы к КР. Django Admin — только для владельца школы.
+            Курсы, уроки, ученики и проверка. Новый человек сразу ученик, но без ментора, пока вы не нажмёте «Взять к себе». Админка — только у администратора.
           </p>
           {isAdmin && (
             <a href="/admin/" className="inline-block mt-3 text-xs font-semibold text-violet-600 hover:underline">
@@ -703,7 +718,7 @@ function MentorPage({ navigate, hashParams }) {
             <div className="p-5 pb-2">
               <h2 className="font-bold text-lg">Кто зарегистрировался</h2>
               <p className="text-sm text-ink/55 mt-1">
-                Все, кто завёл аккаунт. Если человек уже на курсе — это отмечено.
+                Все, кто завёл аккаунт. Курс и личный ментор — разные вещи: человек может быть в списке без ментора и без курса.
                 {peopleLoading ? '' : ` Всего: ${peopleCount}.`}
               </p>
             </div>
@@ -713,14 +728,15 @@ function MentorPage({ navigate, hashParams }) {
                   <th className="p-4 font-semibold">Человек</th>
                   <th className="p-4 font-semibold">Почта</th>
                   <th className="p-4 font-semibold">На курсе</th>
+                  <th className="p-4 font-semibold">Ментор</th>
                   <th className="p-4 font-semibold">Действия</th>
                 </tr>
               </thead>
               <tbody>
                 {peopleLoading ? (
-                  <tr><td colSpan={4} className="p-8 text-center text-ink/45">Загрузка…</td></tr>
+                  <tr><td colSpan={5} className="p-8 text-center text-ink/45">Загрузка…</td></tr>
                 ) : people.length === 0 ? (
-                  <tr><td colSpan={4} className="p-8 text-center text-ink/45">Пока никто не регистрировался</td></tr>
+                  <tr><td colSpan={5} className="p-8 text-center text-ink/45">Пока никто не регистрировался</td></tr>
                 ) : people.map((person) => (
                   <tr key={person.user_public_id} className="border-b border-black/[0.04] hover:bg-black/[0.015]">
                     <td className="p-4">
@@ -739,6 +755,27 @@ function MentorPage({ navigate, hashParams }) {
                       }`}>
                         {personMark(person)}
                       </span>
+                    </td>
+                    <td className="p-4">
+                      {person.is_assigned_to_me ? (
+                        <span className="text-xs font-semibold text-violet-700">Вы ведёте</span>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs text-ink/55">
+                            {person.assigned_mentor
+                              ? `${mentorPersonName(person.assigned_mentor)}${person.assigned_mentor.role === 'admin' ? ' · админ' : ''}`
+                              : 'Не назначен'}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={assignBusy === person.user_public_id}
+                            onClick={() => claimStudent(person.user_public_id)}
+                            className="text-xs font-semibold px-2 py-1 rounded-md bg-violet-50 text-violet-700 disabled:opacity-40"
+                          >
+                            Взять к себе
+                          </button>
+                        </div>
+                      )}
                     </td>
                     <td className="p-4">
                       <div className="flex flex-wrap gap-x-3 gap-y-1">
@@ -779,24 +816,23 @@ function MentorPage({ navigate, hashParams }) {
                     </td>
                     <td className="p-4 text-ink/60">{s.email || s.phone || '—'}</td>
                     <td className="p-4 min-w-[180px]">
-                      <select
-                        className="w-full max-w-[220px] h-9 rounded-lg border border-black/[0.08] bg-white px-2 text-xs"
-                        disabled={assignBusy === s.user_public_id}
-                        value={s.assigned_mentor?.public_id || ''}
-                        onChange={(e) => assignMentor(s.user_public_id, e.target.value || null)}
-                      >
-                        <option value="">Авто (курс / админ)</option>
-                        {assignableMentors.map((m) => (
-                          <option key={m.public_id} value={m.public_id}>
-                            {[m.first_name, m.last_name].filter(Boolean).join(' ') || m.email}
-                            {m.role === 'admin' ? ' · админ' : ''}
-                          </option>
-                        ))}
-                      </select>
-                      {!s.assigned_mentor && s.resolved_mentor && (
-                        <div className="mt-1 text-[10px] text-ink/40">
-                          Сейчас: {[s.resolved_mentor.first_name, s.resolved_mentor.last_name].filter(Boolean).join(' ') || '—'}
-                          {s.mentor_source === 'default_admin' ? ' (админ)' : s.mentor_source === 'course' ? ' (курс)' : ''}
+                      {s.assigned_mentor?.public_id === myPublicId ? (
+                        <span className="text-xs font-semibold text-violet-700">Вы ведёте</span>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs text-ink/55">
+                            {s.assigned_mentor
+                              ? `${mentorPersonName(s.assigned_mentor)}${s.assigned_mentor.role === 'admin' ? ' · админ' : ''}`
+                              : 'Не назначен'}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={assignBusy === s.user_public_id}
+                            onClick={() => claimStudent(s.user_public_id)}
+                            className="text-xs font-semibold px-2 py-1 rounded-md bg-violet-50 text-violet-700 disabled:opacity-40"
+                          >
+                            Взять к себе
+                          </button>
                         </div>
                       )}
                     </td>

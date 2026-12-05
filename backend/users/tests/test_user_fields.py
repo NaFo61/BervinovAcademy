@@ -116,6 +116,7 @@ def test_is_mentor_true(mentor_user):
     assert mentor_user.is_mentor
     assert not mentor_user.is_student
     assert not mentor_user.is_admin
+    assert not mentor_user.is_staff
 
 
 @pytest.mark.slow
@@ -124,6 +125,9 @@ def test_is_mentor_true(mentor_user):
 @pytest.mark.django_db
 def test_is_admin_true_via_role(admin_user):
     assert admin_user.is_admin
+    assert admin_user.is_mentor
+    assert not admin_user.is_student
+    assert admin_user.is_staff
 
 
 @pytest.mark.slow

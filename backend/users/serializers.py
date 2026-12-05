@@ -13,7 +13,7 @@ from progress.certificates import (
 from progress.profile_serializers import UserProgressStatsSerializer
 from progress.stats import build_activity_payload
 
-from .models import User
+from .models import Student, User
 
 
 def inject_access_claims(access_token, user):
@@ -89,9 +89,11 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         validated_data.pop("password_confirm")
         validated_data.pop("login")
         password = validated_data.pop("password")
-        return User.objects.create_user(
+        user = User.objects.create_user(
             role="student", password=password, **validated_data
         )
+        Student.ensure_for_user(user)
+        return user
 
 
 class PasswordResetRequestSerializer(serializers.Serializer):

@@ -10,6 +10,7 @@ from rest_framework.test import APIClient
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
+from users.models import Student, User
 from users.serializers import inject_access_claims
 from users.tests.conftest import make_user
 
@@ -130,6 +131,10 @@ class TestRegisterSecurity:
         access = AccessToken(resp.data["access"])
         assert access["role"] == "student"
         assert access["email"] == "new@academy.com"
+        user = User.objects.get(email="new@academy.com")
+        profile = Student.objects.get(user=user)
+        assert user.role == "student"
+        assert profile.assigned_mentor_id is None
 
     def test_duplicate_email_rejected(self, api):
         _user(email="dup@academy.com", phone="+79001112204")

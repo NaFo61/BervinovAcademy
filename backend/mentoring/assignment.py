@@ -6,7 +6,6 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
-from education.models import Enrollment
 from users.models import Student
 
 User = get_user_model()
@@ -41,40 +40,8 @@ def ensure_student_profile(user) -> Student:
     return profile
 
 
-def default_admin_mentor():
-    return (
-        User.objects.filter(role="admin", is_active=True)
-        .order_by("date_joined", "id")
-        .first()
-        or User.objects.filter(is_superuser=True, is_active=True)
-        .order_by("date_joined", "id")
-        .first()
-    )
-
-
-def course_mentor_for_student(student):
-    enrollment = (
-        Enrollment.objects.filter(
-            user=student,
-            course__is_active=True,
-            course__mentor__isnull=False,
-            course__mentor__is_active=True,
-        )
-        .select_related("course__mentor")
-        .order_by("-last_activity_at")
-        .first()
-    )
-    if enrollment and enrollment.course.mentor_id:
-        return enrollment.course.mentor
-    return None
-
-
 def resolve_student_mentor(student) -> tuple[User | None, str]:
-    """
-    Порядок: assigned → ментор курса → первый admin.
-
-    Returns (mentor_user_or_none, source).
-    """
+    """Личный ментор только если его явно взяли. Иначе ученик без ментора."""
     if getattr(student, "role", None) != "student":
         return None, "none"
 
@@ -92,14 +59,6 @@ def resolve_student_mentor(student) -> tuple[User | None, str]:
         if mentor and mentor.is_active and mentor.role in ("mentor", "admin"):
             return mentor, "assigned"
 
-    course_mentor = course_mentor_for_student(student)
-    if course_mentor:
-        return course_mentor, "course"
-
-    admin = default_admin_mentor()
-    if admin:
-        return admin, "default_admin"
-
     return None, "none"
 
 
@@ -116,11 +75,19 @@ def assign_mentor_to_student(*, student, mentor, actor) -> Student:
     if getattr(student, "role", None) != "student":
         raise ValidationError({"detail": "Пользователь не студент."})
 
-    if mentor is not None:
-        if mentor.role not in ("mentor", "admin") or not mentor.is_active:
+    if mentor is None:
+        if getattr(actor, "role", None) != "admin":
             raise ValidationError(
-                {"mentor_public_id": "Нужен активный ментор или админ."}
+                {"mentor_public_id": "Можно взять ученика только к себе."}
             )
+    elif mentor.role not in ("mentor", "admin") or not mentor.is_active:
+        raise ValidationError(
+            {"mentor_public_id": "Нужен активный ментор или админ."}
+        )
+    elif actor.role != "admin" and mentor.pk != actor.pk:
+        raise ValidationError(
+            {"mentor_public_id": "Можно взять ученика только к себе."}
+        )
 
     profile = ensure_student_profile(student)
     profile.assigned_mentor = mentor

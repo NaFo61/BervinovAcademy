@@ -96,8 +96,13 @@ def build_registered_people(actor) -> dict:
     """Все, кто зарегистрировался. Видно, кто уже на курсе."""
     from users.models import User
 
-    people_qs = User.objects.filter(is_active=True, role="student").order_by(
-        "-date_joined", "email"
+    people_qs = (
+        User.objects.filter(is_active=True, role="student")
+        .select_related(
+            "student_profile",
+            "student_profile__assigned_mentor",
+        )
+        .order_by("-date_joined", "email")
     )
     total = people_qs.count()
     people = list(people_qs[:200])
@@ -126,6 +131,16 @@ def build_registered_people(actor) -> dict:
             )
             if is_admin or course.mentor_id == getattr(actor, "pk", None):
                 mine = True
+        profile = getattr(person, "student_profile", None)
+        assigned = None
+        if profile is not None and profile.assigned_mentor_id:
+            mentor = profile.assigned_mentor
+            assigned = {
+                "public_id": str(mentor.public_id),
+                "first_name": mentor.first_name,
+                "last_name": mentor.last_name,
+                "role": mentor.role,
+            }
         results.append(
             {
                 "user_public_id": str(person.public_id),
@@ -137,6 +152,12 @@ def build_registered_people(actor) -> dict:
                 "on_course": bool(rows),
                 "is_my_student": mine,
                 "courses": courses,
+                "assigned_mentor": assigned,
+                "is_assigned_to_me": bool(
+                    profile is not None
+                    and profile.assigned_mentor_id
+                    == getattr(actor, "pk", None)
+                ),
             }
         )
     return {"count": total, "results": results}

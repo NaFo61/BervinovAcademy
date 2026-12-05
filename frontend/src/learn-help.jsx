@@ -159,12 +159,15 @@ function LearnHelpDrawer({ open, onClose, navigate, courseTitle, moduleTitle, le
       setLoading(true);
       setLoadError('');
       try {
-        const [mine, opened] = await Promise.all([
-          window.fetchApiJson('/api/mentoring/my-mentor/', { auth: true }),
-          window.fetchApiJson('/api/communication/chat/threads/open/?assigned=1', { auth: true }),
-        ]);
+        const mine = await window.fetchApiJson('/api/mentoring/my-mentor/', { auth: true });
         if (cancelled) return;
         setMentorInfo(mine);
+        if (!mine?.mentor) {
+          setThread(null);
+          return;
+        }
+        const opened = await window.fetchApiJson('/api/communication/chat/threads/open/?assigned=1', { auth: true });
+        if (cancelled) return;
         setThread(opened);
       } catch (e) {
         if (!cancelled) setLoadError(e.message || 'Не удалось открыть чат с ментором');
@@ -198,7 +201,9 @@ function LearnHelpDrawer({ open, onClose, navigate, courseTitle, moduleTitle, le
             <div className="text-sm font-bold">Помощь</div>
             <div className="truncate text-[11px] text-ink/45">
               {tab === 'mentor'
-                ? mentorDisplayName(mentorInfo?.mentor)
+                ? (mentorInfo?.mentor
+                  ? mentorDisplayName(mentorInfo.mentor)
+                  : 'Ментор ещё не назначен')
                 : 'ИИ по текущему заданию'}
             </div>
           </div>
@@ -249,6 +254,20 @@ function LearnHelpDrawer({ open, onClose, navigate, courseTitle, moduleTitle, le
               <div className="flex h-full items-center justify-center text-sm text-ink/45">Открываем чат…</div>
             ) : loadError ? (
               <div className="p-4 text-sm text-red-600">{loadError}</div>
+            ) : !mentorInfo?.mentor ? (
+              <div className="p-6 text-sm text-ink/70">
+                <p className="font-semibold text-ink">Ментор ещё не назначен</p>
+                <p className="mt-2">
+                  Вы уже ученик и можете писать команде. Личная переписка с ментором появится, когда он возьмёт вас к себе.
+                </p>
+                <button
+                  type="button"
+                  className="mt-4 h-10 rounded-xl btn-grad px-4 text-sm font-semibold text-white"
+                  onClick={() => navigate?.(window.Routes.MESSAGES, { contacts: '1' })}
+                >
+                  Написать команде
+                </button>
+              </div>
             ) : thread && ChatThreadView ? (
               <ChatThreadView
                 thread={thread}
