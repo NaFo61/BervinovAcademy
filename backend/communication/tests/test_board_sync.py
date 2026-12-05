@@ -372,6 +372,64 @@ def test_text_keeps_font_and_color(student_client, student_user):
     assert rejected.status_code == status.HTTP_400_BAD_REQUEST
     board.refresh_from_db()
     assert [row["id"] for row in board.snapshot_json["items"]] == ["textnote1"]
+    assert board.snapshot_json["items"][0]["mode"] == "text"
+
+
+@override_settings(WHITEBOARD_ENABLED=True)
+def test_code_on_the_board_keeps_its_text(student_client, student_user):
+    source = "print(1)\n" * 80
+    assert len(source.strip()) > 500
+    note = _note("codenote1")
+    note["mode"] = "code"
+    note["font"] = "mono"
+    note["text"] = source
+    saved = _put_board(student_client, student_user, [note], 0)
+    assert saved.status_code == status.HTTP_200_OK
+    board = UserBoard.objects.get(owner=student_user)
+    item = board.snapshot_json["items"][0]
+    assert item["mode"] == "code"
+    assert item["text"].startswith("print(1)")
+    assert len(item["text"]) > 500
+
+    indented = _note("codenote2")
+    indented["mode"] = "code"
+    indented["font"] = "mono"
+    indented["text"] = "for i in range(4):\n    forward(100)\n"
+    saved = _put_board(
+        student_client,
+        student_user,
+        [indented],
+        board.snapshot_json["revision"],
+    )
+    assert saved.status_code == status.HTTP_200_OK
+    board.refresh_from_db()
+    stored = {row["id"]: row["text"] for row in board.snapshot_json["items"]}
+    assert stored["codenote2"] == "for i in range(4):\n    forward(100)"
+
+    plain = _note("longnote1")
+    plain["text"] = "а" * 501
+    rejected = _put_board(
+        student_client,
+        student_user,
+        [plain],
+        board.snapshot_json["revision"],
+    )
+    assert rejected.status_code == status.HTTP_400_BAD_REQUEST
+
+    bad = _note("badmode01")
+    bad["mode"] = "html"
+    rejected = _put_board(
+        student_client,
+        student_user,
+        [bad],
+        board.snapshot_json["revision"],
+    )
+    assert rejected.status_code == status.HTTP_400_BAD_REQUEST
+    board.refresh_from_db()
+    assert [row["id"] for row in board.snapshot_json["items"]] == [
+        "codenote1",
+        "codenote2",
+    ]
 
 
 @override_settings(WHITEBOARD_ENABLED=True)
@@ -406,6 +464,87 @@ def test_two_people_see_the_same_text(mentor_user, student_user):
         assert stored["text"] == "Привет"
         assert stored["font"] == "hand"
         await student.disconnect()
+        await mentor.disconnect()
+
+    _run(run)
+
+
+@override_settings(WHITEBOARD_ENABLED=True)
+def test_cursors_are_seen_and_strokes_stay(mentor_user, student_user):
+    async def run():
+        student = WebsocketCommunicator(
+            application, _ws_path(student_user, student_user)
+        )
+        mentor = WebsocketCommunicator(
+            application, _ws_path(student_user, mentor_user)
+        )
+        student_ok, _ = await student.connect()
+        mentor_ok, _ = await mentor.connect()
+        assert student_ok
+        assert mentor_ok
+        await student.receive_json_from()
+        await mentor.receive_json_from()
+        await student.send_json_to(
+            {
+                "event": "cursor",
+                "payload": {
+                    "client": "tab-student",
+                    "x": 12.26,
+                    "y": -4,
+                },
+            }
+        )
+        own = await student.receive_json_from()
+        peer = await mentor.receive_json_from()
+        assert own["event"] == "cursor"
+        assert peer["event"] == "cursor"
+        assert peer["payload"]["x"] == 12.3
+        assert peer["payload"]["y"] == -4.0
+        assert peer["payload"]["name"] == "Студент"
+        assert peer["payload"]["author"] == str(student_user.public_id)
+        assert "gone" not in peer["payload"]
+        exists = await sync_to_async(
+            lambda: UserBoard.objects.filter(owner=student_user).exists()
+        )()
+        assert exists is False
+
+        await mentor.send_json_to(
+            {
+                "event": "cursor",
+                "payload": {"client": "tab-mentor", "x": 40, "y": 8},
+            }
+        )
+        seen = await student.receive_json_from()
+        await mentor.receive_json_from()
+        assert seen["payload"]["name"] == "Ментор"
+        assert seen["payload"]["x"] == 40
+
+        await student.send_json_to(
+            {
+                "event": "cursor",
+                "payload": {"client": "tab-student", "x": "нет"},
+            }
+        )
+        await student.send_json_to(
+            {
+                "event": "commit",
+                "payload": {"client": "tab-student", "item": _stroke()},
+            }
+        )
+        own_stroke = await student.receive_json_from()
+        peer_stroke = await mentor.receive_json_from()
+        assert own_stroke["event"] == "commit"
+        assert peer_stroke["event"] == "commit"
+        assert peer_stroke["payload"]["item"]["id"] == "stroke01"
+        board = await sync_to_async(UserBoard.objects.get)(owner=student_user)
+        stored = [row["id"] for row in board.snapshot_json["items"]]
+        assert stored == ["stroke01"]
+
+        await student.disconnect()
+        left = await mentor.receive_json_from()
+        assert left["event"] == "cursor"
+        assert left["payload"]["gone"] is True
+        assert left["payload"]["author"] == str(student_user.public_id)
         await mentor.disconnect()
 
     _run(run)

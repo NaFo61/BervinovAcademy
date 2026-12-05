@@ -71,27 +71,66 @@ function wrapText(ctx, text, maxWidth) {
   return lines.length ? lines : [''];
 }
 
+function textMode(item) {
+  return item && item.mode === 'code' ? 'code' : 'text';
+}
+
+function textLimit(mode) {
+  return mode === 'code' ? 4000 : 500;
+}
+
+function tidyText(value, mode) {
+  let text = String(value || '').replace(/\u0000/g, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  if (mode === 'code') {
+    text = text.replace(/^\n+/, '').replace(/\n+$/, '');
+    if (!text.trim()) return '';
+    return text.slice(0, textLimit('code'));
+  }
+  return text.trim().slice(0, textLimit('text'));
+}
+
 function layoutText(item, maxWidth) {
-  const size = Number(item.size) || TEXT_SIZE;
-  const wrap = Math.max(32, Number(maxWidth) || Number(item.w) || TEXT_WRAP);
-  const key = `${item.font}|${size}|${Math.round(wrap)}|${item.text}`;
+  const mode = textMode(item);
+  const size = Number(item.size) || (mode === 'code' ? 20 : TEXT_SIZE);
+  const pad = mode === 'code' ? 14 : 0;
+  const preferred = Math.max(32, Number(maxWidth) || Number(item.w) || (mode === 'code' ? 360 : TEXT_WRAP));
+  const key = `${mode}|${item.font}|${size}|${Math.round(preferred)}|${item.text}`;
   const cached = layoutCache.get(key);
   if (cached) return cached;
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
-  ctx.font = canvasFont(item.font, size);
-  const lines = wrapText(ctx, item.text || '', wrap);
-  const lineH = size * 1.35;
-  let width = 8;
-  lines.forEach((line) => {
-    width = Math.max(width, ctx.measureText(line || ' ').width);
-  });
+  ctx.font = canvasFont(mode === 'code' ? 'mono' : item.font, size);
+  let lines;
+  let contentW;
+  let lineH;
+  let width;
+  if (mode === 'code') {
+    const raw = String(item.text || '').split('\n');
+    lines = raw.length ? raw : [''];
+    contentW = 8;
+    lines.forEach((line) => {
+      contentW = Math.max(contentW, ctx.measureText(line || ' ').width);
+    });
+    contentW = Math.min(1600, Math.max(32, Math.round(contentW + 8)));
+    lineH = size * 1.45;
+    width = Math.min(4000, Math.max(preferred, contentW + pad * 2));
+  } else {
+    lines = wrapText(ctx, item.text || '', Math.max(32, preferred - pad * 2));
+    lineH = size * 1.35;
+    contentW = 8;
+    lines.forEach((line) => {
+      contentW = Math.max(contentW, ctx.measureText(line || ' ').width);
+    });
+    contentW = Math.min(4000, Math.max(32, Math.round(contentW + 8)));
+    width = Math.min(4000, preferred);
+  }
   const result = {
     lines,
     lineH,
-    w: Math.min(4000, wrap),
-    contentW: Math.min(4000, Math.max(32, Math.round(width + 8))),
-    h: Math.min(4000, Math.max(8, Math.round(lines.length * lineH + 4))),
+    pad,
+    w: width,
+    contentW,
+    h: Math.min(4000, Math.max(mode === 'code' ? 36 : 8, Math.round(lines.length * lineH + pad * 2 + 4))),
   };
   layoutCache.set(key, result);
   if (layoutCache.size > 200) layoutCache.delete(layoutCache.keys().next().value);
@@ -100,13 +139,221 @@ function layoutText(item, maxWidth) {
 
 function toolCursor(name) {
   if (name === 'hand') return 'grab';
-  if (name === 'text') return 'text';
-  if (name === 'pen' || name === 'eraser') return 'crosshair';
+  if (name === 'text' || name === 'code') return 'text';
+  if (name === 'pen') return 'crosshair';
+  if (name === 'eraser') return 'none';
   return 'default';
 }
 
 function canErase(item) {
   return !!item && item.type !== 'image';
+}
+
+const CLIP_KIND = 'academy-board-clip';
+const ERASER_PX = 16;
+
+function eraserRadius(scale) {
+  return ERASER_PX / (scale || 1);
+}
+
+function readableInk(color) {
+  const hex = String(color || '').replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(hex)) return '#0B1226';
+  const r = parseInt(hex.slice(0, 2), 16);
+  const g = parseInt(hex.slice(2, 4), 16);
+  const b = parseInt(hex.slice(4, 6), 16);
+  const luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luma > 0.62 ? '#0B1226' : `#${hex}`;
+}
+
+function roundRectPath(ctx, x, y, w, h, r) {
+  const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+function trailHitsPoint(x, y, trail, radius) {
+  const r2 = radius * radius;
+  for (let i = 0; i < trail.length; i += 1) {
+    const dx = x - trail[i][0];
+    const dy = y - trail[i][1];
+    if (dx * dx + dy * dy <= r2) return true;
+    if (i > 0 && distToSegment(x, y, trail[i - 1][0], trail[i - 1][1], trail[i][0], trail[i][1]) <= radius) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function boxHitsTrail(box, trail, radius) {
+  if (!box || !trail.length) return false;
+  const reach = radius * radius;
+  const near = (px, py) => {
+    const x = Math.max(box.minX, Math.min(px, box.maxX));
+    const y = Math.max(box.minY, Math.min(py, box.maxY));
+    const dx = x - px;
+    const dy = y - py;
+    return dx * dx + dy * dy <= reach;
+  };
+  for (let i = 0; i < trail.length; i += 1) {
+    if (near(trail[i][0], trail[i][1])) return true;
+    if (i === 0) continue;
+    const ax = trail[i - 1][0];
+    const ay = trail[i - 1][1];
+    const bx = trail[i][0];
+    const by = trail[i][1];
+    const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / Math.max(radius, 1)));
+    for (let s = 1; s < steps; s += 1) {
+      const t = s / steps;
+      if (near(ax + (bx - ax) * t, ay + (by - ay) * t)) return true;
+    }
+  }
+  return false;
+}
+
+function downsamplePoints(points, maxCount) {
+  if (points.length <= maxCount) return points.map((pt) => [round1(pt[0]), round1(pt[1])]);
+  const out = [];
+  const last = maxCount - 1;
+  for (let i = 0; i < maxCount; i += 1) {
+    const pt = points[Math.round((i * (points.length - 1)) / last)];
+    out.push([round1(pt[0]), round1(pt[1])]);
+  }
+  return out;
+}
+
+function splitStrokeByEraser(stroke, trail, radius) {
+  const source = stroke.points || [];
+  if (!source.length || !trail.length) return null;
+  const reach = radius + (Number(stroke.size) || 4) / 2;
+  const bounds = itemBounds(stroke);
+  if (!bounds) return null;
+  const wide = {
+    minX: bounds.minX - reach,
+    minY: bounds.minY - reach,
+    maxX: bounds.maxX + reach,
+    maxY: bounds.maxY + reach,
+  };
+  if (!boxHitsTrail(wide, trail, 0)) return null;
+  const step = Math.max(1.2, radius / 3);
+  const samples = [];
+  const push = (x, y) => {
+    const last = samples[samples.length - 1];
+    if (last && Math.abs(last[0] - x) < 0.05 && Math.abs(last[1] - y) < 0.05) return;
+    samples.push([x, y]);
+  };
+  push(source[0][0], source[0][1]);
+  for (let i = 1; i < source.length; i += 1) {
+    const a = source[i - 1];
+    const b = source[i];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const n = Math.max(1, Math.ceil(len / step));
+    for (let k = 1; k <= n; k += 1) {
+      const t = k / n;
+      push(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t);
+    }
+  }
+  const runs = [];
+  let run = [];
+  let cut = false;
+  samples.forEach((pt) => {
+    if (trailHitsPoint(pt[0], pt[1], trail, reach)) {
+      cut = true;
+      if (run.length) {
+        runs.push(run);
+        run = [];
+      }
+      return;
+    }
+    run.push(pt);
+  });
+  if (run.length) runs.push(run);
+  if (!cut) return null;
+  return runs
+    .map((points) => downsamplePoints(points, 700))
+    .filter((points) => points.length)
+    .map((points) => ({
+      id: newId(),
+      type: 'stroke',
+      color: stroke.color,
+      size: stroke.size,
+      points: points.length === 1 ? [points[0], [round1(points[0][0] + 0.4), points[0][1]]] : points,
+    }));
+}
+
+function erasedDocument(base, trail, radius) {
+  const items = [];
+  const pieceIds = new Set();
+  (base || []).forEach((item) => {
+    if (!item || item.type === 'image' || !canErase(item)) {
+      if (item) items.push(item);
+      return;
+    }
+    if (item.type === 'text') {
+      if (!boxHitsTrail(itemBounds(item), trail, radius)) items.push(item);
+      return;
+    }
+    if (item.type !== 'stroke') {
+      items.push(item);
+      return;
+    }
+    const pieces = splitStrokeByEraser(item, trail, radius);
+    if (!pieces) {
+      items.push(item);
+      return;
+    }
+    pieces.forEach((piece) => {
+      pieceIds.add(piece.id);
+      items.push(piece);
+    });
+  });
+  return { items, pieceIds };
+}
+
+function duplicateItems(items, step) {
+  const shift = 28 * Math.max(1, step || 1);
+  return (items || []).filter(Boolean).map((item) => {
+    const next = copyItem(item);
+    next.id = newId();
+    if (next.type === 'stroke') {
+      next.points = (next.points || []).map((pt) => [
+        clampWorld(pt[0] + shift),
+        clampWorld(pt[1] + shift),
+      ]);
+    } else {
+      next.x = clampWorld((Number(next.x) || 0) + shift);
+      next.y = clampWorld((Number(next.y) || 0) + shift);
+    }
+    return next;
+  });
+}
+
+const PEER_COLORS = ['#7C3AED', '#059669', '#E11D48', '#C2410C', '#0369A1'];
+
+function peerColor(key) {
+  const text = String(key || '');
+  let hash = 0;
+  for (let i = 0; i < text.length; i += 1) hash = (hash + text.charCodeAt(i) * (i + 1)) % 997;
+  return PEER_COLORS[hash % PEER_COLORS.length];
+}
+
+function readBoardClip(text) {
+  if (!text || text.length > 1500000) return null;
+  try {
+    const parsed = JSON.parse(text);
+    if (!parsed || parsed.kind !== CLIP_KIND || !Array.isArray(parsed.items)) return null;
+    const items = parsed.items.filter((item) => (
+      item && (item.type === 'stroke' || item.type === 'image' || item.type === 'text')
+    ));
+    return items.length ? items : null;
+  } catch (_) {
+    return null;
+  }
 }
 
 function Icon({ children }) {
@@ -365,19 +612,6 @@ function fitImportedSize(size, viewWidth, viewHeight, cameraScale) {
   return { w, h };
 }
 
-function fittedSize(size) {
-  const w0 = size && size.w ? size.w : 320;
-  const h0 = size && size.h ? size.h : 240;
-  const fit = w0 > 480 ? 480 / w0 : 1;
-  let w = Math.max(32, Math.round(w0 * fit));
-  let h = Math.max(32, Math.round(h0 * fit));
-  if (h > 2000) {
-    w = Math.max(32, Math.round(w * (2000 / h)));
-    h = 2000;
-  }
-  return { w, h };
-}
-
 function topItem(items, x, y, pad) {
   for (let i = (items || []).length - 1; i >= 0; i -= 1) {
     if (hitsItem(items[i], x, y, pad)) return items[i];
@@ -607,6 +841,15 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
   const marqueeRef = React.useRef(null);
   const editorRef = React.useRef(null);
   const editorNodeRef = React.useRef(null);
+  const editorWrapRef = React.useRef(null);
+  const clipboardRef = React.useRef(null);
+  const codePasteRef = React.useRef(0);
+  const eraserCursorRef = React.useRef(null);
+  const remoteCursorsRef = React.useRef({});
+  const actorIdRef = React.useRef('');
+  const cursorClockRef = React.useRef(0);
+  const cursorTimerRef = React.useRef(0);
+  const cursorPendingRef = React.useRef(null);
   const ignoreEditorBlurRef = React.useRef(false);
   const historyRef = React.useRef({ undo: [], redo: [] });
   const recordingRef = React.useRef(true);
@@ -674,6 +917,39 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       return false;
     }
   }, [socketOpen]);
+
+  const sendCursor = React.useCallback((point, gone) => {
+    if (!socketOpen()) return;
+    const payload = { client: clientIdRef.current };
+    if (gone) payload.gone = true;
+    else if (point) {
+      payload.x = point[0];
+      payload.y = point[1];
+    } else return;
+    sendJson({ event: 'cursor', payload });
+  }, [sendJson, socketOpen]);
+
+  const noteCursor = React.useCallback((point) => {
+    if (!point) return;
+    const now = Date.now();
+    if (now - cursorClockRef.current < 50) {
+      cursorPendingRef.current = point;
+      if (!cursorTimerRef.current) {
+        cursorTimerRef.current = window.setTimeout(() => {
+          cursorTimerRef.current = 0;
+          const pending = cursorPendingRef.current;
+          cursorPendingRef.current = null;
+          if (!pending) return;
+          cursorClockRef.current = Date.now();
+          sendCursor(pending, false);
+        }, 50);
+      }
+      return;
+    }
+    cursorClockRef.current = now;
+    cursorPendingRef.current = null;
+    sendCursor(point, false);
+  }, [sendCursor]);
 
   const flushPending = React.useCallback(() => {
     if (!socketOpen()) return;
@@ -892,14 +1168,29 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
           return;
         }
         if (item.type === 'text') {
+          const mode = textMode(item);
           const layout = layoutText(item);
-          const size = Number(item.size) || TEXT_SIZE;
+          const size = Number(item.size) || (mode === 'code' ? 20 : TEXT_SIZE);
+          const pad = layout.pad || 0;
+          const boxW = Math.max(Number(item.w) || 0, layout.w);
+          const boxH = Math.max(Number(item.h) || 0, layout.h);
           ctx.save();
-          ctx.font = canvasFont(item.font, size);
+          if (mode === 'code') {
+            roundRectPath(ctx, item.x, item.y, boxW, boxH, 12 / camera.scale);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            ctx.strokeStyle = '#38BDF8';
+            ctx.lineWidth = 2 / camera.scale;
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.rect(item.x, item.y, boxW, boxH);
+            ctx.clip();
+          }
+          ctx.font = canvasFont(mode === 'code' ? 'mono' : item.font, size);
           ctx.fillStyle = item.color || '#0B1226';
           ctx.textBaseline = 'top';
           layout.lines.forEach((line, index) => {
-            ctx.fillText(line, item.x, item.y + index * layout.lineH);
+            ctx.fillText(line, item.x + pad, item.y + pad + index * layout.lineH);
           });
           ctx.restore();
           return;
@@ -986,13 +1277,59 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
           ctx.restore();
         }
       }
+      const peers = Object.values(remoteCursorsRef.current);
+      canvas.dataset.peers = String(peers.length);
+      peers.forEach((peer) => {
+        ctx.save();
+        ctx.translate(peer.x, peer.y);
+        ctx.scale(1 / camera.scale, 1 / camera.scale);
+        ctx.fillStyle = peer.color;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, 16);
+        ctx.lineTo(4.5, 12.5);
+        ctx.lineTo(8, 18);
+        ctx.lineTo(11, 16.5);
+        ctx.lineTo(7, 11);
+        ctx.lineTo(13, 11);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        const label = String(peer.name || 'Участник').slice(0, 40);
+        ctx.font = '600 12px Inter, sans-serif';
+        const pill = Math.min(168, ctx.measureText(label).width + 14);
+        ctx.fillStyle = peer.color;
+        roundRectPath(ctx, 16, 16, pill, 18, 8);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, 23, 25, pill - 14);
+        ctx.restore();
+      });
+      const cursor = eraserCursorRef.current;
+      if (cursor && toolRef.current === 'eraser') {
+        const radius = (eraserRef.current && eraserRef.current.radius) || eraserRadius(camera.scale);
+        ctx.beginPath();
+        ctx.arc(cursor[0], cursor[1], radius, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(11, 18, 38, 0.75)';
+        ctx.lineWidth = 1.4 / camera.scale;
+        ctx.stroke();
+      }
       const editing = editorRef.current;
-      const node = editorNodeRef.current;
-      if (editing && node) {
-        node.style.left = `${(editing.x - camera.x) * camera.scale + view.rect.width / 2}px`;
-        node.style.top = `${(editing.y - camera.y) * camera.scale + view.rect.height / 2}px`;
-        node.style.width = `${TEXT_WRAP * camera.scale}px`;
-        node.style.fontSize = `${(editing.size || TEXT_SIZE) * camera.scale}px`;
+      const wrap = editorWrapRef.current;
+      if (editing && wrap) {
+        const rawLeft = (editing.x - camera.x) * camera.scale + view.rect.width / 2;
+        const rawTop = (editing.y - camera.y) * camera.scale + view.rect.height / 2;
+        const boxW = wrap.offsetWidth || 320;
+        const boxH = wrap.offsetHeight || 160;
+        const left = Math.max(8, Math.min(rawLeft, Math.max(8, view.rect.width - boxW - 8)));
+        const top = Math.max(8, Math.min(rawTop, Math.max(8, view.rect.height - boxH - 8)));
+        wrap.style.left = `${left}px`;
+        wrap.style.top = `${top}px`;
       }
       ctx.restore();
     };
@@ -1132,7 +1469,8 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     if (!current) return;
     editorRef.current = null;
     setEditor(null);
-    const text = String(current.text || '').replace(/\u0000/g, '').trim();
+    const mode = textMode(current);
+    const text = tidyText(current.text, mode);
     if (!text) {
       if (!current.isNew && current.previous) {
         remember([current.previous], []);
@@ -1144,21 +1482,24 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       scheduleDraw();
       return;
     }
-    const wrap = current.previous && current.previous.w ? current.previous.w : TEXT_WRAP;
+    const wrap = current.previous && current.previous.w
+      ? current.previous.w
+      : (mode === 'code' ? 360 : TEXT_WRAP);
     const item = {
       id: current.id,
       type: 'text',
-      text: text.slice(0, 500),
+      mode,
+      text,
       x: current.x,
       y: current.y,
       color: current.color || colorRef.current,
-      font: current.font || fontRef.current,
-      size: current.size || TEXT_SIZE,
+      font: mode === 'code' ? 'mono' : (current.font || fontRef.current),
+      size: current.size || (mode === 'code' ? 20 : TEXT_SIZE),
     };
     const box = layoutText(item, wrap);
     const saved = {
       ...item,
-      w: current.previous && current.previous.w ? current.previous.w : box.contentW,
+      w: mode === 'code' ? box.w : (current.previous && current.previous.w ? current.previous.w : box.contentW),
       h: box.h,
     };
     if (current.isNew) remember([], [saved]);
@@ -1169,15 +1510,17 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
   }, [commitItem, commitRemove, remember, scheduleDraw, setSelection]);
 
   const openEditor = React.useCallback((item, isNew) => {
+    const mode = textMode(item);
     const next = {
       id: item.id,
       x: item.x,
       y: item.y,
       text: item.text || '',
       color: item.color || colorRef.current,
-      font: item.font || fontRef.current,
-      size: item.size || TEXT_SIZE,
+      font: mode === 'code' ? 'mono' : (item.font || fontRef.current),
+      size: item.size || (mode === 'code' ? 20 : TEXT_SIZE),
       w: item.w,
+      mode,
       isNew: !!isNew,
       previous: isNew ? null : copyItem(item),
     };
@@ -1256,25 +1599,17 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     commitRemove(ids);
   }, [commitRemove, remember, setSelection]);
 
-  const placeImage = React.useCallback(async (src, x, y, center = false) => {
-    const size = await loadImageSize(src);
-    if (!size) return false;
-    const fitted = fittedSize(size);
-    const item = {
-      id: newId(),
-      type: 'image',
-      src,
-      x: clampWorld(center ? x - fitted.w / 2 : x),
-      y: clampWorld(center ? y - fitted.h / 2 : y),
-      w: fitted.w,
-      h: fitted.h,
-    };
-    remember([], [item]);
-    commitItem(item);
-    return true;
-  }, [commitItem, remember]);
-
   const holdForPlacement = React.useCallback((src, size) => {
+    const previousId = placingRef.current && placingRef.current.id;
+    if (previousId) {
+      const previous = (docRef.current.items || []).find((row) => row.id === previousId);
+      placingRef.current = null;
+      setPlacing(false);
+      if (previous) {
+        remember([], [copyItem(previous)]);
+        commitItem(previous);
+      }
+    }
     const canvas = canvasRef.current;
     const view = canvas ? viewOf(canvas).rect : { width: 1000, height: 700 };
     const fitted = fitImportedSize(size, view.width, view.height, cameraRef.current.scale);
@@ -1303,7 +1638,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     setStatus('Перетащите картинку и отпустите');
     scheduleDraw();
     return item.id;
-  }, [scheduleDraw, setBoard, setSelection]);
+  }, [commitItem, remember, scheduleDraw, setBoard, setSelection]);
 
   const addImageFile = React.useCallback(async (file) => {
     if (!file || !String(file.type || '').startsWith('image/')) {
@@ -1314,15 +1649,14 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       setStatus('Загружаем картинку…');
       const data = await window.uploadBoardAsset(file);
       if (!data?.url) throw new Error('Не удалось загрузить картинку');
-      const cam = cameraRef.current;
-      const ok = await placeImage(data.url, cam.x, cam.y, true);
-      if (!ok) throw new Error('Картинка не открылась');
-      setStatus(socketOpen() ? 'На связи' : 'Сохранено');
+      const size = await loadImageSize(data.url);
+      if (!size) throw new Error('Картинка не открылась');
+      holdForPlacement(data.url, size);
     } catch (err) {
       setNotice(err?.message || 'Не удалось поставить картинку');
       setStatus(socketOpen() ? 'На связи' : 'Нет связи');
     }
-  }, [placeImage, socketOpen]);
+  }, [holdForPlacement, socketOpen]);
 
   React.useEffect(() => {
     if (!token) return undefined;
@@ -1365,8 +1699,27 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
         try { message = JSON.parse(event.data); } catch (_) { return; }
         const payload = message.payload || {};
         const fromMe = payload.client === clientIdRef.current;
-        if (message.event === 'hello') applyRemoteHello(payload.document);
-        else if (message.event === 'live' && payload.item && !fromMe) {
+        if (message.event === 'hello') {
+          actorIdRef.current = String(payload.actor_public_id || '');
+          remoteCursorsRef.current = {};
+          applyRemoteHello(payload.document);
+        } else if (message.event === 'cursor' && !fromMe) {
+          const key = payload.author || payload.client;
+          if (!key || key === actorIdRef.current) return;
+          if (payload.gone) delete remoteCursorsRef.current[key];
+          else {
+            const x = Number(payload.x);
+            const y = Number(payload.y);
+            if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+            remoteCursorsRef.current[key] = {
+              x,
+              y,
+              name: String(payload.name || 'Участник').slice(0, 40),
+              color: peerColor(key),
+            };
+          }
+          scheduleDraw();
+        } else if (message.event === 'live' && payload.item && !fromMe) {
           remoteLiveRef.current[payload.item.id] = payload.item;
           scheduleDraw();
         } else if (message.event === 'commit' && payload.item) {
@@ -1441,6 +1794,8 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       stoppedRef.current = true;
       window.clearTimeout(saveTimerRef.current);
       window.clearTimeout(retryTimerRef.current);
+      window.clearTimeout(cursorTimerRef.current);
+      cursorTimerRef.current = 0;
       if (wsRef.current) {
         wsRef.current.onclose = null;
         wsRef.current.close();
@@ -1459,6 +1814,82 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     upsertFromServer,
   ]);
 
+  const copyTargets = React.useCallback(() => {
+    const items = docRef.current.items || [];
+    const selected = items.filter((item) => selectionRef.current.has(item.id));
+    if (selected.length) return selected.map(copyItem);
+    const canvas = canvasRef.current;
+    if (!canvas) return items.map(copyItem);
+    const view = viewOf(canvas);
+    const world = viewWorld(cameraRef.current, view.rect.width, view.rect.height);
+    return items.filter((item) => {
+      const box = itemBounds(item);
+      return box && boundsOverlap(box, world);
+    }).map(copyItem);
+  }, []);
+
+  const pasteCopies = React.useCallback((items, raw) => {
+    const source = (items || []).filter(Boolean);
+    if (!source.length) return;
+    const clip = clipboardRef.current;
+    const same = !!(clip && raw && clip.raw === raw);
+    const step = same ? clip.step + 1 : 1;
+    clipboardRef.current = { items: source, step, raw: raw || '' };
+    const copies = duplicateItems(source, step);
+    if (!copies.length) return;
+    remember([], copies);
+    copies.forEach((item) => commitItem(item));
+    setSelection(copies.map((item) => item.id));
+    toolRef.current = 'select';
+    setTool('select');
+    setStatus('Вставлена копия');
+    scheduleDraw();
+  }, [commitItem, remember, scheduleDraw, setSelection]);
+
+  const pastePlainCode = React.useCallback((text) => {
+    const clean = tidyText(text, 'code');
+    if (!clean) return;
+    codePasteRef.current += 1;
+    const shift = ((codePasteRef.current - 1) % 6) * 28;
+    const draft = {
+      id: newId(),
+      type: 'text',
+      mode: 'code',
+      text: clean,
+      color: '#0B1226',
+      font: 'mono',
+      size: 20,
+      x: 0,
+      y: 0,
+      w: 360,
+      h: 48,
+    };
+    const layout = layoutText(draft, 360);
+    const canvas = canvasRef.current;
+    const view = canvas ? viewOf(canvas) : { rect: { width: 1000, height: 700 } };
+    const spot = viewCenterSpot(
+      cameraRef.current,
+      layout.w,
+      layout.h,
+      view.rect.width,
+      view.rect.height,
+    );
+    const saved = {
+      ...draft,
+      x: clampWorld(spot.x + shift),
+      y: clampWorld(spot.y + shift),
+      w: layout.w,
+      h: layout.h,
+    };
+    remember([], [saved]);
+    commitItem(saved);
+    setSelection([saved.id]);
+    toolRef.current = 'select';
+    setTool('select');
+    setStatus('Код на доске');
+    scheduleDraw();
+  }, [commitItem, remember, scheduleDraw, setSelection]);
+
   React.useEffect(() => {
     const typing = (event) => {
       const tag = event.target && event.target.tagName;
@@ -1472,6 +1903,23 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
         return;
       }
       if (typing(event)) return;
+      if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat) {
+        if (event.code === 'KeyD') {
+          event.preventDefault();
+          setTool('pen');
+          return;
+        }
+        if (event.code === 'KeyE') {
+          event.preventDefault();
+          setTool('eraser');
+          return;
+        }
+        if (event.code === 'KeyS') {
+          event.preventDefault();
+          setTool('select');
+          return;
+        }
+      }
       if (event.code === 'Space') {
         spaceRef.current = true;
         event.preventDefault();
@@ -1523,29 +1971,63 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
 
   React.useEffect(() => {
     if (!ready) return undefined;
+    const typing = (target) => {
+      const tag = target && target.tagName;
+      return tag === 'TEXTAREA' || tag === 'INPUT' || target?.isContentEditable;
+    };
+    const onCopy = (event) => {
+      if (typing(event.target)) return;
+      const items = copyTargets();
+      if (!items.length) return;
+      event.preventDefault();
+      const raw = JSON.stringify({ kind: CLIP_KIND, items });
+      event.clipboardData?.setData('text/plain', raw);
+      clipboardRef.current = { items, step: 0, raw };
+      setStatus('Скопировано');
+    };
     const onPaste = (event) => {
-      const tag = event.target && event.target.tagName;
-      if (tag === 'TEXTAREA' || tag === 'INPUT') return;
+      if (typing(event.target)) return;
       const list = event.clipboardData && event.clipboardData.items;
-      if (!list) return;
       let file = null;
-      for (let i = 0; i < list.length; i += 1) {
-        if (String(list[i].type || '').startsWith('image/')) {
-          file = list[i].getAsFile();
-          break;
+      if (list) {
+        for (let i = 0; i < list.length; i += 1) {
+          if (String(list[i].type || '').startsWith('image/')) {
+            file = list[i].getAsFile();
+            break;
+          }
         }
       }
-      if (!file) return;
+      if (file) {
+        event.preventDefault();
+        const type = file.type || 'image/png';
+        const named = /\.(png|jpe?g|gif|webp)$/i.test(file.name || '');
+        const ext = type.includes('jpeg') ? 'jpg' : (type.split('/')[1] || 'png');
+        const readyFile = named ? file : new File([file], `paste.${ext}`, { type });
+        addImageFile(readyFile);
+        return;
+      }
+      const text = event.clipboardData ? event.clipboardData.getData('text/plain') : '';
+      const fromText = readBoardClip(text);
+      const fromMemory = !text && clipboardRef.current ? clipboardRef.current.items : null;
+      const items = fromText || fromMemory;
+      if (items) {
+        event.preventDefault();
+        const raw = fromText ? text : (clipboardRef.current && clipboardRef.current.raw) || '';
+        pasteCopies(items, raw);
+        return;
+      }
+      const code = tidyText(text, 'code');
+      if (!code) return;
       event.preventDefault();
-      const type = file.type || 'image/png';
-      const named = /\.(png|jpe?g|gif|webp)$/i.test(file.name || '');
-      const ext = type.includes('jpeg') ? 'jpg' : (type.split('/')[1] || 'png');
-      const readyFile = named ? file : new File([file], `paste.${ext}`, { type });
-      addImageFile(readyFile);
+      pastePlainCode(code);
     };
+    window.addEventListener('copy', onCopy);
     window.addEventListener('paste', onPaste);
-    return () => window.removeEventListener('paste', onPaste);
-  }, [ready, addImageFile]);
+    return () => {
+      window.removeEventListener('copy', onCopy);
+      window.removeEventListener('paste', onPaste);
+    };
+  }, [ready, addImageFile, copyTargets, pasteCopies, pastePlainCode]);
 
   const queueLiveItems = (items) => {
     const list = (items || []).filter(Boolean);
@@ -1684,26 +2166,28 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     scheduleDraw();
   };
 
-  const touchEraser = (point) => {
+  const previewEraser = (point) => {
     const gesture = eraserRef.current;
     if (!gesture || !point) return;
-    const pad = 18 / (cameraRef.current.scale || 1);
-    const hits = (docRef.current.items || []).filter(
-      (item) => canErase(item) && hitsItem(item, point[0], point[1], pad),
-    );
-    if (!hits.length) return;
-    hits.forEach((item) => {
-      if (gesture.ids.has(item.id)) return;
-      gesture.ids.add(item.id);
-      gesture.before.push(copyItem(item));
-    });
-    const drop = gesture.ids;
-    docRef.current = {
-      ...docRef.current,
-      items: (docRef.current.items || []).filter((item) => !drop.has(item.id)),
-    };
+    const trail = gesture.trail;
+    const last = trail[trail.length - 1];
+    const min = 1.25 / (cameraRef.current.scale || 1);
+    const dx = last ? point[0] - last[0] : min;
+    const dy = last ? point[1] - last[1] : min;
+    if (!last || dx * dx + dy * dy >= min * min) trail.push(point);
+    eraserCursorRef.current = point;
+    const pieceIds = gesture.pieceIds || new Set();
+    const baseIds = new Set((gesture.base || []).map((item) => item.id));
+    const extras = (docRef.current.items || []).filter((item) => (
+      item && !baseIds.has(item.id) && !pieceIds.has(item.id)
+    ));
+    const preview = erasedDocument(gesture.base, trail, gesture.radius);
+    gesture.pieceIds = preview.pieceIds;
+    const items = preview.items.concat(extras);
+    docRef.current = { ...docRef.current, items };
+    const liveIds = new Set(items.map((item) => item.id));
     if (selectionRef.current.size) {
-      const left = [...selectionRef.current].filter((id) => !drop.has(id));
+      const left = [...selectionRef.current].filter((id) => liveIds.has(id));
       if (left.length !== selectionRef.current.size) setSelection(left);
     }
     scheduleDraw();
@@ -1712,12 +2196,25 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
   const finishEraser = () => {
     const gesture = eraserRef.current;
     eraserRef.current = null;
-    if (!gesture || !gesture.ids.size) {
+    if (!gesture) {
       scheduleDraw();
       return;
     }
-    remember(gesture.before, []);
-    commitRemove([...gesture.ids]);
+    const now = docRef.current.items || [];
+    const nowIds = new Set(now.map((item) => item.id));
+    const baseIds = new Set((gesture.base || []).map((item) => item.id));
+    const pieceIds = gesture.pieceIds || new Set();
+    const removed = (gesture.base || []).filter((item) => !nowIds.has(item.id));
+    const created = now
+      .filter((item) => item && !baseIds.has(item.id) && pieceIds.has(item.id))
+      .map(copyItem);
+    if (!removed.length && !created.length) {
+      scheduleDraw();
+      return;
+    }
+    remember(removed.map(copyItem), created);
+    if (removed.length) commitRemove(removed.map((item) => item.id));
+    created.forEach((item) => commitItem(item));
   };
 
   const onPointerDown = (event) => {
@@ -1755,8 +2252,9 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     event.currentTarget.setPointerCapture?.(event.pointerId);
     const pad = 10 / (cameraRef.current.scale || 1);
     const hit = topItem(docRef.current.items, point[0], point[1], pad);
-    if (toolRef.current === 'text') {
+    if (toolRef.current === 'text' || toolRef.current === 'code') {
       event.currentTarget.releasePointerCapture?.(event.pointerId);
+      const mode = toolRef.current === 'code' ? 'code' : 'text';
       if (hit && hit.type === 'text') openEditor(hit, false);
       else {
         openEditor({
@@ -1764,9 +2262,10 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
           x: point[0],
           y: point[1],
           text: '',
+          mode,
           color: colorRef.current,
-          font: fontRef.current,
-          size: TEXT_SIZE,
+          font: mode === 'code' ? 'mono' : fontRef.current,
+          size: mode === 'code' ? 20 : TEXT_SIZE,
         }, true);
       }
       return;
@@ -1836,8 +2335,14 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       return;
     }
     if (toolRef.current === 'eraser') {
-      eraserRef.current = { ids: new Set(), before: [] };
-      touchEraser(point);
+      eraserCursorRef.current = point;
+      eraserRef.current = {
+        trail: [],
+        radius: eraserRadius(cameraRef.current.scale || 1),
+        base: (docRef.current.items || []).map(copyItem),
+        pieceIds: new Set(),
+      };
+      previewEraser(point);
       return;
     }
     if (toolRef.current !== 'pen') return;
@@ -1852,6 +2357,12 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
   };
 
   const onPointerMove = (event) => {
+    const hovered = worldFromEvent(
+      event,
+      metricsRef.current || viewOf(event.currentTarget),
+      cameraRef.current,
+    );
+    if (hovered) noteCursor(hovered);
     if (zoomDragRef.current) {
       const drag = zoomDragRef.current;
       const dy = drag.y - event.clientY;
@@ -1874,7 +2385,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
         metricsRef.current || viewOf(event.currentTarget),
         cameraRef.current,
       );
-      touchEraser(point);
+      previewEraser(point);
       return;
     }
     const point = worldFromEvent(
@@ -1940,6 +2451,10 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       const cursor = handle ? HANDLE_CURSOR[handle] : 'default';
       event.currentTarget.style.cursor = cursor;
       event.currentTarget.dataset.cursor = cursor;
+    }
+    if (point && toolRef.current === 'eraser') {
+      eraserCursorRef.current = point;
+      scheduleDraw();
     }
     const stroke = localStrokeRef.current;
     if (!stroke || !point) return;
@@ -2052,9 +2567,13 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
 
   const canUndo = historyTick >= 0 && historyRef.current.undo.length > 0;
   const canRedo = historyRef.current.redo.length > 0;
-  const showFont = tool === 'text' || !!editor || (docRef.current.items || []).some(
-    (item) => item.type === 'text' && selectionIds.includes(item.id),
+  const showFont = tool === 'text' || (!!editor && editor.mode !== 'code') || (docRef.current.items || []).some(
+    (item) => item.type === 'text' && textMode(item) !== 'code' && selectionIds.includes(item.id),
   );
+  const selectedCode = editor ? '' : (docRef.current.items || [])
+    .filter((item) => item.type === 'text' && textMode(item) === 'code' && selectionIds.includes(item.id))
+    .map((item) => item.text)
+    .join('\n\n');
   const showSize = !editor && (tool === 'pen' || (docRef.current.items || []).some(
     (item) => item.type === 'stroke' && selectionIds.includes(item.id),
   ));
@@ -2132,55 +2651,117 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
             onDoubleClick={onDoubleClick}
+            onPointerLeave={() => {
+              eraserCursorRef.current = null;
+              cursorPendingRef.current = null;
+              window.clearTimeout(cursorTimerRef.current);
+              cursorTimerRef.current = 0;
+              sendCursor(null, true);
+              scheduleDraw();
+            }}
             onAuxClick={(event) => event.preventDefault()}
             onContextMenu={(event) => event.preventDefault()}
           />
           {editor && (
-            <textarea
-              key={editor.id}
-              ref={editorNodeRef}
-              autoFocus
-              data-board-text="1"
-              aria-label="Текст на доске"
-              value={editor.text}
-              rows={Math.min(8, Math.max(2, editor.text.split('\n').length))}
-              onChange={(event) => {
-                const text = event.target.value.slice(0, 500);
-                const next = { ...(editorRef.current || editor), text };
-                editorRef.current = next;
-                setEditor(next);
-              }}
-              onBlur={() => {
-                if (ignoreEditorBlurRef.current) return;
-                if (!editorRef.current || editorRef.current.id !== editor.id) return;
-                commitEditor();
-              }}
+            <div
+              ref={editorWrapRef}
+              data-board-editor="1"
+              data-board-mode={editor.mode === 'code' ? 'code' : 'text'}
+              className="absolute z-30 w-[min(28rem,calc(100%-16px))]"
+              style={{ left: 12, top: 72 }}
               onPointerDown={(event) => event.stopPropagation()}
-              onKeyDown={(event) => {
-                event.stopPropagation();
-                if (event.key === 'Escape') {
-                  event.preventDefault();
-                  event.currentTarget.blur();
-                }
-              }}
-              className="absolute z-30 resize-none rounded-md bg-white/95 px-1 py-0.5 shadow-soft ring-1 ring-sky-300 outline-none"
-              style={{
-                left: canvasRef.current
-                  ? (editor.x - cameraRef.current.x) * cameraRef.current.scale
-                    + canvasRef.current.getBoundingClientRect().width / 2
-                  : 0,
-                top: canvasRef.current
-                  ? (editor.y - cameraRef.current.y) * cameraRef.current.scale
-                    + canvasRef.current.getBoundingClientRect().height / 2
-                  : 0,
-                width: (editor.w || TEXT_WRAP) * (cameraRef.current.scale || 1),
-                fontSize: (editor.size || TEXT_SIZE) * (cameraRef.current.scale || 1),
-                fontFamily: fontCss(editor.font),
-                fontStyle: editor.font === 'hand' ? 'italic' : 'normal',
-                color: editor.color,
-                lineHeight: 1.35,
-              }}
-            />
+            >
+              <div className="rounded-2xl bg-white p-2 shadow-soft ring-1 ring-sky-300">
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-sky-800">
+                    {editor.mode === 'code' ? 'Код Python' : 'Текст'}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {editor.mode === 'code' && (
+                      <button
+                        type="button"
+                        className="h-8 rounded-lg bg-sky-50 px-2 text-xs font-semibold text-sky-800 ring-1 ring-sky-200"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => {
+                          const source = tidyText((editorRef.current || editor).text, 'code');
+                          if (!source) return;
+                          commitEditor();
+                          if (typeof window.openPlaygroundWithCode === 'function') {
+                            window.openPlaygroundWithCode(navigate, source, '', null, { force: true });
+                          }
+                        }}
+                      >
+                        В интерпретатор
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="h-8 rounded-lg bg-sky-600 px-3 text-xs font-semibold text-white"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={commitEditor}
+                    >
+                      Готово
+                    </button>
+                  </div>
+                </div>
+                <textarea
+                  key={editor.id}
+                  ref={editorNodeRef}
+                  autoFocus
+                  data-board-text="1"
+                  aria-label={editor.mode === 'code' ? 'Код на доске' : 'Текст на доске'}
+                  value={editor.text}
+                  placeholder={editor.mode === 'code' ? 'print(2 + 2)' : 'Напишите текст'}
+                  spellCheck={false}
+                  onChange={(event) => {
+                    const mode = textMode(editorRef.current || editor);
+                    const text = event.target.value.slice(0, textLimit(mode));
+                    const next = { ...(editorRef.current || editor), text };
+                    editorRef.current = next;
+                    setEditor(next);
+                    const node = event.target;
+                    node.style.height = 'auto';
+                    node.style.height = `${Math.min(320, Math.max(96, node.scrollHeight))}px`;
+                  }}
+                  onBlur={() => {
+                    if (ignoreEditorBlurRef.current) return;
+                    if (!editorRef.current || editorRef.current.id !== editor.id) return;
+                    commitEditor();
+                  }}
+                  onKeyDown={(event) => {
+                    event.stopPropagation();
+                    if (event.key === 'Escape' || ((event.ctrlKey || event.metaKey) && event.key === 'Enter')) {
+                      event.preventDefault();
+                      commitEditor();
+                      return;
+                    }
+                    if (event.key === 'Tab' && editor.mode === 'code') {
+                      event.preventDefault();
+                      const node = event.currentTarget;
+                      const start = node.selectionStart || 0;
+                      const end = node.selectionEnd || 0;
+                      const current = editorRef.current || editor;
+                      const text = `${current.text.slice(0, start)}    ${current.text.slice(end)}`.slice(0, textLimit('code'));
+                      const next = { ...current, text };
+                      editorRef.current = next;
+                      setEditor(next);
+                      window.requestAnimationFrame(() => {
+                        const caret = Math.min(text.length, start + 4);
+                        node.selectionStart = caret;
+                        node.selectionEnd = caret;
+                      });
+                    }
+                  }}
+                  className="block min-h-[6rem] w-full resize-y rounded-xl bg-white px-3 py-2 text-base leading-relaxed text-ink outline-none ring-1 ring-black/10"
+                  style={{
+                    fontFamily: editor.mode === 'code' ? fontCss('mono') : fontCss(editor.font),
+                    fontStyle: editor.mode !== 'code' && editor.font === 'hand' ? 'italic' : 'normal',
+                    color: editor.mode === 'code' ? '#0B1226' : readableInk(editor.color),
+                    caretColor: '#2563EB',
+                  }}
+                />
+              </div>
+            </div>
           )}
           {placing && (
             <div className="absolute top-3 left-1/2 z-30 -translate-x-1/2 rounded-full bg-violet-600 px-4 py-2 text-sm font-semibold text-white shadow-soft pointer-events-none">
@@ -2188,7 +2769,14 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
             </div>
           )}
           <div className={`absolute ${placing ? 'top-14' : 'top-3'} left-3 right-3 z-20 flex flex-wrap items-center gap-2 pointer-events-none`}>
-            <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-2xl bg-white/95 p-1 shadow-soft ring-1 ring-black/[0.06]">
+            <div
+              className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-2xl bg-white/95 p-1 shadow-soft ring-1 ring-black/[0.06]"
+              onMouseDown={(event) => {
+                if (editorRef.current && event.target.closest && event.target.closest('button')) {
+                  event.preventDefault();
+                }
+              }}
+            >
               <button type="button" title="Отменить (Ctrl+Z)" aria-label="Отменить" disabled={!canUndo} onClick={undo} className={iconBtn(false)}>
                 <Icon><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11" /></Icon>
               </button>
@@ -2196,28 +2784,64 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
                 <Icon><path d="m15 14 5-5-5-5" /><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13" /></Icon>
               </button>
               <span className="mx-1 h-6 w-px bg-black/[0.08]" />
-              <button type="button" title="Выбор" aria-label="Выбор" aria-pressed={tool === 'select'} onClick={() => setTool('select')} className={iconBtn(tool === 'select')}>
+              <button type="button" title="Выбор (S)" aria-label="Выбор" aria-pressed={tool === 'select'} onClick={() => setTool('select')} className={iconBtn(tool === 'select')}>
                 <Icon><path d="M5 4l7 16 1.8-6.2L20 12z" /></Icon>
               </button>
-              <button type="button" title="Ручка" aria-label="Ручка" aria-pressed={tool === 'pen'} onClick={() => setTool('pen')} className={iconBtn(tool === 'pen')}>
+              <button type="button" title="Ручка (D)" aria-label="Ручка" aria-pressed={tool === 'pen'} onClick={() => setTool('pen')} className={iconBtn(tool === 'pen')}>
                 <Icon><path d="M4 20l4.2-.8L19 8.4 15.6 5 4.8 15.8z" /><path d="M13.5 7l3.5 3.5" /></Icon>
               </button>
-              <button type="button" title="Ластик. Фото не стирает" aria-label="Ластик" aria-pressed={tool === 'eraser'} onClick={() => setTool('eraser')} className={iconBtn(tool === 'eraser')}>
+              <button type="button" title="Ластик (E). Фото не стирает" aria-label="Ластик" aria-pressed={tool === 'eraser'} onClick={() => setTool('eraser')} className={iconBtn(tool === 'eraser')}>
                 <Icon><path d="M4 16.5 14.2 6.3a2 2 0 0 1 2.8 0l1.7 1.7a2 2 0 0 1 0 2.8L8.5 21" /><path d="M3 21h8" /><path d="M8 14l6 6" /></Icon>
               </button>
               <button type="button" title="Текст" aria-label="Текст" aria-pressed={tool === 'text'} onClick={() => setTool('text')} className={iconBtn(tool === 'text')}>
                 <Icon><path d="M5 6h14" /><path d="M12 6v12" /><path d="M8 18h8" /></Icon>
               </button>
+              <button type="button" title="Код Python" aria-label="Код" aria-pressed={tool === 'code'} onClick={() => setTool('code')} className={iconBtn(tool === 'code')}>
+                <Icon><path d="M9 8 5 12l4 4" /><path d="m15 8 4 4-4 4" /></Icon>
+              </button>
               <button type="button" title="Рука — сдвинуть лист" aria-label="Рука" aria-pressed={tool === 'hand'} onClick={() => setTool('hand')} className={iconBtn(tool === 'hand')}>
                 <Icon><path d="M8 11V6.5a1.5 1.5 0 0 1 3 0V11" /><path d="M11 10V5.5a1.5 1.5 0 0 1 3 0V11" /><path d="M14 11V7.5a1.5 1.5 0 0 1 3 0V14a5 5 0 0 1-5 5h-1.5A5.5 5.5 0 0 1 5 13.5V11a1.5 1.5 0 0 1 3 0" /></Icon>
               </button>
-              <button type="button" title="Картинка. Ещё можно Ctrl+V" aria-label="Картинка" onClick={() => fileRef.current?.click()} className={iconBtn(false)}>
+              <button type="button" title="Картинка" aria-label="Картинка" onClick={() => fileRef.current?.click()} className={iconBtn(false)}>
                 <Icon><rect x="4" y="5" width="16" height="14" rx="2" /><circle cx="9" cy="10" r="1.3" /><path d="M4 16l4.2-3.6 2.8 2.4L15 11l5 5" /></Icon>
               </button>
               <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={onPickImage} />
               {selectionIds.length > 0 && (
                 <button type="button" title="Удалить выделенное" aria-label="Удалить" onClick={removeSelection} className={`${iconBtn(false)} text-rose-700`}>
                   <Icon><path d="M5 7h14" /><path d="M9 7V5h6v2" /><path d="M8 7l1 12h6l1-12" /></Icon>
+                </button>
+              )}
+              {selectedCode && (
+                <button
+                  type="button"
+                  title="Скопировать код"
+                  aria-label="Копировать код"
+                  onClick={() => {
+                    const done = () => setStatus('Код скопирован');
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                      navigator.clipboard.writeText(selectedCode).then(done).catch(() => setStatus('Не удалось скопировать код'));
+                      return;
+                    }
+                    setStatus('Не удалось скопировать код');
+                  }}
+                  className="h-9 rounded-xl px-2 text-xs font-semibold text-sky-800 hover:bg-sky-50"
+                >
+                  Копировать
+                </button>
+              )}
+              {selectedCode && (
+                <button
+                  type="button"
+                  title="Открыть код в интерпретаторе"
+                  aria-label="В интерпретатор"
+                  onClick={() => {
+                    if (typeof window.openPlaygroundWithCode === 'function') {
+                      window.openPlaygroundWithCode(navigate, selectedCode, '', null, { force: true });
+                    }
+                  }}
+                  className="h-9 rounded-xl bg-sky-600 px-2.5 text-xs font-semibold text-white"
+                >
+                  В интерпретатор
                 </button>
               )}
               {showSize && PEN_SIZES.map((row) => (

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from django.conf import settings
@@ -9,6 +11,8 @@ from django.contrib.auth.models import AnonymousUser
 
 from . import chat_services
 from .board_document import (
+    WORLD_MAX,
+    WORLD_MIN,
     BoardDocumentError,
     commit_item,
     load_document,
@@ -135,16 +139,21 @@ class BoardConsumer(AsyncJsonWebsocketConsumer):
         )
 
     async def disconnect(self, code):
-        if self.group_name:
-            await self.channel_layer.group_discard(
-                self.group_name, self.channel_name
-            )
+        if not self.group_name:
+            return
+        group = self.group_name
+        await self.channel_layer.group_discard(group, self.channel_name)
+        await self._broadcast_cursor(gone=True)
+        self.group_name = None
 
     async def receive_json(self, content, **kwargs):
         event = content.get("event")
         payload = content.get("payload") or {}
         if event == "ping":
             await self.send_json({"event": "pong", "payload": {}})
+            return
+        if event == "cursor":
+            await self._cursor(payload)
             return
         if event == "live":
             await self._live(payload)
@@ -169,6 +178,35 @@ class BoardConsumer(AsyncJsonWebsocketConsumer):
                 "payload": event.get("payload"),
             }
         )
+
+    async def _cursor(self, payload):
+        """Чужой курсор. В рисунок доски не пишется."""
+        await self._broadcast_cursor(payload=payload)
+
+    async def _broadcast_cursor(self, payload=None, gone=False):
+        user = self.scope.get("user")
+        if (
+            not user
+            or isinstance(user, AnonymousUser)
+            or not getattr(user, "is_authenticated", False)
+            or not self.group_name
+        ):
+            return
+        body = {
+            "client": _client_id(payload),
+            "author": str(user.public_id),
+            "name": _cursor_name(user),
+        }
+        if gone or (isinstance(payload, dict) and payload.get("gone")):
+            body["gone"] = True
+            await self._broadcast("cursor", body)
+            return
+        point = _cursor_point(payload)
+        if point is None:
+            return
+        body["x"] = point[0]
+        body["y"] = point[1]
+        await self._broadcast("cursor", body)
 
     async def _live(self, payload):
         try:
@@ -282,6 +320,31 @@ class BoardConsumer(AsyncJsonWebsocketConsumer):
         if not user_may_open_board(user, owner):
             raise BoardDocumentError("Нет доступа к этой доске.")
         return owner
+
+
+def _cursor_name(user) -> str:
+    getter = getattr(user, "get_short_name", None)
+    raw = getter() if callable(getter) else ""
+    if not isinstance(raw, str):
+        raw = ""
+    name = " ".join(raw.split())
+    return (name or "Участник")[:40]
+
+
+def _cursor_point(payload):
+    if not isinstance(payload, dict):
+        return None
+    x = payload.get("x")
+    y = payload.get("y")
+    if isinstance(x, bool) or isinstance(y, bool):
+        return None
+    if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
+        return None
+    if not math.isfinite(x) or not math.isfinite(y):
+        return None
+    if x < WORLD_MIN or x > WORLD_MAX or y < WORLD_MIN or y > WORLD_MAX:
+        return None
+    return round(float(x), 1), round(float(y), 1)
 
 
 def _client_id(payload) -> str:

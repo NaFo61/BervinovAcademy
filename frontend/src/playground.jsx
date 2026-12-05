@@ -61,6 +61,576 @@ function playgroundFileName(name) {
   return base.replace(/[^\w.\- ()а-яА-ЯёЁ]/g, '_') || 'data.txt';
 }
 
+const ACADEMY_PYTHON = String.raw`
+import builtins
+import json
+import math
+import os
+import sys
+import types
+
+_OPS = []
+_TURTLES = []
+_STATE = {"bg": "#ffffff", "default": None}
+_MAX_OPS = 8000
+
+def _add(op):
+    if len(_OPS) < _MAX_OPS:
+        _OPS.append(op)
+
+_NAMES = {
+    "black": "#000000",
+    "white": "#ffffff",
+    "red": "#e11d48",
+    "green": "#059669",
+    "blue": "#2563eb",
+    "yellow": "#eab308",
+    "orange": "#f97316",
+    "purple": "#7c3aed",
+    "violet": "#7c3aed",
+    "brown": "#92400e",
+    "gray": "#64748b",
+    "grey": "#64748b",
+    "pink": "#db2777",
+    "cyan": "#0ea5e9",
+    "lightblue": "#bae6fd",
+    "lightgreen": "#bbf7d0",
+}
+
+def _hex_byte(n):
+    n = int(max(0, min(255, round(n))))
+    chars = "0123456789abcdef"
+    return chars[n // 16] + chars[n % 16]
+
+def _parse_color(*args):
+    if len(args) == 1 and isinstance(args[0], (tuple, list)):
+        args = tuple(args[0])
+    if len(args) == 1 and isinstance(args[0], str):
+        raw = args[0].strip().lower()
+        if raw in _NAMES:
+            return _NAMES[raw]
+        if raw.startswith("#") and len(raw) == 4:
+            return "#" + "".join(ch * 2 for ch in raw[1:])
+        if raw.startswith("#") and len(raw) == 7:
+            return raw
+        return "#0b1226"
+    nums = args
+    if len(nums) == 3 and all(isinstance(n, (int, float)) and not isinstance(n, bool) for n in nums):
+        vals = []
+        for n in nums:
+            vals.append(n * 255 if 0 <= n <= 1 else n)
+        return "#" + "".join(_hex_byte(n) for n in vals)
+    return "#0b1226"
+
+class Turtle:
+    def __init__(self):
+        self._x = 0.0
+        self._y = 0.0
+        self._heading = 0.0
+        self._down = True
+        self._pencolor = "#0b1226"
+        self._fillcolor = "#0b1226"
+        self._pensize = 2.0
+        self._visible = True
+        self._filling = False
+        self._fill_pts = []
+        _TURTLES.append(self)
+
+    def _move(self, nx, ny):
+        if self._down:
+            _add(["line", self._x, self._y, nx, ny, self._pencolor, self._pensize])
+        if self._filling:
+            self._fill_pts.append((nx, ny))
+        self._x = nx
+        self._y = ny
+
+    def forward(self, distance):
+        distance = float(distance)
+        rad = math.radians(self._heading)
+        self._move(self._x + math.cos(rad) * distance, self._y + math.sin(rad) * distance)
+
+    def backward(self, distance):
+        self.forward(-float(distance))
+
+    def right(self, angle):
+        self._heading -= float(angle)
+
+    def left(self, angle):
+        self._heading += float(angle)
+
+    def goto(self, x, y=None):
+        if y is None and isinstance(x, (tuple, list)):
+            x, y = x[0], x[1]
+        self._move(float(x), float(y))
+
+    def setx(self, x):
+        self.goto(float(x), self._y)
+
+    def sety(self, y):
+        self.goto(self._x, float(y))
+
+    def setheading(self, angle):
+        self._heading = float(angle)
+
+    def home(self):
+        self.goto(0, 0)
+        self.setheading(0)
+
+    def penup(self):
+        self._down = False
+
+    def pendown(self):
+        self._down = True
+
+    def pencolor(self, *args):
+        if not args:
+            return self._pencolor
+        self._pencolor = _parse_color(*args)
+        return None
+
+    def fillcolor(self, *args):
+        if not args:
+            return self._fillcolor
+        self._fillcolor = _parse_color(*args)
+        return None
+
+    def color(self, *args):
+        if not args:
+            return (self._pencolor, self._fillcolor)
+        if len(args) == 1:
+            paint = _parse_color(args[0])
+            self._pencolor = paint
+            self._fillcolor = paint
+            return None
+        self._pencolor = _parse_color(args[0])
+        self._fillcolor = _parse_color(args[1])
+        return None
+
+    def pensize(self, width=None):
+        if width is None:
+            return self._pensize
+        self._pensize = max(0.5, float(width))
+        return None
+
+    def circle(self, radius, extent=None, steps=None):
+        radius = float(radius)
+        if radius == 0:
+            return
+        extent = 360.0 if extent is None else float(extent)
+        if steps is None:
+            steps = int(max(8, min(180, abs(extent) / 6.0)))
+        if steps < 1:
+            return
+        sign = 1 if radius >= 0 else -1
+        step_angle = extent / float(steps)
+        length = abs(radius) * math.radians(abs(step_angle))
+        for _ in range(steps):
+            self.left(sign * step_angle / 2.0)
+            self.forward(length)
+            self.left(sign * step_angle / 2.0)
+
+    def dot(self, size=None, *color):
+        paint = self._pencolor if not color else _parse_color(*color)
+        width = float(size) if size else max(self._pensize + 4, 8)
+        _add(["dot", self._x, self._y, width, paint])
+
+    def begin_fill(self):
+        self._filling = True
+        self._fill_pts = [(self._x, self._y)]
+
+    def end_fill(self):
+        pts = self._fill_pts
+        self._filling = False
+        self._fill_pts = []
+        if len(pts) >= 3:
+            _add(["fill", [[p[0], p[1]] for p in pts], self._fillcolor])
+
+    def write(self, arg, move=False, align="left", font=("Arial", 12, "normal")):
+        size = 14
+        if isinstance(font, (tuple, list)) and len(font) > 1:
+            try:
+                size = int(font[1])
+            except (TypeError, ValueError):
+                size = 14
+        _add(["text", self._x, self._y, str(arg), self._pencolor, size])
+
+    def hideturtle(self):
+        self._visible = False
+
+    def showturtle(self):
+        self._visible = True
+
+    def speed(self, value=None):
+        return 0
+
+    def pos(self):
+        return (self._x, self._y)
+
+    def xcor(self):
+        return self._x
+
+    def ycor(self):
+        return self._y
+
+    def heading(self):
+        return self._heading % 360
+
+    def isdown(self):
+        return self._down
+
+    def clear(self):
+        _OPS.clear()
+
+    def reset(self):
+        _OPS.clear()
+        self._x = 0.0
+        self._y = 0.0
+        self._heading = 0.0
+        self._down = True
+        self._visible = True
+
+    def shapesize(self, *args, **kwargs):
+        return None
+
+    def tilt(self, *args, **kwargs):
+        return None
+
+for _alias, _name in (
+    ("fd", "forward"),
+    ("bk", "backward"),
+    ("back", "backward"),
+    ("rt", "right"),
+    ("lt", "left"),
+    ("pu", "penup"),
+    ("up", "penup"),
+    ("pd", "pendown"),
+    ("down", "pendown"),
+    ("seth", "setheading"),
+    ("setpos", "goto"),
+    ("setposition", "goto"),
+    ("st", "showturtle"),
+    ("ht", "hideturtle"),
+    ("width", "pensize"),
+    ("position", "pos"),
+    ("turtlesize", "shapesize"),
+):
+    setattr(Turtle, _alias, getattr(Turtle, _name))
+
+class Screen:
+    def bgcolor(self, *args):
+        if args:
+            _STATE["bg"] = _parse_color(*args)
+        return _STATE["bg"]
+
+    def exitonclick(self):
+        return None
+
+    def mainloop(self):
+        return None
+
+    def setup(self, *args, **kwargs):
+        return None
+
+    def title(self, *args, **kwargs):
+        return None
+
+    def tracer(self, *args, **kwargs):
+        return None
+
+    def update(self, *args, **kwargs):
+        return None
+
+    def clearscreen(self):
+        _OPS.clear()
+
+    def reset(self):
+        _OPS.clear()
+
+_SCREEN = Screen()
+
+def _pen():
+    if _STATE["default"] is None:
+        _STATE["default"] = Turtle()
+    return _STATE["default"]
+
+def _export_body():
+    turtles = []
+    for item in _TURTLES:
+        if not item._visible:
+            continue
+        turtles.append({
+            "x": item._x,
+            "y": item._y,
+            "heading": item._heading,
+            "color": item._pencolor,
+        })
+    return {"bg": _STATE["bg"], "ops": list(_OPS), "turtles": turtles}
+
+def __academy_reset_turtle():
+    _OPS.clear()
+    _TURTLES.clear()
+    _STATE["bg"] = "#ffffff"
+    _STATE["default"] = None
+
+def __academy_turtle_json():
+    return json.dumps(_export_body())
+
+def _install_turtle_module():
+    mod = types.ModuleType("turtle")
+    names = [
+        "forward", "backward", "right", "left", "goto", "setx", "sety",
+        "setheading", "home", "penup", "pendown", "pencolor", "fillcolor",
+        "color", "pensize", "circle", "dot", "begin_fill", "end_fill",
+        "write", "hideturtle", "showturtle", "speed", "pos", "xcor", "ycor",
+        "heading", "isdown", "clear", "reset", "fd", "bk", "back", "rt", "lt",
+        "pu", "up", "pd", "down", "seth", "setpos", "setposition", "st", "ht",
+        "width", "position",
+    ]
+    for name in names:
+        def _make(method):
+            def fn(*args, **kwargs):
+                return getattr(_pen(), method)(*args, **kwargs)
+            return fn
+        setattr(mod, name, _make(name))
+    def done():
+        return None
+    mod.done = done
+    mod.mainloop = done
+    mod.exitonclick = lambda: None
+    def bgcolor(*args):
+        return _SCREEN.bgcolor(*args)
+    mod.bgcolor = bgcolor
+    mod.getscreen = lambda: _SCREEN
+    mod.colormode = lambda *a: 255
+    mod.clearscreen = lambda: _OPS.clear()
+    mod.resetscreen = mod.clearscreen
+    mod.Screen = Screen
+    mod.TurtleScreen = Screen
+    mod.Turtle = Turtle
+    mod.RawTurtle = Turtle
+    mod.setup = lambda *a, **k: None
+    mod.title = lambda *a, **k: None
+    mod.tracer = lambda *a, **k: None
+    mod.update = lambda *a, **k: None
+    sys.modules["turtle"] = mod
+
+_BLOCKED = {
+    "socket", "ssl", "urllib", "http", "requests", "httpx", "aiohttp",
+    "subprocess", "ctypes", "multiprocessing", "pty", "webbrowser",
+    "ftplib", "smtplib", "poplib", "imaplib", "telnetlib", "xmlrpc",
+    "nntplib", "micropip", "antigravity",
+}
+
+class _BlockedFinder:
+    def find_spec(self, fullname, path, target=None):
+        root = fullname.split(".")[0]
+        blocked = (
+            fullname in _BLOCKED
+            or root in _BLOCKED
+            or fullname.startswith("pyodide.http")
+        )
+        if blocked:
+            raise PermissionError(
+                "Сеть и системные команды в учебном интерпретаторе выключены"
+            )
+        return None
+
+def _deny(*_args, **_kwargs):
+    raise PermissionError("Команды системы в учебном интерпретаторе выключены")
+
+def _install_guards():
+    if not any(isinstance(item, _BlockedFinder) for item in sys.meta_path):
+        sys.meta_path.insert(0, _BlockedFinder())
+    for name in (
+        "system", "popen",
+        "execl", "execle", "execlp", "execlpe",
+        "execv", "execve", "execvp", "execvpe",
+    ):
+        if hasattr(os, name):
+            setattr(os, name, _deny)
+    real_open = getattr(builtins, "_academy_open", None) or builtins.open
+    builtins._academy_open = real_open
+    bases = []
+    for raw in ("/home/pyodide", os.getcwd()):
+        try:
+            base = os.path.realpath(raw)
+        except OSError:
+            continue
+        if base not in bases:
+            bases.append(base)
+
+    def _allowed(path):
+        for base in bases:
+            if path == base or path.startswith(base + os.sep):
+                return True
+        return False
+
+    def _safe_open(file, mode="r", *args, **kwargs):
+        if isinstance(file, int):
+            return real_open(file, mode, *args, **kwargs)
+        try:
+            raw_path = os.fspath(file)
+        except TypeError:
+            raw_path = str(file)
+        if not isinstance(raw_path, str):
+            raw_path = str(raw_path)
+        joined = raw_path if os.path.isabs(raw_path) else os.path.join(os.getcwd(), raw_path)
+        try:
+            path = os.path.realpath(joined)
+        except OSError:
+            path = joined
+        if not _allowed(path):
+            raise PermissionError("Файлы компьютера в учебном интерпретаторе недоступны")
+        return real_open(file, mode, *args, **kwargs)
+
+    builtins.open = _safe_open
+    try:
+        import js
+        js.fetch = _deny
+    except Exception:
+        pass
+    try:
+        import pyodide
+        class _NoHttp:
+            def __getattr__(self, _name):
+                raise PermissionError("Сеть в учебном интерпретаторе выключена")
+        pyodide.http = _NoHttp()
+    except Exception:
+        pass
+
+def __academy_prepare_run():
+    __academy_reset_turtle()
+    _install_turtle_module()
+    _install_guards()
+`;
+
+function renderTurtleScene(scene) {
+  if (!scene || typeof scene !== 'object') return '';
+  const ops = Array.isArray(scene.ops) ? scene.ops : [];
+  const turtles = Array.isArray(scene.turtles) ? scene.turtles : [];
+  if (!ops.length && !turtles.length) return '';
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const add = (x, y) => {
+    const nx = Number(x);
+    const ny = Number(y);
+    if (!Number.isFinite(nx) || !Number.isFinite(ny)) return;
+    minX = Math.min(minX, nx);
+    minY = Math.min(minY, ny);
+    maxX = Math.max(maxX, nx);
+    maxY = Math.max(maxY, ny);
+  };
+  ops.forEach((op) => {
+    if (!op) return;
+    if (op[0] === 'line') {
+      add(op[1], op[2]);
+      add(op[3], op[4]);
+    } else if (op[0] === 'dot' || op[0] === 'text') {
+      add(op[1], op[2]);
+    } else if (op[0] === 'fill' && Array.isArray(op[1])) {
+      op[1].forEach((pt) => add(pt[0], pt[1]));
+    }
+  });
+  turtles.forEach((item) => add(item.x, item.y));
+  if (!Number.isFinite(minX)) {
+    minX = -20;
+    maxX = 20;
+    minY = -20;
+    maxY = 20;
+  }
+  const pad = 28;
+  minX -= pad;
+  minY -= pad;
+  maxX += pad;
+  maxY += pad;
+  const worldW = Math.max(40, maxX - minX);
+  const worldH = Math.max(40, maxY - minY);
+  const scale = Math.min(720 / worldW, 480 / worldH);
+  const width = Math.max(120, Math.round(worldW * scale));
+  const height = Math.max(90, Math.round(worldH * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+  ctx.fillStyle = scene.bg || '#ffffff';
+  ctx.fillRect(0, 0, width, height);
+  const X = (x) => (Number(x) - minX) * scale;
+  const Y = (y) => (maxY - Number(y)) * scale;
+  ops.filter((op) => op && op[0] === 'fill').forEach((op) => {
+    const pts = op[1] || [];
+    if (pts.length < 3) return;
+    ctx.beginPath();
+    ctx.moveTo(X(pts[0][0]), Y(pts[0][1]));
+    pts.slice(1).forEach((pt) => ctx.lineTo(X(pt[0]), Y(pt[1])));
+    ctx.closePath();
+    ctx.fillStyle = op[2] || '#93c5fd';
+    ctx.fill();
+  });
+  ops.filter((op) => op && op[0] === 'line').forEach((op) => {
+    ctx.beginPath();
+    ctx.moveTo(X(op[1]), Y(op[2]));
+    ctx.lineTo(X(op[3]), Y(op[4]));
+    ctx.strokeStyle = op[5] || '#0b1226';
+    ctx.lineWidth = Math.max(1.25, Number(op[6]) || 2);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+  });
+  ops.filter((op) => op && op[0] === 'dot').forEach((op) => {
+    ctx.beginPath();
+    ctx.arc(X(op[1]), Y(op[2]), Math.max(2, (Number(op[3]) || 6) / 2), 0, Math.PI * 2);
+    ctx.fillStyle = op[4] || '#0b1226';
+    ctx.fill();
+  });
+  ops.filter((op) => op && op[0] === 'text').forEach((op) => {
+    ctx.fillStyle = op[4] || '#0b1226';
+    ctx.font = `${Math.max(12, Number(op[5]) || 14)}px sans-serif`;
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(String(op[3] || ''), X(op[1]), Y(op[2]));
+  });
+  turtles.forEach((item) => {
+    ctx.save();
+    ctx.translate(X(item.x), Y(item.y));
+    ctx.rotate(-(Number(item.heading) || 0) * Math.PI / 180);
+    ctx.beginPath();
+    ctx.moveTo(12, 0);
+    ctx.lineTo(-8, 6);
+    ctx.lineTo(-8, -6);
+    ctx.closePath();
+    ctx.fillStyle = item.color || '#059669';
+    ctx.fill();
+    ctx.restore();
+  });
+  try {
+    return canvas.toDataURL('image/png');
+  } catch (_) {
+    return '';
+  }
+}
+
+async function ensureAcademyPython(pyodide) {
+  if (!pyodide.__academyReady) {
+    await pyodide.runPythonAsync(ACADEMY_PYTHON);
+    pyodide.__academyReady = true;
+  }
+  await pyodide.runPythonAsync('__academy_prepare_run()');
+}
+
+function readTurtlePicture(pyodide) {
+  try {
+    const raw = pyodide.runPython('__academy_turtle_json()');
+    const text = raw == null ? '' : String(raw);
+    if (raw && typeof raw.destroy === 'function') raw.destroy();
+    if (!text || text === 'undefined') return '';
+    return renderTurtleScene(JSON.parse(text));
+  } catch (_) {
+    return '';
+  }
+}
+
 async function runPythonInBrowser(code, stdinText, files) {
   const pyodide = await ensurePyodide();
   const stdin = String(stdinText ?? '');
@@ -112,23 +682,21 @@ import sys
 from io import StringIO
 sys.stdin = StringIO(${JSON.stringify(stdin)})
 `);
+  await ensureAcademyPython(pyodide);
 
+  let runError = '';
   try {
     await pyodide.runPythonAsync(code || '');
   } catch (err) {
-    const msg = err?.message || String(err);
-    return {
-      ok: false,
-      stdout: stdoutChunks.join(''),
-      stderr: stderrChunks.join(''),
-      error: msg,
-    };
+    runError = err?.message || String(err);
   }
+  const turtle = readTurtlePicture(pyodide);
   return {
-    ok: true,
+    ok: !runError,
     stdout: stdoutChunks.join(''),
     stderr: stderrChunks.join(''),
-    error: '',
+    error: runError,
+    turtle,
   };
 }
 
@@ -180,6 +748,7 @@ function PlaygroundPage() {
   const [stdout, setStdout] = React.useState('');
   const [stderr, setStderr] = React.useState('');
   const [runError, setRunError] = React.useState('');
+  const [turtleUrl, setTurtleUrl] = React.useState('');
   const [status, setStatus] = React.useState('');
   const [running, setRunning] = React.useState(false);
   const [editorH, setEditorH] = React.useState(320);
@@ -203,13 +772,15 @@ function PlaygroundPage() {
     setStdout('');
     setStderr('');
     setRunError('');
+    setTurtleUrl('');
     setStatus('Выполнение…');
     try {
       const result = await runPythonInBrowser(code, stdin, files);
       setStdout(result.stdout || '');
       setStderr(result.stderr || '');
       setRunError(result.error || '');
-      if (!result.stdout && !result.stderr && !result.error && result.ok) {
+      setTurtleUrl(result.turtle || '');
+      if (!result.stdout && !result.stderr && !result.error && result.ok && !result.turtle) {
         setStdout('(нет вывода)');
       }
       setStatus(result.ok ? 'Готово' : 'Ошибка выполнения');
@@ -336,15 +907,21 @@ function PlaygroundPage() {
                 <span className="text-[11px] font-bold uppercase tracking-widest text-emerald-700">Вывод</span>
                 <button
                   type="button"
-                  onClick={() => { setStdout(''); setStderr(''); setRunError(''); }}
+                  onClick={() => { setStdout(''); setStderr(''); setRunError(''); setTurtleUrl(''); }}
                   className="text-[10px] font-semibold text-ink/45 hover:text-ink"
                 >
                   Очистить
                 </button>
               </div>
+              {turtleUrl ? (
+                <div className="border-b border-black/[0.06] bg-[#f8fbff] px-4 py-3">
+                  <div className="mb-2 text-[11px] font-bold uppercase tracking-widest text-sky-800">Рисунок черепашки</div>
+                  <img src={turtleUrl} alt="Рисунок черепашки" className="max-h-[420px] max-w-full h-auto rounded-xl bg-white ring-1 ring-black/10" />
+                </div>
+              ) : null}
               <pre className="flex-1 overflow-auto p-4 text-xs font-mono leading-[1.55] min-h-[180px] whitespace-pre-wrap break-words">
                 {!stdout && !stderr && !runError ? (
-                  <span className="text-ink/35">Пока пусто</span>
+                  turtleUrl ? null : <span className="text-ink/35">Пока пусто</span>
                 ) : (
                   <>
                     {stdout ? <span className="text-ink">{stdout}</span> : null}

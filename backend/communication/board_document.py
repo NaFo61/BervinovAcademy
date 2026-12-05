@@ -46,7 +46,9 @@ _COLORS = {
     "#92400E": "#92400E",
 }
 _FONTS = {"sans", "serif", "hand", "mono"}
+_MODES = {"text", "code"}
 _MAX_TEXT = 500
+_MAX_CODE = 4000
 
 
 class BoardDocumentError(ValueError):
@@ -230,10 +232,13 @@ def validate_item(raw: Any) -> dict:
             "h": _num(raw.get("h"), 8, 2000, "Неверный размер картинки."),
         }
     if kind == "text":
+        mode = _mode(raw.get("mode"))
+        limit = _MAX_CODE if mode == "code" else _MAX_TEXT
         return {
             "id": item_id,
             "type": "text",
-            "text": _text(raw.get("text")),
+            "mode": mode,
+            "text": _text(raw.get("text"), limit, keep_indent=mode == "code"),
             "color": _color(raw.get("color")),
             "font": _font(raw.get("font")),
             "size": _num(
@@ -485,12 +490,30 @@ def _font(value: Any) -> str:
     return value
 
 
-def _text(value: Any) -> str:
+def _mode(value: Any) -> str:
+    if value is None or value == "":
+        return "text"
+    if not isinstance(value, str) or value not in _MODES:
+        raise BoardDocumentError("Неверный вид текста.")
+    return value
+
+
+def _text(
+    value: Any,
+    limit: int = _MAX_TEXT,
+    keep_indent: bool = False,
+) -> str:
     if not isinstance(value, str):
         raise BoardDocumentError("Неверный текст.")
-    text = value.replace("\r\n", "\n").replace("\r", "\n").strip()
-    if not text or len(text) > _MAX_TEXT:
-        raise BoardDocumentError("Неверный текст.")
+    text = value.replace("\r\n", "\n").replace("\r", "\n")
+    if keep_indent:
+        text = text.strip("\n")
+        if not text.strip() or len(text) > limit:
+            raise BoardDocumentError("Неверный текст.")
+    else:
+        text = text.strip()
+        if not text or len(text) > limit:
+            raise BoardDocumentError("Неверный текст.")
     for char in text:
         if ord(char) < 32 and char not in "\n\t":
             raise BoardDocumentError("Неверный текст.")
