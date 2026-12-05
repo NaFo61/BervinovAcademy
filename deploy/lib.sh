@@ -241,18 +241,34 @@ find_ice_postgres() {
   return 1
 }
 
-_ice_psql_superuser() {
+_ice_psql_bin() {
   local pg="$1"
-  local name=""
-  name="$(docker exec "$pg" printenv POSTGRES_USER 2>/dev/null || true)"
-  if [[ -z "$name" ]]; then
-    name="$(docker exec "$pg" printenv POSTGRESQL_USERNAME 2>/dev/null || true)"
+  local bin=""
+  for bin in psql /usr/bin/psql /usr/local/bin/psql /opt/bitnami/postgresql/bin/psql; do
+    if docker exec "$pg" "$bin" --version >/dev/null 2>&1; then
+      printf '%s' "$bin"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Печатает короткую причину без пароля и без строки подключения.
+_ice_safe_reason() {
+  local errfile="$1"
+  local secret="$2"
+  local line=""
+  line="$(grep -E '^(ERROR|FATAL|psql:|docker:)' "$errfile" 2>/dev/null | head -n 1 || true)"
+  line="${line//$'\r'/}"
+  if [[ -z "$line" || "$line" == *"://"* || "$line" == *"@"* || ${#line} -gt 160 ]]; then
+    echo "role setup failed"
+    return 0
   fi
-  if [[ -z "$name" ]]; then
-    name="postgres"
+  if [[ -n "$secret" && "$line" == *"$secret"* ]]; then
+    echo "role setup failed"
+    return 0
   fi
-  [[ "$name" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 1
-  printf '%s' "$name"
+  echo "role setup failed: ${line}"
 }
 
 # Создаёт учётку только для академии. Пароль бота не меняет.
@@ -261,10 +277,15 @@ _ice_ensure_role() {
   local pg="$1"
   local db="$2"
   local pw="$3"
-  local super="" sql="" out="" err=""
+  local alt_user="${4:-}"
+  local sql="" out="" err="" bin="" name="" tried=""
   [[ "$pw" =~ ^[0-9a-f]{48}$ ]] || return 1
   [[ "$db" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 1
-  super="$(_ice_psql_superuser "$pg")" || return 1
+  bin="$(_ice_psql_bin "$pg" || true)"
+  if [[ -z "$bin" ]]; then
+    echo "ice bridge: role setup failed: psql not found" >&2
+    return 1
+  fi
   sql="$(mktemp)"
   out="$(mktemp)"
   err="$(mktemp)"
@@ -322,13 +343,26 @@ END
 $body$;
 SQL
   } >"$sql"
-  if ! docker exec -i "$pg" \
-    psql -q -v ON_ERROR_STOP=1 -U "$super" -d "$db" \
-    <"$sql" >"$out" 2>"$err"; then
-    rm -f "$sql" "$out" "$err"
-    return 1
-  fi
+  tried=" "
+  for name in \
+    "$(docker exec "$pg" printenv POSTGRES_USER 2>/dev/null || true)" \
+    "$(docker exec "$pg" printenv POSTGRESQL_USERNAME 2>/dev/null || true)" \
+    "$alt_user" \
+    postgres; do
+    name="${name//$'\r'/}"
+    [[ "$name" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
+    [[ "$tried" == *" $name "* ]] && continue
+    tried+="$name "
+    if docker exec -i "$pg" \
+      "$bin" -q -v ON_ERROR_STOP=1 -U "$name" -d "$db" \
+      <"$sql" >"$out" 2>"$err"; then
+      rm -f "$sql" "$out" "$err"
+      return 0
+    fi
+  done
+  echo "ice bridge: $(_ice_safe_reason "$err" "$pw")" >&2
   rm -f "$sql" "$out" "$err"
+  return 1
 }
 
 _ice_prepare_dedicated_url() {
@@ -336,9 +370,14 @@ _ice_prepare_dedicated_url() {
   local db="$2"
   local port="$3"
   local -n _urlref="$4"
-  local app="" pg="" existing="" pw=""
+  local app="" pg="" existing="" pw="" db_user="" rest="" userpass=""
   app="${ICE_APP_CONTAINER:-pivovarov-ice-app-1}"
   pg="$(find_ice_postgres "$app")" || return 1
+  # Имя берём из уже прочитанного адреса, в лог его не пишем.
+  rest="${raw:-}"
+  rest="${rest#*://}"
+  userpass="${rest%%@*}"
+  db_user="${userpass%%:*}"
   existing=""
   read_env_file_value "$env_file" ICE_DATABASE_URL existing || true
   pw=""
@@ -350,7 +389,7 @@ _ice_prepare_dedicated_url() {
     pw="$(_ice_new_password)"
   fi
   [[ "$pw" =~ ^[0-9a-f]{48}$ ]] || return 1
-  _ice_ensure_role "$pg" "$db" "$pw" || return 1
+  _ice_ensure_role "$pg" "$db" "$pw" "$db_user" || return 1
   _urlref="postgresql://academy_ice:${pw}@ice-postgres:${port}/${db}"
 }
 
@@ -482,7 +521,7 @@ attach_ice_network() {
 _verify_ice_bridge_impl() {
   local env_file="${1:-.env}"
   local attempts="${ICE_VERIFY_ATTEMPTS:-5}"
-  local py="" err="" out="" i=""
+  local py="" err="" out="" i="" cid="" hint=""
   if ! read_env_file_value "$env_file" ICE_DATABASE_URL | grep -q '.'; then
     if ice_source_present; then
       echo "ice bridge: url missing" >&2
@@ -546,10 +585,19 @@ print("ice-bridge-ok")
 PY
   out=""
   for i in $(seq 1 "$attempts"); do
-    out="$(
-      docker compose exec -T --entrypoint python backend - <"$py" 2>"$err" || true
-    )"
+    cid="$(docker compose ps -q backend 2>/dev/null || true)"
+    cid="${cid%%$'\n'*}"
+    if [[ -z "$cid" ]]; then
+      out="backend-not-running"
+    else
+      # docker exec не запускает entrypoint образа.
+      # Флаг смены команды у compose exec на сервере не поддерживается.
+      out="$(
+        docker exec -i "$cid" python - <"$py" 2>"$err" || true
+      )"
+    fi
     out="${out//$'\r'/}"
+    out="${out##*$'\n'}"
     if [[ "$out" == "ice-bridge-ok" ]]; then
       rm -f "$py" "$err"
       echo "ice bridge: database reachable"
@@ -559,7 +607,17 @@ PY
       sleep "${ICE_VERIFY_SLEEP:-3}"
     fi
   done
+  hint=""
+  if [[ -z "$out" && -s "$err" ]]; then
+    hint="$(head -n 1 "$err" | tr -d '\r')"
+    if [[ "$hint" == *"://"* || "$hint" == *"@"* || ${#hint} -gt 120 ]]; then
+      hint="exec-failed"
+    fi
+  fi
   rm -f "$py" "$err"
+  if [[ -n "$hint" && -z "$out" ]]; then
+    out="$hint"
+  fi
   if [[ "$out" == *"://"* || "$out" == *"@"* || ${#out} -gt 60 ]]; then
     echo "ice bridge: database not reachable" >&2
   else
@@ -593,11 +651,16 @@ reload_ice_backend() {
     expected="$(
       read_env_file_value "$env_file" ICE_DATABASE_URL | sha256sum | awk '{print $1}'
     )"
-    actual="$(
-      docker compose exec -T --entrypoint python backend -c \
-        'import hashlib,os; v=(os.environ.get("ICE_DATABASE_URL") or "").encode(); print(hashlib.sha256(v).hexdigest() if v else "")' \
-        2>/dev/null || true
-    )"
+    cid="$(docker compose ps -q backend 2>/dev/null || true)"
+    cid="${cid%%$'\n'*}"
+    actual=""
+    if [[ -n "$cid" ]]; then
+      actual="$(
+        docker exec -i "$cid" python -c \
+          'import hashlib,os; v=(os.environ.get("ICE_DATABASE_URL") or "").encode(); print(hashlib.sha256(v).hexdigest() if v else "")' \
+          2>/dev/null || true
+      )"
+    fi
     actual="${actual//$'\r'/}"
     if [[ -n "$expected" && "$expected" == "$actual" ]]; then
       echo "ice bridge: backend already has the database url"

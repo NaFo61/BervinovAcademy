@@ -458,6 +458,10 @@ def _rewritten_url_ok(text: str) -> bool:
 
 
 class TestIceBridge:
+    def test_verify_uses_docker_exec(self):
+        text = LIB_SH.read_text(encoding="utf-8")
+        assert "--entrypoint" not in text
+        assert 'docker exec -i "$cid" python -' in text
     def _run(self, tmp_path: Path, *, ice_body: str, psql_fail: str = "0") -> subprocess.CompletedProcess:
         ice_file = tmp_path / "ice.env"
         ice_file.write_text(ice_body, encoding="utf-8")
@@ -503,14 +507,20 @@ class TestIceBridge:
                     return 1
                   fi
                   ;;
+                exec\ *psql\ --version)
+                  echo "psql (test)"
+                  ;;
+                compose\ ps\ -q\ backend)
+                  echo backend1
+                  ;;
+                exec\ -i\ *python*)
+                  cat >/dev/null
+                  echo ice-bridge-ok
+                  ;;
                 network\ ls*)
                   echo bervinov-academy_internal
                   ;;
                 network\ connect*|network\ disconnect*)
-                  ;;
-                compose\ exec*)
-                  cat >/dev/null
-                  echo ice-bridge-ok
                   ;;
                 *)
                   ;;
