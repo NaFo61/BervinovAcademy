@@ -335,6 +335,35 @@ def test_far_stroke_and_picture_fit_on_the_canvas(
     assert rejected.status_code == status.HTTP_400_BAD_REQUEST
 
 
+@override_settings(WHITEBOARD_ENABLED=True)
+def test_layer_is_saved_and_strokes_stay(student_client, student_user):
+    back = _stroke("backline1")
+    back["z"] = 2
+    front = _note("frontnote")
+    front["z"] = 9
+    saved = _put_board(student_client, student_user, [back, front], 0)
+    assert saved.status_code == status.HTTP_200_OK
+    board = UserBoard.objects.get(owner=student_user)
+    by_id = {row["id"]: row for row in board.snapshot_json["items"]}
+    assert by_id["backline1"]["z"] == 2
+    assert by_id["frontnote"]["z"] == 9
+    assert by_id["backline1"]["points"] == [[10, 10], [40, 30]]
+
+    plain = _stroke("plainline")
+    again = _put_board(
+        student_client,
+        student_user,
+        [plain],
+        board.snapshot_json["revision"],
+    )
+    assert again.status_code == status.HTTP_200_OK
+    board.refresh_from_db()
+    stored = {row["id"]: row for row in board.snapshot_json["items"]}
+    assert "z" not in stored["plainline"]
+    assert stored["backline1"]["z"] == 2
+    assert stored["frontnote"]["text"] == "Привет"
+
+
 def _note(item_id="textnote1"):
     return {
         "id": item_id,

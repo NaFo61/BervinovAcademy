@@ -204,15 +204,15 @@ def validate_item(raw: Any) -> dict:
         raise BoardDocumentError("Неверный id фигуры.")
     kind = raw.get("type")
     if kind == "stroke":
-        return {
+        clean = {
             "id": item_id,
             "type": "stroke",
             "color": _color(raw.get("color")),
             "size": _num(raw.get("size"), 2, 24, "Неверная толщина."),
             "points": _points(raw.get("points")),
         }
-    if kind == "image":
-        return {
+    elif kind == "image":
+        clean = {
             "id": item_id,
             "type": "image",
             "src": _src(raw.get("src")),
@@ -231,10 +231,10 @@ def validate_item(raw: Any) -> dict:
             "w": _num(raw.get("w"), 8, 2000, "Неверный размер картинки."),
             "h": _num(raw.get("h"), 8, 2000, "Неверный размер картинки."),
         }
-    if kind == "text":
+    elif kind == "text":
         mode = _mode(raw.get("mode"))
         limit = _MAX_CODE if mode == "code" else _MAX_TEXT
-        return {
+        clean = {
             "id": item_id,
             "type": "text",
             "mode": mode,
@@ -262,7 +262,12 @@ def validate_item(raw: Any) -> dict:
             "w": _num(raw.get("w"), 8, 4000, "Неверный размер текста."),
             "h": _num(raw.get("h"), 8, 4000, "Неверный размер текста."),
         }
-    raise BoardDocumentError("Неизвестный тип фигуры.")
+    else:
+        raise BoardDocumentError("Неизвестный тип фигуры.")
+    layer = _layer(raw.get("z"))
+    if layer is not None:
+        clean["z"] = layer
+    return clean
 
 
 def _merge_academy_put(
@@ -528,6 +533,14 @@ def _color(value: Any) -> str:
         if key.upper() == upper:
             return canonical
     raise BoardDocumentError("Неверный цвет.")
+
+
+def _layer(value: Any):
+    """Порядок на доске. Пустое значение — фигура без своего слоя."""
+    if value is None or value == "":
+        return None
+    number = _num(value, -1_000_000_000, 1_000_000_000, "Неверный слой.")
+    return int(number)
 
 
 def _num(value: Any, low: float, high: float, label: str) -> float:

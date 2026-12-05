@@ -277,13 +277,17 @@ function splitStrokeByEraser(stroke, trail, radius) {
   return runs
     .map((points) => downsamplePoints(points, 700))
     .filter((points) => points.length)
-    .map((points) => ({
-      id: newId(),
-      type: 'stroke',
-      color: stroke.color,
-      size: stroke.size,
-      points: points.length === 1 ? [points[0], [round1(points[0][0] + 0.4), points[0][1]]] : points,
-    }));
+    .map((points) => {
+      const piece = {
+        id: newId(),
+        type: 'stroke',
+        color: stroke.color,
+        size: stroke.size,
+        points: points.length === 1 ? [points[0], [round1(points[0][0] + 0.4), points[0][1]]] : points,
+      };
+      if (Number.isFinite(Number(stroke.z))) piece.z = Number(stroke.z);
+      return piece;
+    });
 }
 
 function erasedDocument(base, trail, radius) {
@@ -295,7 +299,7 @@ function erasedDocument(base, trail, radius) {
       return;
     }
     if (item.type === 'text') {
-      if (!boxHitsTrail(itemBounds(item), trail, radius)) items.push(item);
+      if (!boxHitsTrail(textPaintBox(item), trail, radius)) items.push(item);
       return;
     }
     if (item.type !== 'stroke') {
@@ -362,6 +366,34 @@ function Icon({ children }) {
       {children}
     </svg>
   );
+}
+
+function layerValue(item) {
+  const z = Number(item && item.z);
+  return Number.isFinite(z) ? z : 0;
+}
+
+function stackedItems(items) {
+  return (items || []).map((item, index) => ({ item, index }))
+    .sort((a, b) => layerValue(a.item) - layerValue(b.item) || a.index - b.index)
+    .map((row) => row.item);
+}
+
+function nextFrontLayer(items) {
+  let max = 0;
+  (items || []).forEach((item) => {
+    max = Math.max(max, layerValue(item));
+  });
+  return max + 1;
+}
+
+function textPaintBox(item) {
+  const layout = layoutText(item);
+  const x = Number(item.x) || 0;
+  const y = Number(item.y) || 0;
+  const w = Math.max(Number(item.w) || 0, Number(layout.w) || 0, 8);
+  const h = Math.max(Number(item.h) || 0, Number(layout.h) || 0, 8);
+  return { minX: x, minY: y, maxX: x + w, maxY: y + h };
 }
 
 function copyItem(item) {
@@ -613,8 +645,9 @@ function fitImportedSize(size, viewWidth, viewHeight, cameraScale) {
 }
 
 function topItem(items, x, y, pad) {
-  for (let i = (items || []).length - 1; i >= 0; i -= 1) {
-    if (hitsItem(items[i], x, y, pad)) return items[i];
+  const stacked = stackedItems(items);
+  for (let i = stacked.length - 1; i >= 0; i -= 1) {
+    if (hitsItem(stacked[i], x, y, pad)) return stacked[i];
   }
   return null;
 }
@@ -864,7 +897,6 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
   const ownerIdRef = React.useRef('');
   const snapUrlRef = React.useRef('');
   const paintRef = React.useRef(() => {});
-  const fileRef = React.useRef(null);
   const cameraRef = React.useRef({ x: 0, y: 0, scale: 1 });
   const panRef = React.useRef(null);
   const dragRef = React.useRef(null);
@@ -1237,7 +1269,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
         ctx.restore();
       };
       const live = remoteLiveRef.current;
-      (docRef.current.items || []).forEach((item) => {
+      stackedItems(docRef.current.items).forEach((item) => {
         if (!live[item.id]) drawItem(item);
       });
       Object.values(live).forEach(drawItem);
@@ -1502,6 +1534,10 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       w: mode === 'code' ? box.w : (current.previous && current.previous.w ? current.previous.w : box.contentW),
       h: box.h,
     };
+    if (current.isNew) saved.z = nextFrontLayer(docRef.current.items);
+    else if (Number.isFinite(Number(current.previous && current.previous.z))) {
+      saved.z = Number(current.previous.z);
+    }
     if (current.isNew) remember([], [saved]);
     else remember([current.previous], [saved]);
     commitItem(saved);
@@ -1599,6 +1635,33 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     commitRemove(ids);
   }, [commitRemove, remember, setSelection]);
 
+  const restackSelection = React.useCallback((direction) => {
+    const ids = selectionRef.current;
+    if (!ids.size) return;
+    const items = docRef.current.items || [];
+    const chosen = stackedItems(items).filter((item) => ids.has(item.id));
+    if (!chosen.length) return;
+    const before = chosen.map(copyItem);
+    let z = direction === 'back'
+      ? Math.min(...items.map(layerValue)) - chosen.length
+      : nextFrontLayer(items);
+    const after = chosen.map((item) => {
+      const next = copyItem(item);
+      next.z = z;
+      z += 1;
+      return next;
+    });
+    const byId = new Map(after.map((item) => [item.id, item]));
+    setBoard({
+      ...docRef.current,
+      items: items.map((row) => byId.get(row.id) || row),
+    });
+    remember(before, after);
+    after.forEach((item) => commitItem(item));
+    setStatus(direction === 'back' ? 'На заднем плане' : 'На переднем плане');
+    scheduleDraw();
+  }, [commitItem, remember, scheduleDraw, setBoard]);
+
   const holdForPlacement = React.useCallback((src, size) => {
     const previousId = placingRef.current && placingRef.current.id;
     if (previousId) {
@@ -1622,6 +1685,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       y: spot.y,
       w: fitted.w,
       h: fitted.h,
+      z: nextFrontLayer(doc.items),
     };
     pendingRef.current.removes.delete(item.id);
     pendingRef.current.upserts.set(item.id, item);
@@ -1837,6 +1901,11 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     clipboardRef.current = { items: source, step, raw: raw || '' };
     const copies = duplicateItems(source, step);
     if (!copies.length) return;
+    let z = nextFrontLayer(docRef.current.items);
+    copies.forEach((item) => {
+      item.z = z;
+      z += 1;
+    });
     remember([], copies);
     copies.forEach((item) => commitItem(item));
     setSelection(copies.map((item) => item.id));
@@ -1880,6 +1949,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       y: clampWorld(spot.y + shift),
       w: layout.w,
       h: layout.h,
+      z: nextFrontLayer(docRef.current.items),
     };
     remember([], [saved]);
     commitItem(saved);
@@ -2062,8 +2132,10 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       scheduleDraw();
       return;
     }
-    remember([], [stroke]);
-    commitItem(stroke);
+    const saved = copyItem(stroke);
+    saved.z = nextFrontLayer(docRef.current.items);
+    remember([], [saved]);
+    commitItem(saved);
   }, [commitItem, remember, scheduleDraw]);
 
   const finishDrag = () => {
@@ -2543,12 +2615,6 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     if (hit && hit.type === 'text') openEditor(hit, false);
   };
 
-  const onPickImage = (event) => {
-    const file = event.target.files && event.target.files[0];
-    event.target.value = '';
-    if (file) addImageFile(file);
-  };
-
   if (!token) {
     return (
       <div className="mx-auto max-w-md px-5 py-20 text-center">
@@ -2791,7 +2857,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
                 <Icon><path d="M4 20l4.2-.8L19 8.4 15.6 5 4.8 15.8z" /><path d="M13.5 7l3.5 3.5" /></Icon>
               </button>
               <button type="button" title="Ластик (E). Фото не стирает" aria-label="Ластик" aria-pressed={tool === 'eraser'} onClick={() => setTool('eraser')} className={iconBtn(tool === 'eraser')}>
-                <Icon><path d="M4 16.5 14.2 6.3a2 2 0 0 1 2.8 0l1.7 1.7a2 2 0 0 1 0 2.8L8.5 21" /><path d="M3 21h8" /><path d="M8 14l6 6" /></Icon>
+                <Icon><path d="M8.2 16.8 14.8 7.8 18.6 10.4 12 19.4z" /><path d="M5 20.5h8" /></Icon>
               </button>
               <button type="button" title="Текст" aria-label="Текст" aria-pressed={tool === 'text'} onClick={() => setTool('text')} className={iconBtn(tool === 'text')}>
                 <Icon><path d="M5 6h14" /><path d="M12 6v12" /><path d="M8 18h8" /></Icon>
@@ -2799,13 +2865,16 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
               <button type="button" title="Код Python" aria-label="Код" aria-pressed={tool === 'code'} onClick={() => setTool('code')} className={iconBtn(tool === 'code')}>
                 <Icon><path d="M9 8 5 12l4 4" /><path d="m15 8 4 4-4 4" /></Icon>
               </button>
-              <button type="button" title="Рука — сдвинуть лист" aria-label="Рука" aria-pressed={tool === 'hand'} onClick={() => setTool('hand')} className={iconBtn(tool === 'hand')}>
-                <Icon><path d="M8 11V6.5a1.5 1.5 0 0 1 3 0V11" /><path d="M11 10V5.5a1.5 1.5 0 0 1 3 0V11" /><path d="M14 11V7.5a1.5 1.5 0 0 1 3 0V14a5 5 0 0 1-5 5h-1.5A5.5 5.5 0 0 1 5 13.5V11a1.5 1.5 0 0 1 3 0" /></Icon>
-              </button>
-              <button type="button" title="Картинка" aria-label="Картинка" onClick={() => fileRef.current?.click()} className={iconBtn(false)}>
-                <Icon><rect x="4" y="5" width="16" height="14" rx="2" /><circle cx="9" cy="10" r="1.3" /><path d="M4 16l4.2-3.6 2.8 2.4L15 11l5 5" /></Icon>
-              </button>
-              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={onPickImage} />
+              {selectionIds.length > 0 && (
+                <button type="button" title="На задний план" aria-label="На задний план" onClick={() => restackSelection('back')} className={iconBtn(false)}>
+                  <Icon><rect x="8" y="8" width="10" height="10" rx="1.5" /><rect x="4" y="4" width="10" height="10" rx="1.5" /></Icon>
+                </button>
+              )}
+              {selectionIds.length > 0 && (
+                <button type="button" title="На передний план" aria-label="На передний план" onClick={() => restackSelection('front')} className={iconBtn(false)}>
+                  <Icon><rect x="4" y="4" width="10" height="10" rx="1.5" /><rect x="8" y="8" width="10" height="10" rx="1.5" /></Icon>
+                </button>
+              )}
               {selectionIds.length > 0 && (
                 <button type="button" title="Удалить выделенное" aria-label="Удалить" onClick={removeSelection} className={`${iconBtn(false)} text-rose-700`}>
                   <Icon><path d="M5 7h14" /><path d="M9 7V5h6v2" /><path d="M8 7l1 12h6l1-12" /></Icon>
