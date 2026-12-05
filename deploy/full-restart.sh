@@ -34,6 +34,18 @@ if [[ ! "$confirm" =~ ^[Yy]$ ]]; then
   exit 0
 fi
 
+if [[ ! -f .env ]]; then
+  print_error "Файл .env не найден. Полный перезапуск остановлен до удаления данных."
+  exit 1
+fi
+
+echo
+echo "Подключение базы бота..."
+if ! wire_ice_env .env; then
+  print_error "Не удалось подключить базу бота. Данные не удалялись."
+  exit 1
+fi
+
 echo
 echo "[1/7] Останавливаем контейнеры..."
 docker compose down
@@ -64,6 +76,11 @@ echo "[6/7] Запускаем стек..."
 docker compose up -d --remove-orphans
 print_success "Контейнеры запущены"
 
+if ! attach_ice_network; then
+  print_error "База бота не попала в сеть академии."
+  exit 1
+fi
+
 echo
 echo "Ожидание миграций и health check..."
 if ! wait_for_health "http://127.0.0.1:18080/health/" 15; then
@@ -77,6 +94,11 @@ echo
 echo "[7/7] Наполнение БД (seed_data)..."
 docker compose exec -T backend python manage.py seed_data --clear
 print_success "seed_data выполнен"
+
+if ! verify_ice_bridge .env; then
+  print_error "Сайт поднялся, но база бота из академии не открывается."
+  exit 1
+fi
 
 echo
 docker compose ps

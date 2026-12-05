@@ -1,48 +1,26 @@
-# ICE bridge — что сделать на сервере
+# Связь академии с ботом pivovarov-ice
 
-Общая касса: сайт академии читает/пишет Postgres **pivovarov-ice**.
+Сайт читает и пишет ту же кассу, что бот. Секрет в git не кладём.
 
-## 1. Сеть Docker
+## Что делает деплой сам
 
-Имя `postgres` занято у академии. Подключаем контейнер ICE с алиасом:
+`./ci-deploy.sh` и `./restart.sh` на сервере:
 
-```bash
-docker network connect --alias ice-postgres bervinov-academy_internal pivovarov-ice-postgres-1
-```
+1. Читают адрес базы бота из `/opt/pivovarov-ice/deploy/.env.prod` (если файла нет — из контейнера `pivovarov-ice-app-1`).
+2. По возможности заводят **отдельную учётку** только для академии. Пароль бота при этом не меняется.
+3. Подключают контейнер Postgres бота к сети академии под именем `ice-postgres`. Имя из строки бота часто внутреннее и с сайта не открывается, поэтому адрес для академии собирается заново.
+4. Записывают результат в `/opt/bervinov-academy/.env`. В лог строка подключения не печатается.
 
-Проверка из backend:
+Если отдельную учётку завести не удалось, скрипт всё равно подставляет доступ через сеть `ice-postgres`.
 
-```bash
-cd /opt/bervinov-academy
-docker compose exec backend python -c "import socket; print(socket.gethostbyname('ice-postgres'))"
-```
+После выкладки в логе должно быть: `ice bridge: database reachable`.
 
-## 2. Env академии
+Пока строки нет, на сайте кабинет бота считается выключенным.
 
-В `/opt/bervinov-academy/.env` (пароль взять из ICE, не коммитить):
+## Инвайт
 
-```
-ICE_DATABASE_URL=postgresql://pivovarov:PASSWORD@ice-postgres:5432/pivovarov_ice
-ICE_BOT_USERNAME=pivovarovicebot
-```
+В боте кабинет репетитора должен быть активирован приглашением. Ссылка вида `https://t.me/pivovarovicebot?start=inv_…`. Её открывает тот же Telegram, который привязан в профиле академии.
 
-Потом `./restart.sh` (без wipe) или recreate backend.
+На сайте: войти, привязать Telegram, затем «Привязать кабинет» в занятиях. Статистика недели, месяца и года берётся из бота.
 
-## 3. Инвайт Мирона
-
-В ICE уже есть tutor id=3 «Мирон Бервинов» (status=invited). Старый инвайт мог протухнуть.
-
-Перевыпуск (из контейнера ICE, под суперадмином Кирилла) — через API superadmin  
-`POST /api/superadmin/tutors/3/invite`  
-или скрипт в приложении ICE.
-
-Мирон открывает ссылку вида `https://t.me/pivovarovicebot?start=inv_…` своим Telegram → кабинет становится active.
-
-## 4. На сайте
-
-1. Войти как `kuslytuna@yandex.ru`
-2. Привязать тот же Telegram в профиле
-3. Занятия → «Привязать кабинет» (или авто по tg_id)
-4. Статистика: Неделя / Месяц / Год — цифры из ICE
-
-Ученики Кирилла (tutor_id=1) не попадают в кабинет Мирона.
+Ученики другого репетитора в этот кабинет не попадают.

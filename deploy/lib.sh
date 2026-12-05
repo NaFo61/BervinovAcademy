@@ -60,3 +60,551 @@ warmup_sandbox() {
   # entrypoint is already /bin/true; --no-deps avoids pulling up Kafka/DB for a no-op.
   retry_cmd 3 5 docker compose run --rm --no-deps code-check-sandbox
 }
+
+# Пишет значение как есть. Нужно для строки подключения: в ней бывают
+# символы, которые ломают sed в upsert_env. Само значение в лог не попадает.
+upsert_env_literal() {
+  local file="$1"
+  local key="$2"
+  local value="$3"
+  local tmp
+  [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 1
+  touch "$file"
+  tmp="$(mktemp "${file}.XXXXXX")"
+  KEY="$key" VALUE="$value" awk '
+    BEGIN { k = ENVIRON["KEY"]; v = ENVIRON["VALUE"]; found = 0 }
+    index($0, k "=") == 1 { print k "=" v; found = 1; next }
+    { print }
+    END { if (found == 0) print k "=" v }
+  ' "$file" >"$tmp"
+  mv "$tmp" "$file"
+}
+
+# Третий аргумент — имя переменной, куда положить значение.
+# Без него значение уходит в stdout (только в пайп, не в лог).
+read_env_file_value() {
+  local file="$1"
+  local key="$2"
+  local _outvar="${3:-}"
+  local line="" val=""
+  [[ -f "$file" ]] || return 1
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%$'\r'}"
+    line="${line#"${line%%[![:space:]]*}"}"
+    [[ -z "$line" || "${line:0:1}" == "#" ]] && continue
+    if [[ "$line" == export\ * ]]; then
+      line="${line#export }"
+      line="${line#"${line%%[![:space:]]*}"}"
+    fi
+    [[ "$line" == "$key="* ]] || continue
+    val="${line#"${key}="}"
+    val="${val%$'\r'}"
+    if [[ ${#val} -ge 2 && "$val" == \"*\" && "$val" == *\" ]]; then
+      val="${val:1:${#val}-2}"
+    elif [[ ${#val} -ge 2 && "$val" == \'*\' && "$val" == *\' ]]; then
+      val="${val:1:${#val}-2}"
+    fi
+    break
+  done <"$file"
+  [[ -n "$val" ]] || return 1
+  if [[ -n "$_outvar" ]]; then
+    printf -v "$_outvar" '%s' "$val"
+  else
+    printf '%s' "$val"
+  fi
+}
+
+ice_source_present() {
+  local ice_file="${ICE_ENV_FILE:-/opt/pivovarov-ice/deploy/.env.prod}"
+  local app="${ICE_APP_CONTAINER:-pivovarov-ice-app-1}"
+  if [[ -f "$ice_file" ]]; then
+    return 0
+  fi
+  if docker inspect -f '{{.State.Running}}' "$app" 2>/dev/null | grep -qx 'true'; then
+    return 0
+  fi
+  return 1
+}
+
+_ice_new_password() {
+  local pw=""
+  if command -v od >/dev/null 2>&1; then
+    pw="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
+  elif command -v openssl >/dev/null 2>&1; then
+    pw="$(openssl rand -hex 24)"
+  fi
+  printf '%s' "$pw"
+}
+
+# db и port — имена переменных вызывающего кода.
+ice_parse_db_port() {
+  local source="$1"
+  local -n _dbref="$2"
+  local -n _portref="$3"
+  local rest="" after="" hostport="" path="" parsed_port=""
+  rest="${source#*://}"
+  if [[ "$rest" == "$source" || "$rest" != *@* ]]; then
+    return 1
+  fi
+  after="${rest#*@}"
+  hostport="${after%%/*}"
+  path="${after#*/}"
+  path="${path%%\?*}"
+  if [[ -z "$path" || "$path" == "$after" ]]; then
+    return 1
+  fi
+  if [[ "$hostport" == *:* ]]; then
+    parsed_port="${hostport##*:}"
+  else
+    parsed_port="5432"
+  fi
+  [[ "$parsed_port" =~ ^[0-9]+$ ]] || return 1
+  [[ "$path" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 1
+  _dbref="$path"
+  _portref="$parsed_port"
+}
+
+ice_rewrite_host() {
+  local source="$1"
+  local -n _rewritten="$2"
+  local rest="" userpass="" after="" hostport="" path="" parsed_port=""
+  rest="${source#*://}"
+  [[ "$rest" == *@* ]] || return 1
+  userpass="${rest%%@*}"
+  after="${rest#*@}"
+  [[ "$after" == */* ]] || return 1
+  hostport="${after%%/*}"
+  path="${after#*/}"
+  if [[ "$hostport" == *:* ]]; then
+    parsed_port="${hostport##*:}"
+  else
+    parsed_port="5432"
+  fi
+  [[ "$parsed_port" =~ ^[0-9]+$ ]] || parsed_port="5432"
+  _rewritten="postgresql://${userpass}@ice-postgres:${parsed_port}/${path}"
+}
+
+find_ice_postgres() {
+  local app="$1"
+  local override="${ICE_POSTGRES_CONTAINER:-}"
+  local app_nets="" cid="" image="" name="" nets="" n="" named=""
+  if [[ -n "$override" ]]; then
+    printf '%s' "$override"
+    return 0
+  fi
+  if docker inspect "$app" >/dev/null 2>&1; then
+    app_nets="$(
+      docker inspect \
+        -f '{{range $k, $v := .NetworkSettings.Networks}}{{println $k}}{{end}}' \
+        "$app" 2>/dev/null || true
+    )"
+  fi
+  while IFS= read -r cid; do
+    [[ -z "$cid" ]] && continue
+    image="$(docker inspect -f '{{.Config.Image}}' "$cid" 2>/dev/null || true)"
+    name="$(docker inspect -f '{{.Name}}' "$cid" 2>/dev/null || true)"
+    name="${name#/}"
+    case "$image" in
+      *postgres*|*postgresql*|*pgvector*|*timescale*|*postgis*) ;;
+      *)
+        case "$name" in
+          *postgres*|*postgresql*) ;;
+          *) continue ;;
+        esac
+        ;;
+    esac
+    case "$name" in
+      bervinov-academy*|bervinov_academy*) continue ;;
+    esac
+    if [[ -n "$app_nets" ]]; then
+      nets="$(
+        docker inspect \
+          -f '{{range $k, $v := .NetworkSettings.Networks}}{{println $k}}{{end}}' \
+          "$cid" 2>/dev/null || true
+      )"
+      while IFS= read -r n; do
+        [[ -z "$n" ]] && continue
+        if printf '%s\n' "$nets" | grep -Fxq "$n"; then
+          printf '%s' "$name"
+          return 0
+        fi
+      done <<<"$app_nets"
+    fi
+    if [[ -z "$named" && "$name" == *pivovarov-ice* ]]; then
+      named="$name"
+    fi
+  done < <(docker ps -q 2>/dev/null || true)
+  if [[ -n "$named" ]]; then
+    printf '%s' "$named"
+    return 0
+  fi
+  return 1
+}
+
+_ice_psql_superuser() {
+  local pg="$1"
+  local name=""
+  name="$(docker exec "$pg" printenv POSTGRES_USER 2>/dev/null || true)"
+  if [[ -z "$name" ]]; then
+    name="$(docker exec "$pg" printenv POSTGRESQL_USERNAME 2>/dev/null || true)"
+  fi
+  if [[ -z "$name" ]]; then
+    name="postgres"
+  fi
+  [[ "$name" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 1
+  printf '%s' "$name"
+}
+
+# Создаёт учётку только для академии. Пароль бота не меняет.
+# Пароль уходит в psql через файл 600 и из вывода стирается.
+_ice_ensure_role() {
+  local pg="$1"
+  local db="$2"
+  local pw="$3"
+  local super="" sql="" out="" err=""
+  [[ "$pw" =~ ^[0-9a-f]{48}$ ]] || return 1
+  [[ "$db" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 1
+  super="$(_ice_psql_superuser "$pg")" || return 1
+  sql="$(mktemp)"
+  out="$(mktemp)"
+  err="$(mktemp)"
+  chmod 600 "$sql" "$out" "$err"
+  {
+    printf '%s\n' '\o /dev/null'
+    printf "SELECT set_config('academy.ice_password', '%s', false);\n" "$pw"
+    printf '%s\n' "SELECT set_config('academy.ice_reset', 'on', false);"
+    printf '%s\n' '\o'
+    cat <<'SQL'
+DO $body$
+DECLARE
+  sch text;
+  rel text;
+  pwd text;
+BEGIN
+  pwd := current_setting('academy.ice_password');
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'academy_ice') THEN
+    EXECUTE format('CREATE ROLE academy_ice LOGIN PASSWORD %L', pwd);
+  ELSE
+    EXECUTE format('ALTER ROLE academy_ice WITH LOGIN PASSWORD %L', pwd);
+  END IF;
+
+  SELECT n.nspname INTO sch
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE c.relname = 'tutors'
+    AND c.relkind = 'r'
+    AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+  ORDER BY (n.nspname = 'public') DESC
+  LIMIT 1;
+
+  IF sch IS NULL THEN
+    RAISE EXCEPTION 'tutors table not found';
+  END IF;
+
+  EXECUTE format('GRANT CONNECT ON DATABASE %I TO academy_ice', current_database());
+  EXECUTE format('GRANT USAGE ON SCHEMA %I TO academy_ice', sch);
+  EXECUTE format('GRANT SELECT ON ALL TABLES IN SCHEMA %I TO academy_ice', sch);
+  EXECUTE format(
+    'GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA %I TO academy_ice', sch
+  );
+  EXECUTE format('ALTER ROLE academy_ice SET search_path = %I, public', sch);
+
+  FOREACH rel IN ARRAY ARRAY['payment_claims', 'ledger_entries']
+  LOOP
+    IF to_regclass(format('%I.%I', sch, rel)) IS NOT NULL THEN
+      EXECUTE format(
+        'GRANT SELECT, INSERT, UPDATE ON TABLE %I.%I TO academy_ice',
+        sch, rel
+      );
+    END IF;
+  END LOOP;
+END
+$body$;
+SQL
+  } >"$sql"
+  if ! docker exec -i "$pg" \
+    psql -q -v ON_ERROR_STOP=1 -U "$super" -d "$db" \
+    <"$sql" >"$out" 2>"$err"; then
+    rm -f "$sql" "$out" "$err"
+    return 1
+  fi
+  rm -f "$sql" "$out" "$err"
+}
+
+_ice_prepare_dedicated_url() {
+  local env_file="$1"
+  local db="$2"
+  local port="$3"
+  local -n _urlref="$4"
+  local app="" pg="" existing="" pw=""
+  app="${ICE_APP_CONTAINER:-pivovarov-ice-app-1}"
+  pg="$(find_ice_postgres "$app")" || return 1
+  existing=""
+  read_env_file_value "$env_file" ICE_DATABASE_URL existing || true
+  pw=""
+  if [[ "$existing" == postgresql://academy_ice:*@ice-postgres:"${port}"/"${db}" ]]; then
+    pw="${existing#postgresql://academy_ice:}"
+    pw="${pw%%@ice-postgres:${port}/${db}}"
+  fi
+  if [[ ! "$pw" =~ ^[0-9a-f]{48}$ ]]; then
+    pw="$(_ice_new_password)"
+  fi
+  [[ "$pw" =~ ^[0-9a-f]{48}$ ]] || return 1
+  _ice_ensure_role "$pg" "$db" "$pw" || return 1
+  _urlref="postgresql://academy_ice:${pw}@ice-postgres:${port}/${db}"
+}
+
+_wire_ice_env_impl() {
+  local env_file="${1:-.env}"
+  local ice_file="${ICE_ENV_FILE:-/opt/pivovarov-ice/deploy/.env.prod}"
+  local app="${ICE_APP_CONTAINER:-pivovarov-ice-app-1}"
+  local raw="" db="" port="" url="" bot=""
+  if ! ice_source_present; then
+    echo "ice bridge: source not found, skipped"
+    return 0
+  fi
+  if [[ -f "$ice_file" ]]; then
+    read_env_file_value "$ice_file" DATABASE_URL raw || true
+  fi
+  if [[ -z "$raw" ]]; then
+    raw="$(docker exec "$app" printenv DATABASE_URL 2>/dev/null || true)"
+  fi
+  if [[ -z "$raw" ]]; then
+    echo "ice bridge: database url missing in ice env" >&2
+    return 1
+  fi
+  if ! ice_parse_db_port "$raw" db port; then
+    echo "ice bridge: could not parse ice database target" >&2
+    return 1
+  fi
+  url=""
+  if _ice_prepare_dedicated_url "$env_file" "$db" "$port" url; then
+    echo "ice bridge: dedicated database role ready"
+  else
+    echo "ice bridge: dedicated role unavailable, rewriting host only" >&2
+    if ! find_ice_postgres "$app" >/dev/null; then
+      echo "ice bridge: postgres container not found" >&2
+      return 1
+    fi
+    if ! ice_rewrite_host "$raw" url; then
+      echo "ice bridge: could not build database url" >&2
+      return 1
+    fi
+  fi
+  upsert_env_literal "$env_file" ICE_DATABASE_URL "$url"
+  bot=""
+  read_env_file_value "$env_file" ICE_BOT_USERNAME bot || true
+  if [[ -z "$bot" ]]; then
+    upsert_env "$env_file" ICE_BOT_USERNAME pivovarovicebot
+  fi
+  echo "ice bridge: academy env updated"
+}
+
+wire_ice_env() {
+  (
+    set +x
+    set -euo pipefail
+    _wire_ice_env_impl "$@"
+  )
+}
+
+detect_academy_network() {
+  local name=""
+  name="$(
+    docker network ls --format '{{.Name}}' 2>/dev/null \
+      | grep -E '^bervinov-academy_internal$' \
+      | head -n 1 || true
+  )"
+  if [[ -z "$name" ]]; then
+    name="$(
+      docker network ls \
+        --filter label=com.docker.compose.project=bervinov-academy \
+        --filter label=com.docker.compose.network=internal \
+        --format '{{.Name}}' 2>/dev/null \
+        | head -n 1 || true
+    )"
+  fi
+  [[ -n "$name" ]] || return 1
+  printf '%s' "$name"
+}
+
+_attach_ice_network_impl() {
+  local app="" pg="" net="" info="" try="" err=""
+  if ! ice_source_present; then
+    echo "ice bridge: source not found, skip attach"
+    return 0
+  fi
+  app="${ICE_APP_CONTAINER:-pivovarov-ice-app-1}"
+  pg="$(find_ice_postgres "$app")" || {
+    echo "ice bridge: postgres container not found" >&2
+    return 1
+  }
+  net="$(detect_academy_network)" || {
+    echo "ice bridge: academy network not found" >&2
+    return 1
+  }
+  err="$(mktemp)"
+  chmod 600 "$err"
+  for try in 1 2 3; do
+    info="$(
+      docker inspect \
+        -f '{{range $name, $conf := .NetworkSettings.Networks}}{{println $name}}{{range $conf.Aliases}}{{println .}}{{end}}{{end}}' \
+        "$pg" 2>/dev/null || true
+    )"
+    if printf '%s\n' "$info" | grep -Fxq 'ice-postgres'; then
+      rm -f "$err"
+      echo "ice bridge: network alias ready"
+      return 0
+    fi
+    if printf '%s\n' "$info" | grep -Fxq "$net"; then
+      docker network disconnect "$net" "$pg" >/dev/null 2>&1 || true
+    fi
+    if docker network connect --alias ice-postgres "$net" "$pg" >/dev/null 2>"$err"; then
+      rm -f "$err"
+      echo "ice bridge: postgres attached to academy network"
+      return 0
+    fi
+    sleep "${ICE_ATTACH_SLEEP:-2}"
+  done
+  rm -f "$err"
+  echo "ice bridge: could not attach postgres to academy network" >&2
+  return 1
+}
+
+attach_ice_network() {
+  (
+    set +x
+    set -euo pipefail
+    _attach_ice_network_impl "$@"
+  )
+}
+
+_verify_ice_bridge_impl() {
+  local env_file="${1:-.env}"
+  local attempts="${ICE_VERIFY_ATTEMPTS:-5}"
+  local py="" err="" out="" i=""
+  if ! read_env_file_value "$env_file" ICE_DATABASE_URL | grep -q '.'; then
+    if ice_source_present; then
+      echo "ice bridge: url missing" >&2
+      return 1
+    fi
+    echo "ice bridge: not configured, skip verify"
+    return 0
+  fi
+  py="$(mktemp)"
+  err="$(mktemp)"
+  chmod 600 "$py" "$err"
+  cat >"$py" <<'PY'
+import os
+import socket
+import sys
+from urllib.parse import urlparse
+
+raw = (os.environ.get("ICE_DATABASE_URL") or "").strip()
+if not raw:
+    print("ice-url-missing")
+    sys.exit(1)
+dsn = raw
+for prefix in ("postgresql+asyncpg://", "postgres+asyncpg://"):
+    if dsn.startswith(prefix):
+        dsn = "postgresql://" + dsn[len(prefix) :]
+        break
+if dsn.startswith("postgres://"):
+    dsn = "postgresql://" + dsn[len("postgres://") :]
+try:
+    host = urlparse(dsn).hostname or ""
+    if not host:
+        raise RuntimeError("no-host")
+    socket.gethostbyname(host)
+    import psycopg2
+
+    conn = psycopg2.connect(dsn, connect_timeout=5)
+    cur = conn.cursor()
+    # Владелец таблицы тоже проходит: проверка не смотрит только явные GRANT.
+    checks = (
+        ("tutors", "SELECT"),
+        ("users", "SELECT"),
+        ("students", "SELECT"),
+        ("lessons", "SELECT"),
+        ("ledger_entries", "SELECT"),
+        ("ledger_entries", "INSERT"),
+        ("payment_claims", "SELECT"),
+        ("payment_claims", "UPDATE"),
+    )
+    for table, priv in checks:
+        cur.execute(
+            "SELECT has_table_privilege(current_user, %s, %s)",
+            (table, priv),
+        )
+        if not cur.fetchone()[0]:
+            raise RuntimeError("grants")
+    conn.close()
+except Exception as exc:
+    print(type(exc).__name__)
+    sys.exit(1)
+print("ice-bridge-ok")
+PY
+  out=""
+  for i in $(seq 1 "$attempts"); do
+    out="$(
+      docker compose exec -T --entrypoint python backend - <"$py" 2>"$err" || true
+    )"
+    out="${out//$'\r'/}"
+    if [[ "$out" == "ice-bridge-ok" ]]; then
+      rm -f "$py" "$err"
+      echo "ice bridge: database reachable"
+      return 0
+    fi
+    if [[ "$i" != "$attempts" ]]; then
+      sleep "${ICE_VERIFY_SLEEP:-3}"
+    fi
+  done
+  rm -f "$py" "$err"
+  if [[ "$out" == *"://"* || "$out" == *"@"* || ${#out} -gt 60 ]]; then
+    echo "ice bridge: database not reachable" >&2
+  else
+    echo "ice bridge: database not reachable (${out:-no-output})" >&2
+  fi
+  return 1
+}
+
+verify_ice_bridge() {
+  (
+    set +x
+    set -euo pipefail
+    _verify_ice_bridge_impl "$@"
+  )
+}
+
+# ci-deploy не пересоздаёт контейнер, если образ не изменился.
+# Тогда процесс остаётся со старым окружением и связь не включается.
+# nginx кэширует IP backend, поэтому после пересоздания его тоже перезапускаем.
+reload_ice_backend() {
+  (
+    set +x
+    set -euo pipefail
+    env_file="${1:-.env}"
+    expected=""
+    actual=""
+    if ! read_env_file_value "$env_file" ICE_DATABASE_URL | grep -q '.'; then
+      echo "ice bridge: backend reload skipped"
+      exit 0
+    fi
+    expected="$(
+      read_env_file_value "$env_file" ICE_DATABASE_URL | sha256sum | awk '{print $1}'
+    )"
+    actual="$(
+      docker compose exec -T --entrypoint python backend -c \
+        'import hashlib,os; v=(os.environ.get("ICE_DATABASE_URL") or "").encode(); print(hashlib.sha256(v).hexdigest() if v else "")' \
+        2>/dev/null || true
+    )"
+    actual="${actual//$'\r'/}"
+    if [[ -n "$expected" && "$expected" == "$actual" ]]; then
+      echo "ice bridge: backend already has the database url"
+      exit 0
+    fi
+    docker compose up -d --force-recreate --no-deps backend
+    docker compose restart nginx
+    echo "ice bridge: backend recreated"
+  )
+}

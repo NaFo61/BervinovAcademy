@@ -32,6 +32,12 @@ if [ ! -f .env ]; then
   exit 1
 fi
 
+echo "Подключение базы бота..."
+if ! wire_ice_env .env; then
+  print_error "Не удалось подключить базу бота. Контейнеры не останавливались."
+  exit 1
+fi
+
 echo "[1/5] Остановка контейнеров..."
 docker compose down
 print_success "Контейнеры остановлены"
@@ -48,6 +54,11 @@ echo "[4/5] Запуск сервисов..."
 docker compose up -d --remove-orphans
 print_success "Сервисы запущены"
 
+if ! attach_ice_network; then
+  print_error "База бота не попала в сеть академии."
+  exit 1
+fi
+
 echo "[5/5] Очистка неиспользуемых образов..."
 docker image prune -f || true
 print_success "Очистка выполнена"
@@ -55,6 +66,10 @@ print_success "Очистка выполнена"
 echo ""
 echo "Ожидание готовности backend..."
 if wait_for_health "http://127.0.0.1:18080/health/" 15; then
+  if ! verify_ice_bridge .env; then
+    print_error "Сайт поднялся, но база бота из академии не открывается."
+    exit 1
+  fi
   print_success "Деплой завершён"
   docker compose ps
 else

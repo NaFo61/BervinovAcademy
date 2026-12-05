@@ -110,17 +110,30 @@ class TestDeployFilesExist:
         assert "warmup_sandbox" in text
         assert "wait_for_health" in text
         assert "DOCKERHUB_USER" in text
+        assert text.index("wire_ice_env") < text.index("docker compose up")
+        assert text.index("docker compose up") < text.index("attach_ice_network")
+        assert text.index("attach_ice_network") < text.index("reload_ice_backend")
+        assert text.index("reload_ice_backend") < text.index("wait_for_health")
+        assert text.index("wait_for_health") < text.index("verify_ice_bridge")
 
     def test_restart_uses_retry_helpers(self):
         text = RESTART.read_text(encoding="utf-8")
         assert "compose_pull" in text
         assert "warmup_sandbox" in text
         assert "docker compose pull\n" not in text
+        assert text.index("wire_ice_env") < text.index("docker compose down")
+        assert text.index("docker compose up -d --remove-orphans") < text.index(
+            "attach_ice_network"
+        )
+        assert "verify_ice_bridge" in text
 
     def test_full_restart_uses_retry_helpers(self):
         text = FULL_RESTART.read_text(encoding="utf-8")
         assert "compose_pull" in text
         assert "warmup_sandbox" in text
+        assert text.index("wire_ice_env") < text.index("docker compose down")
+        assert "attach_ice_network" in text
+        assert "verify_ice_bridge" in text
 
 
 @requires_bash
@@ -168,6 +181,20 @@ class TestUpsertEnv:
         r = _bash(f'upsert_env "{env_file.as_posix()}" FOO bar')
         assert r.returncode == 0, r.stderr
         assert env_file.read_text(encoding="utf-8").strip() == "FOO=bar"
+
+    def test_literal_keeps_sed_metacharacters(self, tmp_path: Path):
+        env_file = tmp_path / ".env"
+        env_file.write_text("KEEP=1\nICE_DATABASE_URL=old\n", encoding="utf-8")
+        value = "postgresql://academy_ice:abc&def|ghi@ice-postgres:5432/pivovarov_ice"
+        r = _bash(
+            "upsert_env_literal "
+            f'"{env_file.as_posix()}" ICE_DATABASE_URL "{value}"'
+        )
+        assert r.returncode == 0, r.stderr
+        body = env_file.read_text(encoding="utf-8")
+        assert "KEEP=1" in body
+        assert f"ICE_DATABASE_URL={value}" in body
+        assert "ICE_DATABASE_URL=old" not in body
 
 
 @requires_bash
@@ -355,6 +382,8 @@ class TestCiDeployGuardrails:
         env["DOCKERHUB_USER"] = "testhub"
         env["FRONTEND_URL"] = "https://academy.example"
         env["DEPLOY_DOCKER_LOG"] = log.as_posix()
+        env["ICE_ENV_FILE"] = str(tmp_path / "missing-ice.env")
+        env["ICE_APP_CONTAINER"] = "pivovarov-ice-app-1"
 
         wrapper = app / "run.sh"
         wrapper.write_text(
@@ -392,3 +421,230 @@ class TestCiDeployGuardrails:
         assert "compose run --rm --no-deps code-check-sandbox" in calls
         assert "compose up -d --remove-orphans" in calls
         assert "image prune -f" in calls
+        combined = r.stdout + r.stderr
+        assert "ice bridge: source not found, skipped" in combined
+        assert "ice bridge: not configured, skip verify" in combined
+        assert "postgresql://" not in combined
+
+
+_DUMMY_SECRET = "dummy-pass-not-real"
+_DUMMY_USER = "ice_owner"
+
+
+def _log_has_secret(text: str) -> bool:
+    return _DUMMY_SECRET in text or f"{_DUMMY_USER}:" in text or "postgresql://" in text
+
+
+def _dedicated_url_ok(text: str) -> bool:
+    for line in text.splitlines():
+        if not line.startswith("ICE_DATABASE_URL="):
+            continue
+        rest = line[len("ICE_DATABASE_URL=") :]
+        prefix = "postgresql://academy_ice:"
+        suffix = "@ice-postgres:5432/pivovarov_ice"
+        if not rest.startswith(prefix) or not rest.endswith(suffix):
+            return False
+        pw = rest[len(prefix) : -len(suffix)]
+        return len(pw) == 48 and all(ch in "0123456789abcdef" for ch in pw)
+    return False
+
+
+def _rewritten_url_ok(text: str) -> bool:
+    needle = (
+        "ICE_DATABASE_URL=postgresql://"
+        f"{_DUMMY_USER}:{_DUMMY_SECRET}@ice-postgres:5432/pivovarov_ice"
+    )
+    return needle in text.splitlines()
+
+
+class TestIceBridge:
+    def _run(self, tmp_path: Path, *, ice_body: str, psql_fail: str = "0") -> subprocess.CompletedProcess:
+        ice_file = tmp_path / "ice.env"
+        ice_file.write_text(ice_body, encoding="utf-8")
+        academy_env = tmp_path / "academy.env"
+        log = tmp_path / "docker.log"
+        sql_capture = tmp_path / "sql.txt"
+        script = textwrap.dedent(
+            r"""
+            set -euo pipefail
+            docker() {
+              printf '%s\n' "$*" >> "${DEPLOY_DOCKER_LOG}"
+              local args="$*"
+              case "$args" in
+                inspect\ -f\ *Aliases*)
+                  ;;
+                inspect\ -f\ *State.Running*)
+                  echo true
+                  ;;
+                inspect\ -f\ *Config.Image*)
+                  echo postgres:15-alpine
+                  ;;
+                inspect\ -f\ *'.Name'*)
+                  echo /pivovarov-ice-postgres-1
+                  ;;
+                inspect\ -f\ *Networks*)
+                  echo pivovarov-ice_default
+                  ;;
+                ps\ -q)
+                  echo pg1
+                  ;;
+                exec\ *printenv\ POSTGRES_USER)
+                  echo postgres
+                  ;;
+                exec\ *printenv\ POSTGRESQL_USERNAME)
+                  ;;
+                exec\ -i\ *psql*)
+                  if [[ -n "${ICE_SQL_CAPTURE:-}" ]]; then
+                    cat > "${ICE_SQL_CAPTURE}"
+                  else
+                    cat >/dev/null
+                  fi
+                  if [[ "${ICE_PSQL_FAIL:-0}" == 1 ]]; then
+                    return 1
+                  fi
+                  ;;
+                network\ ls*)
+                  echo bervinov-academy_internal
+                  ;;
+                network\ connect*|network\ disconnect*)
+                  ;;
+                compose\ exec*)
+                  cat >/dev/null
+                  echo ice-bridge-ok
+                  ;;
+                *)
+                  ;;
+              esac
+              return 0
+            }
+            wire_ice_env "$ACADEMY_ENV"
+            attach_ice_network
+            verify_ice_bridge "$ACADEMY_ENV"
+            """
+        )
+        env = os.environ.copy()
+        env.update(
+            {
+                "ICE_ENV_FILE": ice_file.as_posix(),
+                "ICE_APP_CONTAINER": "pivovarov-ice-app-1",
+                "ACADEMY_ENV": academy_env.as_posix(),
+                "DEPLOY_DOCKER_LOG": log.as_posix(),
+                "ICE_SQL_CAPTURE": sql_capture.as_posix(),
+                "ICE_PSQL_FAIL": psql_fail,
+                "ICE_VERIFY_ATTEMPTS": "1",
+                "ICE_VERIFY_SLEEP": "0",
+                "ICE_ATTACH_SLEEP": "0",
+            }
+        )
+        result = _bash(script, env=env)
+        result.sql_text = sql_capture.read_text(encoding="utf-8") if sql_capture.is_file() else ""
+        result.academy_text = (
+            academy_env.read_text(encoding="utf-8") if academy_env.is_file() else ""
+        )
+        return result
+
+    def test_dedicated_role_does_not_log_secret(self, tmp_path: Path):
+        ice = (
+            "DATABASE_URL=postgresql+asyncpg://"
+            f"{_DUMMY_USER}:{_DUMMY_SECRET}@postgres:5432/pivovarov_ice\n"
+        )
+        result = self._run(tmp_path, ice_body=ice)
+        combined = result.stdout + result.stderr
+        assert result.returncode == 0, combined
+        assert not _log_has_secret(combined)
+        assert "ice bridge: dedicated database role ready" in combined
+        assert "ice bridge: postgres attached to academy network" in combined
+        assert "ice bridge: database reachable" in combined
+        assert _dedicated_url_ok(result.academy_text)
+        assert f"ICE_BOT_USERNAME=pivovarovicebot" in result.academy_text
+        assert _DUMMY_SECRET not in result.academy_text
+        assert _DUMMY_USER not in result.academy_text
+        assert "academy_ice" in result.sql_text
+        assert "GRANT SELECT, INSERT, UPDATE" in result.sql_text
+        assert _DUMMY_SECRET not in result.sql_text
+        assert _DUMMY_USER not in result.sql_text
+
+    def test_fallback_rewrites_host_without_logging_secret(self, tmp_path: Path):
+        ice = (
+            'DATABASE_URL="postgresql://'
+            f'{_DUMMY_USER}:{_DUMMY_SECRET}@db:5432/pivovarov_ice"\n'
+        )
+        result = self._run(tmp_path, ice_body=ice, psql_fail="1")
+        combined = result.stdout + result.stderr
+        assert result.returncode == 0, combined
+        assert not _log_has_secret(combined)
+        assert "dedicated role unavailable, rewriting host only" in combined
+        assert _rewritten_url_ok(result.academy_text)
+
+    def test_unparseable_url_is_not_logged(self, tmp_path: Path):
+        ice = f"DATABASE_URL=postgresql://{_DUMMY_USER}:{_DUMMY_SECRET}\n"
+        ice_file = tmp_path / "ice.env"
+        ice_file.write_text(ice, encoding="utf-8")
+        academy_env = tmp_path / "academy.env"
+        env = os.environ.copy()
+        env["ICE_ENV_FILE"] = ice_file.as_posix()
+        result = _bash(
+            f'wire_ice_env "{academy_env.as_posix()}" || exit 1',
+            env=env,
+        )
+        # wire_ice_env returns 1; the "|| exit 1" still exits 1.
+        assert result.returncode != 0
+        combined = result.stdout + result.stderr
+        assert not _log_has_secret(combined)
+        assert "could not parse ice database target" in combined
+        assert not academy_env.exists()
+
+    def test_missing_source_skips(self, tmp_path: Path):
+        academy_env = tmp_path / "academy.env"
+        academy_env.write_text("KEEP=1\n", encoding="utf-8")
+        env = os.environ.copy()
+        env["ICE_ENV_FILE"] = str(tmp_path / "no-such-ice.env")
+        env["ICE_APP_CONTAINER"] = "pivovarov-ice-app-missing"
+        result = _bash(
+            textwrap.dedent(
+                f"""
+                docker() {{ return 1; }}
+                wire_ice_env "{academy_env.as_posix()}"
+                attach_ice_network
+                verify_ice_bridge "{academy_env.as_posix()}"
+                """
+            ),
+            env=env,
+        )
+        combined = result.stdout + result.stderr
+        assert result.returncode == 0, combined
+        assert "source not found, skipped" in combined
+        assert academy_env.read_text(encoding="utf-8") == "KEEP=1\n"
+
+    def test_reload_recreates_when_process_is_stale(self, tmp_path: Path):
+        academy = tmp_path / "academy.env"
+        url = "postgresql://academy_ice:" + ("ab" * 24) + "@ice-postgres:5432/pivovarov_ice"
+        academy.write_text(f"ICE_DATABASE_URL={url}\n", encoding="utf-8")
+        log = tmp_path / "docker.log"
+        env = os.environ.copy()
+        env["ACADEMY_ENV"] = academy.as_posix()
+        env["DEPLOY_DOCKER_LOG"] = log.as_posix()
+        result = _bash(
+            textwrap.dedent(
+                r"""
+                set -euo pipefail
+                docker() {
+                  printf '%s\n' "$*" >> "${DEPLOY_DOCKER_LOG}"
+                  case "$*" in
+                    compose\ exec*) echo stale ;;
+                  esac
+                }
+                reload_ice_backend "$ACADEMY_ENV"
+                """
+            ),
+            env=env,
+        )
+        combined = result.stdout + result.stderr
+        assert result.returncode == 0, combined
+        assert "backend recreated" in combined
+        assert url not in combined
+        assert "postgresql://" not in combined
+        calls = log.read_text(encoding="utf-8")
+        assert "compose up -d --force-recreate --no-deps backend" in calls
+        assert "compose restart nginx" in calls
+        assert url not in calls
