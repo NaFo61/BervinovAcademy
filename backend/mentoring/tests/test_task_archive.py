@@ -1,6 +1,8 @@
 """Архив заданий: полка, выдача нескольким ученикам, снимок ответа."""
 
 from io import BytesIO
+import json
+import zipfile
 
 from PIL import Image
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -344,3 +346,187 @@ def test_teacher_can_add_archive_card(course, mentor_user):
     assert created.status_code == 201
     assert created.json()["shelf_label"] == "1 задание зеркалка"
     assert created.json()["answer_key"] == "7"
+
+
+def _png_bytes():
+    buffer = BytesIO()
+    Image.new("RGB", (4, 4), "blue").save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+@pytest.mark.django_db
+def test_explanation_page_keeps_text_and_picture(
+    course, module, mentor_user, settings, tmp_path
+):
+    settings.MEDIA_ROOT = tmp_path
+    mentor = _client(mentor_user)
+    url = f"/api/mentoring/courses/{course.public_id}/task-archive/"
+    created = mentor.post(
+        url,
+        {
+            "task_number": 4,
+            "prototype_name": "схема",
+            "short_title": "Разбор",
+            "body": "<p>Условие со <strong>схемой</strong></p>",
+            "answer_key": "15",
+            "solution_text": "<p>Ответ 15</p>",
+            "explanation_html": "<p>Сначала считаем степени.</p>",
+        },
+        format="json",
+    )
+    assert created.status_code == 201
+    item_id = created.json()["public_id"]
+    assert created.json()["explanation_blocks"][0]["type"] == "text"
+    assert "степени" in created.json()["explanation_blocks"][0]["html"]
+    item_url = f"{url}{item_id}/"
+    image = mentor.post(
+        item_url + "attachments/",
+        {
+            "file": SimpleUploadedFile(
+                "scheme.png", _png_bytes(), content_type="image/png"
+            )
+        },
+        format="multipart",
+    )
+    assert image.status_code == 201
+    picture = image.json()["public_id"]
+    saved = mentor.patch(
+        item_url,
+        {
+            "explanation_blocks": [
+                {
+                    "type": "text",
+                    "html": "<p>Сначала считаем степени.</p>",
+                },
+                {"type": "image", "attachment_id": picture, "caption": "Граф"},
+            ]
+        },
+        format="json",
+    )
+    assert saved.status_code == 200
+    blocks = saved.json()["explanation_blocks"]
+    assert blocks[1]["caption"] == "Граф"
+    assert blocks[1]["url"]
+    foreign = mentor.patch(
+        item_url,
+        {
+            "explanation_blocks": [
+                {"type": "image", "attachment_id": course.public_id}
+            ]
+        },
+        format="json",
+    )
+    assert foreign.status_code == 400
+
+    linked = mentor.post(item_url, {"module": module.public_id}, format="json")
+    assert linked.status_code == 201
+    assert linked.json()["module_title"] == module.title
+    lesson = mentor.get(
+        f"/api/content/short-answers/{linked.json()['public_id']}/"
+    ).json()
+    assert lesson["question_text"].startswith("<p>Условие")
+    assert lesson["explanation_blocks"][1]["caption"] == "Граф"
+
+
+@pytest.mark.django_db
+def test_import_batch_lands_in_archive_not_in_course(
+    course, mentor_user, settings, tmp_path
+):
+    settings.MEDIA_ROOT = tmp_path
+    mentor = _client(mentor_user)
+    url = f"/api/mentoring/courses/{course.public_id}/task-archive/import/"
+    questions = {
+        "lessons": [
+            {
+                "type": "theory",
+                "title": "1.1 Теория. Два номера",
+                "content": "<p>Якорь</p>",
+            },
+            {
+                "type": "short_answer",
+                "title": "1.1 Вопрос 1",
+                "question_text": "Какие номера?",
+                "correct_answer": "12",
+                "solution_text": "<p>12</p>",
+            },
+        ]
+    }
+    manifest = {
+        "pack_id": "demo-pack",
+        "course_slug": "another-course",
+        "module_title": "Задание 1",
+    }
+    archive = tmp_path / "pack.zip"
+    with zipfile.ZipFile(archive, "w") as bundle:
+        bundle.writestr("manifest.json", json.dumps(manifest))
+        bundle.writestr("questions.json", json.dumps(questions))
+    before = LessonShortAnswer.objects.count()
+    uploaded = mentor.post(
+        url,
+        {"archive": SimpleUploadedFile("pack.zip", archive.read_bytes())},
+        format="multipart",
+    )
+    assert uploaded.status_code == 200, uploaded.json()
+    assert uploaded.json()["created"] == 2
+    assert LessonShortAnswer.objects.count() == before
+    again = mentor.post(
+        url,
+        {"archive": SimpleUploadedFile("pack.zip", archive.read_bytes())},
+        format="multipart",
+    )
+    assert again.status_code == 200
+    assert again.json()["created"] == 0
+    assert again.json()["updated"] == 2
+    rows = mentor.get(url.replace("import/", "")).json()
+    question = next(row for row in rows if row["short_title"] == "Вопрос 1")
+    assert question["task_number"] == 1
+    assert question["prototype_name"] == "1.1"
+    assert question["answer_key"] == "12"
+    assert question["solution_text"] == "<p>12</p>"
+    theory = next(row for row in rows if "Два номера" in row["short_title"])
+    assert "Якорь" in theory["explanation_blocks"][0]["html"]
+
+
+@pytest.mark.django_db
+def test_import_tasks_file_with_picture(
+    course, mentor_user, settings, tmp_path
+):
+    settings.MEDIA_ROOT = tmp_path
+    image = tmp_path / "graph.png"
+    image.write_bytes(_png_bytes())
+    tasks = {
+        "tasks": [
+            {
+                "import_key": "roads",
+                "task_number": 3,
+                "prototype_name": "граф",
+                "short_title": "Дороги",
+                "body": "<p>Условие</p>",
+                "answer_key": "8",
+                "solution_text": "<p>Восемь</p>",
+                "explanation_html": '<p>Схема</p><img src="images/graph.png">',
+                "images": ["graph.png"],
+            }
+        ]
+    }
+    archive = tmp_path / "tasks.zip"
+    with zipfile.ZipFile(archive, "w") as bundle:
+        bundle.writestr("tasks.json", json.dumps(tasks))
+        bundle.write(image, "images/graph.png")
+    mentor = _client(mentor_user)
+    url = f"/api/mentoring/courses/{course.public_id}/task-archive/import/"
+    uploaded = mentor.post(
+        url,
+        {"archive": SimpleUploadedFile("tasks.zip", archive.read_bytes())},
+        format="multipart",
+    )
+    assert uploaded.status_code == 200, uploaded.json()
+    item = mentor.get(
+        f"/api/mentoring/courses/{course.public_id}/task-archive/"
+    ).json()[0]
+    assert item["short_title"] == "Дороги"
+    assert item["solution_text"] == "<p>Восемь</p>"
+    html = item["explanation_blocks"][0]["html"]
+    picture = item["attachments"][0]
+    assert picture["name"] == "graph.png"
+    assert picture["url"].split("/media/", 1)[-1] in html

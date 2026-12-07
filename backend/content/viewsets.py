@@ -381,7 +381,7 @@ class LessonShortAnswerViewSet(
                 "course",
                 "archive_task",
             )
-            .prefetch_related("attachments")
+            .prefetch_related("attachments", "archive_task__attachments")
         )
         queryset = self.finalize_lesson_queryset(queryset)
         module_pub = self.request.query_params.get("module_public_id")

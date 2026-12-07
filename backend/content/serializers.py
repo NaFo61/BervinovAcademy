@@ -580,6 +580,7 @@ class LessonShortAnswerDetailSerializer(
     question_text = serializers.CharField(
         source="effective_question_text", read_only=True
     )
+    explanation_blocks = serializers.SerializerMethodField()
 
     def _user(self):
         request = self.context.get("request")
@@ -605,6 +606,18 @@ class LessonShortAnswerDetailSerializer(
             return {**(solution or {}), "answer": obj.effective_correct_answer}
         return solution
 
+    def get_explanation_blocks(self, obj):
+        task = obj.archive_task
+        if task is None:
+            return []
+        from content.theory_blocks import serialize_block_list
+
+        return serialize_block_list(
+            task.explanation_blocks,
+            task.attachments.all(),
+            self.context.get("request"),
+        )
+
     class Meta:
         model = LessonShortAnswer
         fields = (
@@ -614,6 +627,7 @@ class LessonShortAnswerDetailSerializer(
             "question_text",
             "comment",
             "explanation",
+            "explanation_blocks",
             "answer_normalize",
             "solution_unlocked",
             "wrong_attempts",

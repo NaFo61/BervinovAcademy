@@ -1656,12 +1656,17 @@ function ShortAnswerLesson({
   const examSheet = window.hasExamPicture
     ? window.hasExamPicture(lesson.attachments || [], lesson.question_text || '')
     : !!(window.pairExamImages && window.pairExamImages(lesson.attachments || [], lesson.question_text || ''));
-  const taskText = visibleText(lesson.question_text);
-  const taskCard = taskText ? (
+  const statement = lesson.question_text || '';
+  const statementHtml = /<\/?[a-z][a-z0-9]*(?:\s|>|\/)/i.test(statement);
+  const taskText = visibleText(statement);
+  const taskCard = (statementHtml || taskText) ? (
     <div className="mt-6 p-6 bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-soft">
-      {window.renderExamTruthQuestion(taskText) || <p className="text-[14px] text-ink/80 leading-relaxed">{taskText}</p>}
+      {statementHtml
+        ? <div className="theory-content break-words" dangerouslySetInnerHTML={{ __html: window.dropStudentCoaching(window.sanitizeHtml(statement)) }} />
+        : (window.renderExamTruthQuestion(taskText) || <p className="text-[14px] text-ink/80 leading-relaxed">{taskText}</p>)}
     </div>
   ) : null;
+  const explanation = Array.isArray(lesson.explanation_blocks) ? lesson.explanation_blocks : [];
 
   return (
     <div>
@@ -1680,6 +1685,22 @@ function ShortAnswerLesson({
       )}
 
       {examSheet ? null : taskCard}
+
+      {explanation.length > 0 && window.TheoryBlocksView && (
+        <div className="mt-6" data-archive-explanation>
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-ink/45">Объяснение</p>
+          <window.TheoryBlocksView
+            lesson={{
+              title: lesson.title,
+              public_id: lesson.public_id,
+              blocks: explanation,
+              attachments: lesson.attachments || [],
+              content: '',
+            }}
+            navigate={navigate}
+          />
+        </div>
+      )}
 
       <window.LessonInstructorNote text={lesson.comment} />
 

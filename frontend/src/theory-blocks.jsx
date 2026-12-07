@@ -577,11 +577,22 @@ function BlockChrome({ label, index, total, onMove, onRemove, children }) {
   );
 }
 
-function TheoryBlocksEditor({ kind, publicId, blocks, onBlocks, onAttachments }) {
+function TheoryBlocksEditor({
+  kind,
+  publicId,
+  blocks,
+  onBlocks,
+  onAttachments,
+  attachmentBase,
+  sectionLabel,
+  sectionHint,
+}) {
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState('');
   const [dragOver, setDragOver] = React.useState(null);
   const list = Array.isArray(blocks) ? blocks : [];
+  const filesUrl = attachmentBase
+    || `/api/mentoring/editor/lessons/${encodeURIComponent(kind)}/${encodeURIComponent(publicId)}/attachments/`;
 
   const setList = (next) => {
     onBlocks((prev) => (typeof next === 'function' ? next(prev || []) : next));
@@ -593,7 +604,7 @@ function TheoryBlocksEditor({ kind, publicId, blocks, onBlocks, onAttachments })
       const fd = new FormData();
       fd.append('file', file);
       const row = await window.fetchApiForm(
-        `/api/mentoring/editor/lessons/${encodeURIComponent(kind)}/${encodeURIComponent(publicId)}/attachments/`,
+        filesUrl,
         fd,
         { method: 'POST', auth: true },
       );
@@ -669,7 +680,7 @@ function TheoryBlocksEditor({ kind, publicId, blocks, onBlocks, onAttachments })
     if (block?.type === 'image' && block.attachment_id) {
       try {
         await window.fetchApiJson(
-          `/api/mentoring/editor/lessons/${encodeURIComponent(kind)}/${encodeURIComponent(publicId)}/attachments/${encodeURIComponent(block.attachment_id)}/`,
+          `${filesUrl}${encodeURIComponent(block.attachment_id)}/`,
           { method: 'DELETE', auth: true },
         );
         onAttachments((prev) => (prev || []).filter((row) => row.public_id !== block.attachment_id));
@@ -688,7 +699,7 @@ function TheoryBlocksEditor({ kind, publicId, blocks, onBlocks, onAttachments })
       if (prevBlock?.attachment_id && prevBlock.attachment_id !== row.public_id) {
         try {
           await window.fetchApiJson(
-            `/api/mentoring/editor/lessons/${encodeURIComponent(kind)}/${encodeURIComponent(publicId)}/attachments/${encodeURIComponent(prevBlock.attachment_id)}/`,
+            `${filesUrl}${encodeURIComponent(prevBlock.attachment_id)}/`,
             { method: 'DELETE', auth: true },
           );
           onAttachments((prev) => (prev || []).filter((item) => item.public_id !== prevBlock.attachment_id));
@@ -717,8 +728,8 @@ function TheoryBlocksEditor({ kind, publicId, blocks, onBlocks, onAttachments })
   return (
     <div>
       <div className="mb-1.5">
-        <label className="text-[12px] font-semibold uppercase tracking-wider text-ink/55">Содержание урока</label>
-        <p className="text-[11px] text-ink/40 mt-0.5">Текст, картинка, снова текст — в любом количестве. Картинки можно перетащить с компьютера.</p>
+        <label className="text-[12px] font-semibold uppercase tracking-wider text-ink/55">{sectionLabel || 'Содержание урока'}</label>
+        <p className="text-[11px] text-ink/40 mt-0.5">{sectionHint || 'Текст, картинка, снова текст — в любом количестве. Картинки можно перетащить с компьютера.'}</p>
       </div>
       {err && <p className="mb-2 text-sm text-red-600">{err}</p>}
       {busy && <p className="mb-2 text-[12px] text-ink/45">Загрузка картинок…</p>}
@@ -811,5 +822,6 @@ function TheoryBlocksEditor({ kind, publicId, blocks, onBlocks, onAttachments })
 
 window.hydrateTheoryBlocks = hydrateTheoryBlocks;
 window.serializeTheoryBlocksForSave = serializeTheoryBlocksForSave;
+window.RichHtmlEditor = RichHtmlEditor;
 window.TheoryBlocksView = TheoryBlocksView;
 window.TheoryBlocksEditor = TheoryBlocksEditor;

@@ -1,6 +1,6 @@
 // Полка заданий и вкладка «Сгенерировать задание» в кабинете ментора.
 
-const ARCHIVE_IMAGE_ACCEPT = '.png,.jpg,.jpeg,.gif,.webp';
+const ARCHIVE_IMAGE_ACCEPT = '.png,.jpg,.jpeg,.gif,.webp,.svg';
 const ARCHIVE_MAX_IMAGE_SIZE = 20 * 1024 * 1024;
 
 function personLabel(row) {
@@ -97,6 +97,7 @@ function archiveDraft(item) {
     answer_key: item.answer_key || '',
     solution_text: item.solution_text || '',
     kege_number: item.kege_number || '',
+    explanation_blocks: item.explanation_blocks || [],
   };
 }
 
@@ -115,12 +116,20 @@ function ArchiveDetailsFields({ draft, setDraft }) {
           onChange={(event) => setDraft({ ...draft, answer_key: event.target.value })}
           className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
       </label>
-      <label className="block text-xs text-ink/60">
+      <div className="block text-xs text-ink/60">
         Решение
-        <textarea value={draft.solution_text} rows={5}
-          onChange={(event) => setDraft({ ...draft, solution_text: event.target.value })}
-          className="mt-1 w-full px-3 py-2 rounded-xl ring-1 ring-black/[0.08] text-sm" />
-      </label>
+        {window.RichHtmlEditor ? (
+          <div className="mt-1">
+            <window.RichHtmlEditor html={draft.solution_text}
+              onChange={(html) => setDraft({ ...draft, solution_text: html })}
+              placeholder="Как получился ответ: шаги, формулы, вывод." />
+          </div>
+        ) : (
+          <textarea value={draft.solution_text} rows={5}
+            onChange={(event) => setDraft({ ...draft, solution_text: event.target.value })}
+            className="mt-1 w-full px-3 py-2 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+        )}
+      </div>
     </>
   );
 }
@@ -131,7 +140,7 @@ function uploadArchiveImage(editUrl, file) {
   return window.fetchApiForm(editUrl + 'attachments/', form, { method: 'POST' });
 }
 
-function ArchiveImages({ editUrl, items, setItems }) {
+function ArchiveImages({ editUrl, items, setItems, onRemoved }) {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
 
@@ -157,6 +166,7 @@ function ArchiveImages({ editUrl, items, setItems }) {
     try {
       await window.fetchApiJson(editUrl + 'attachments/' + row.public_id + '/', { method: 'DELETE', auth: true });
       setItems((current) => current.filter((entry) => entry.public_id !== row.public_id));
+      if (onRemoved) onRemoved(row.public_id);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -222,8 +232,10 @@ function ArchiveModuleLink({ item, courseId }) {
     setError('');
     setMessage('');
     try {
-      await window.fetchApiJson(item.editUrl, { method: 'POST', auth: true, body: { module: moduleId } });
-      setMessage('Задание связано с модулем.');
+      const saved = await window.fetchApiJson(item.editUrl, { method: 'POST', auth: true, body: { module: moduleId } });
+      setMessage(saved.module_title
+        ? `Задание стоит в модуле «${saved.module_title}». Его видно во вкладке «Редактор».`
+        : 'Задание перенесено в курс.');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -235,7 +247,7 @@ function ArchiveModuleLink({ item, courseId }) {
     <div className="space-y-2">
       {modules === null ? (
         <button type="button" onClick={load} disabled={busy} className="text-sm font-semibold text-violet-700">
-          Добавить в модуль
+          Перенести в курс
         </button>
       ) : modules.length ? (
         <div className="flex flex-wrap items-end gap-2">
@@ -245,7 +257,7 @@ function ArchiveModuleLink({ item, courseId }) {
               onChange={(next) => { setModuleId(next); setMessage(''); }} />
           </div>
           <button type="button" onClick={link} disabled={!moduleId || busy}
-            className="h-10 px-4 rounded-xl text-sm font-semibold text-violet-700 disabled:opacity-50">Связать</button>
+            className="h-10 px-4 rounded-xl text-sm font-semibold text-violet-700 disabled:opacity-50">Поставить в модуль</button>
         </div>
       ) : <p className="text-sm text-ink/60">Создайте модуль в редакторе курса.</p>}
       {message && <p role="status" className="text-sm text-emerald-700">{message}</p>}
@@ -324,6 +336,9 @@ function ArchiveCard({ item, courseId, isNew, onSaved, onAssign }) {
         body: {
           ...draft,
           task_number: Number(draft.task_number),
+          explanation_blocks: window.serializeTheoryBlocksForSave
+            ? window.serializeTheoryBlocksForSave(draft.explanation_blocks)
+            : draft.explanation_blocks,
         },
       });
       setAttachments(saved.attachments || []);
@@ -353,6 +368,26 @@ function ArchiveCard({ item, courseId, isNew, onSaved, onAssign }) {
         ? <ArchiveBody text={item.body} />
         : <p className="text-sm text-ink/60">Условие пока не добавлено.</p>}
       {attachments?.length > 0 && <window.LessonAttachments items={attachments} statement={item.body} plain />}
+      {(item.explanation_blocks || []).length > 0 && window.TheoryBlocksView && (
+        <div className="mt-4" data-archive-explanation>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-ink/45">Объяснение</p>
+          <window.TheoryBlocksView lesson={{
+            title: item.short_title,
+            public_id: item.public_id,
+            blocks: item.explanation_blocks,
+            attachments: attachments || item.attachments || [],
+            content: '',
+          }} />
+        </div>
+      )}
+      {item.solution_text?.trim() ? (
+        <div className="mt-4 rounded-xl bg-emerald-50/70 p-3" data-archive-solution>
+          <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-emerald-800/70">Решение</p>
+          <ArchiveBody text={item.solution_text} />
+        </div>
+      ) : (
+        <p className="mt-3 text-sm text-ink/45">Решение пока не написано.</p>
+      )}
       {attachmentError && (
         <p role="status" className="mt-2 text-sm text-ink/65">
           {attachmentError}{' '}
@@ -392,15 +427,44 @@ function ArchiveCard({ item, courseId, isNew, onSaved, onAssign }) {
               onChange={(event) => setDraft({ ...draft, short_title: event.target.value })}
               className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
           </label>
-          <label className="block text-xs text-ink/55">
+          <div className="block text-xs text-ink/55">
             Текст задания
-            <textarea value={draft.body}
-              onChange={(event) => setDraft({ ...draft, body: event.target.value })}
-              rows={6}
-              className="mt-1 w-full px-3 py-2 rounded-xl ring-1 ring-black/[0.08] text-sm" />
-          </label>
+            {window.RichHtmlEditor ? (
+              <div className="mt-1">
+                <window.RichHtmlEditor html={draft.body}
+                  onChange={(html) => setDraft({ ...draft, body: html })}
+                  placeholder="Условие: что дано и что нужно найти." />
+              </div>
+            ) : (
+              <textarea value={draft.body}
+                onChange={(event) => setDraft({ ...draft, body: event.target.value })}
+                rows={6}
+                className="mt-1 w-full px-3 py-2 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+            )}
+          </div>
           <ArchiveDetailsFields draft={draft} setDraft={setDraft} />
-          {attachments !== null && <ArchiveImages editUrl={item.editUrl} items={attachments} setItems={setAttachments} />}
+          {window.TheoryBlocksEditor && (
+            <window.TheoryBlocksEditor
+              attachmentBase={`${item.editUrl}attachments/`}
+              blocks={draft.explanation_blocks}
+              onBlocks={(next) => setDraft((current) => ({
+                ...current,
+                explanation_blocks: typeof next === 'function'
+                  ? next(current.explanation_blocks || [])
+                  : next,
+              }))}
+              onAttachments={setAttachments}
+              sectionLabel="Подробное объяснение"
+              sectionHint="Как обычная страница: текст, схема, фото. Картинку можно перетащить сюда."
+            />
+          )}
+          {attachments !== null && (
+            <ArchiveImages editUrl={item.editUrl} items={attachments} setItems={setAttachments}
+              onRemoved={(id) => setDraft((current) => ({
+                ...current,
+                explanation_blocks: (current.explanation_blocks || []).filter((block) => block.attachment_id !== id),
+              }))} />
+          )}
           {error && <p className="text-sm text-red-600">{error}</p>}
           <div className="flex gap-2">
             <button type="button" disabled={busy} onClick={save}
@@ -444,6 +508,7 @@ function NewArchiveCard({ courseId, number, prototype, onCreated, onCancel }) {
   const [error, setError] = React.useState('');
   const [files, setFiles] = React.useState([]);
   const [savedCard, setSavedCard] = React.useState(null);
+  const [explanationHtml, setExplanationHtml] = React.useState('');
   const fileId = React.useRef(0);
 
   const queueFiles = (selected) => {
@@ -451,7 +516,7 @@ function NewArchiveCard({ courseId, number, prototype, onCreated, onCancel }) {
     const valid = [];
     const rejected = [];
     for (const file of selected) {
-      if (!/\.(?:png|jpe?g|gif|webp)$/i.test(file.name)
+      if (!/\.(?:png|jpe?g|gif|webp|svg)$/i.test(file.name)
         || !file.size || file.size > ARCHIVE_MAX_IMAGE_SIZE) {
         rejected.push(file.name);
       } else {
@@ -460,7 +525,7 @@ function NewArchiveCard({ courseId, number, prototype, onCreated, onCancel }) {
     }
     setFiles((pending) => [...pending, ...valid]);
     setError(rejected.length
-      ? `Не добавлены: ${rejected.join(', ')}. Подойдут PNG, JPEG, GIF и WebP до 20 МБ.`
+      ? `Не добавлены: ${rejected.join(', ')}. Подойдут PNG, JPEG, GIF, WebP и SVG до 20 МБ.`
       : '');
   };
 
@@ -476,7 +541,15 @@ function NewArchiveCard({ courseId, number, prototype, onCreated, onCancel }) {
       let saved = await window.fetchApiJson(editUrl || path, {
         method: editUrl ? 'PATCH' : 'POST',
         auth: true,
-        body: { ...draft, task_number: Number(draft.task_number) },
+        body: (() => {
+          const payload = {
+            ...draft,
+            task_number: Number(draft.task_number),
+            explanation_html: explanationHtml,
+          };
+          delete payload.explanation_blocks;
+          return payload;
+        })(),
       });
       setSavedCard(saved);
       const uploadUrl = path + encodeURIComponent(saved.public_id) + '/';
@@ -528,12 +601,34 @@ function NewArchiveCard({ courseId, number, prototype, onCreated, onCancel }) {
             onChange={(event) => setDraft({ ...draft, short_title: event.target.value })}
             className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
         </label>
-        <label className="block text-xs text-ink/55">
+        <div className="block text-xs text-ink/55">
           Текст задания
-          <textarea value={draft.body} rows={4}
-            onChange={(event) => setDraft({ ...draft, body: event.target.value })}
-            className="mt-1 w-full px-3 py-2 rounded-xl ring-1 ring-black/[0.08] text-sm" />
-        </label>
+          {window.RichHtmlEditor ? (
+            <div className="mt-1">
+              <window.RichHtmlEditor html={draft.body}
+                onChange={(html) => setDraft({ ...draft, body: html })}
+                placeholder="Условие: что дано и что нужно найти." />
+            </div>
+          ) : (
+            <textarea value={draft.body} rows={4}
+              onChange={(event) => setDraft({ ...draft, body: event.target.value })}
+              className="mt-1 w-full px-3 py-2 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+          )}
+        </div>
+        <div className="block text-xs text-ink/55">
+          Подробное объяснение
+          <p className="mt-0.5 text-[11px] text-ink/40">Текст, как на странице урока. Схемы и фото внутри объяснения добавляются после сохранения, кнопкой «Редактировать».</p>
+          {window.RichHtmlEditor ? (
+            <div className="mt-1">
+              <window.RichHtmlEditor html={explanationHtml} onChange={setExplanationHtml}
+                placeholder="Разбор: шаги, формулы, на что смотреть на схеме." />
+            </div>
+          ) : (
+            <textarea value={explanationHtml} rows={5}
+              onChange={(event) => setExplanationHtml(event.target.value)}
+              className="mt-1 w-full px-3 py-2 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+          )}
+        </div>
         <div className="space-y-2" onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
           event.preventDefault();
           queueFiles(Array.from(event.dataTransfer.files));
@@ -569,6 +664,105 @@ function NewArchiveCard({ courseId, number, prototype, onCreated, onCancel }) {
   );
 }
 
+function ArchiveImportPanel({ courseId, onImported }) {
+  const [file, setFile] = React.useState(null);
+  const [dragOver, setDragOver] = React.useState(false);
+  const [preview, setPreview] = React.useState(null);
+  const [busy, setBusy] = React.useState('');
+  const [error, setError] = React.useState('');
+  const inputRef = React.useRef(null);
+
+  const pickFile = (next) => {
+    const name = (next?.name || '').toLowerCase();
+    if (!next || !(name.endsWith('.zip') || name.endsWith('.json'))) {
+      setError('Нужен ZIP или JSON со списком заданий.');
+      return;
+    }
+    setFile(next);
+    setPreview(null);
+    setError('');
+  };
+
+  const upload = async (dryRun) => {
+    if (!file || busy) return;
+    setBusy(dryRun ? 'preview' : 'import');
+    setError('');
+    try {
+      const form = new FormData();
+      form.append('archive', file);
+      if (dryRun) form.append('dry_run', '1');
+      const data = await window.fetchApiForm(
+        `/api/mentoring/courses/${encodeURIComponent(courseId)}/task-archive/import/`,
+        form,
+        { method: 'POST', auth: true },
+      );
+      setPreview(data);
+      if (!dryRun && typeof onImported === 'function') onImported();
+    } catch (err) {
+      setError(err.message || 'Не удалось разобрать файл');
+      setPreview(null);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  return (
+    <div className="rounded-2xl bg-white p-4 ring-1 ring-black/[0.06] space-y-3">
+      <div>
+        <h3 className="font-bold">Импорт пачки</h3>
+        <p className="mt-1 text-sm text-ink/60">
+          Задания попадут в архив этого курса и сами в уроки не встанут. Потом каждое можно перенести в модуль.
+          Повторный импорт обновляет те же карточки, копии не плодит.
+        </p>
+      </div>
+      <div className="text-xs text-ink/55 space-y-1">
+        <p>Подойдёт ZIP, которым уже пользуетесь для курса: внутри questions.json и, если есть, картинки в images/.</p>
+        <p>Или свой файл tasks.json: название, номер, прототип, текст, ответ, решение и объяснение.</p>
+      </div>
+      <div
+        onDragOver={(event) => { event.preventDefault(); setDragOver(true); }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragOver(false);
+          pickFile(event.dataTransfer.files?.[0] || null);
+        }}
+        onClick={() => inputRef.current?.click()}
+        className={`rounded-xl border border-dashed px-3 py-4 text-center cursor-pointer ${dragOver ? 'border-violet-400 bg-violet-50' : 'border-violet-200 bg-violet-50/40'}`}>
+        <input ref={inputRef} type="file" accept=".zip,.json,application/zip,application/json" className="sr-only"
+          aria-label="Файл с заданиями"
+          onChange={(event) => pickFile(event.target.files?.[0] || null)} />
+        <p className="text-sm font-semibold text-violet-800">{file ? file.name : 'Перетащите ZIP или JSON сюда'}</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={!file || !!busy} onClick={() => upload(true)}
+          className="h-10 px-4 rounded-xl text-sm font-semibold bg-white ring-1 ring-black/[0.08] disabled:opacity-40">
+          {busy === 'preview' ? 'Проверяю…' : 'Проверить'}
+        </button>
+        <button type="button" disabled={!file || !!busy} onClick={() => upload(false)}
+          className="h-10 px-4 rounded-xl btn-grad text-sm font-semibold text-white disabled:opacity-40">
+          {busy === 'import' ? 'Добавляю…' : 'Добавить в архив'}
+        </button>
+      </div>
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {preview && (
+        <div className="text-sm space-y-2">
+          <p role="status" className="text-emerald-800">{preview.message}</p>
+          {preview.tasks?.length > 0 && (
+            <ul className="max-h-36 overflow-auto text-xs text-ink/70 space-y-1">
+              {preview.tasks.map((task) => (
+                <li key={`${task.task_number}-${task.prototype_name}-${task.short_title}`}>
+                  {task.task_number}. {task.prototype_name} — {task.short_title}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function TaskArchiveShelf({ courseId, onAssign }) {
   const [items, setItems] = React.useState([]);
   const [selection, setSelection] = React.useState({ number: null, prototype: '' });
@@ -578,8 +772,9 @@ function TaskArchiveShelf({ courseId, onAssign }) {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState('');
 
-  const load = React.useCallback(async () => {
-    setLoading(true);
+  const load = React.useCallback(async (options) => {
+    const silent = Boolean(options && options.silent);
+    if (!silent) setLoading(true);
     setError('');
     try {
       const data = await window.fetchApiJson(
@@ -594,7 +789,7 @@ function TaskArchiveShelf({ courseId, onAssign }) {
     } catch (err) {
       setError(err.message || 'Не удалось открыть архив');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [courseId]);
 
@@ -628,12 +823,16 @@ function TaskArchiveShelf({ courseId, onAssign }) {
   return (
     <section className="max-w-4xl space-y-4" data-screen-label="Task archive">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-extrabold tracking-tight">Архив заданий</h2>
+        <div>
+          <h2 className="text-xl font-extrabold tracking-tight">Архив заданий</h2>
+          <p className="mt-1 text-sm text-ink/55">Сначала задания живут здесь. Потом их можно перенести в модуль курса.</p>
+        </div>
         <button type="button" onClick={() => setAdding(true)} disabled={adding}
           className="h-10 px-4 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm font-semibold text-violet-700 disabled:opacity-50">
           Добавить задание
         </button>
       </div>
+      <ArchiveImportPanel courseId={courseId} onImported={() => load({ silent: true })} />
       {adding && <NewArchiveCard courseId={courseId} number={number} prototype={prototype}
         onCancel={() => setAdding(false)} onCreated={(saved) => {
           setAdding(false);
@@ -673,7 +872,7 @@ function TaskArchiveShelf({ courseId, onAssign }) {
             </li>
           ))}
         </ol>
-      ) : <p className="text-sm text-ink/60">{search ? 'Задания не найдены.' : 'В курсе пока нет заданий.'}</p>}
+      ) : <p className="text-sm text-ink/60">{search ? 'Задания не найдены.' : 'В архиве пока нет заданий.'}</p>}
     </section>
   );
 }

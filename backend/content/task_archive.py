@@ -8,6 +8,7 @@ import re
 from common.html_sanitize import sanitize_html
 from django.db import IntegrityError, models, transaction
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from communication.models import UserNotification
 from content.attachments import serialize_attachment
@@ -25,6 +26,11 @@ from content.models import (
 )
 from content.short_answer import answers_match
 from content.solution_access import SOLUTION_FAIL_THRESHOLD
+from content.theory_blocks import (
+    blocks_from_html,
+    normalize_owned_blocks,
+    serialize_block_list,
+)
 from education.models import Enrollment
 
 _UNIT = re.compile(r"^(\d+)\.(\d+)\s*(.*)$", re.DOTALL)
@@ -72,6 +78,53 @@ def _course_filter(course: Course):
 
 def _looks_like_html(text: str) -> bool:
     return "<" in text and ">" in text
+
+
+def stored_body(value) -> str:
+    text = str(value or "")
+    if _looks_like_html(text):
+        return sanitize_html(text)
+    return text
+
+
+def _validation_text(exc: DrfValidationError) -> str:
+    detail = exc.detail
+    if isinstance(detail, dict):
+        parts = []
+        for value in detail.values():
+            if isinstance(value, (list, tuple)) and value:
+                parts.append(str(value[0]))
+            else:
+                parts.append(str(value))
+        return " ".join(parts) or "Проверьте объяснение."
+    return str(detail)
+
+
+def _owned_attachments(item) -> dict:
+    if not item.pk:
+        return {}
+    return {row.public_id: row for row in item.attachments.all()}
+
+
+def _apply_explanation(item, payload: dict) -> None:
+    if (
+        "explanation_blocks" not in payload
+        and "explanation_html" not in payload
+    ):
+        return
+    try:
+        if "explanation_blocks" in payload:
+            item.explanation_blocks = normalize_owned_blocks(
+                payload.get("explanation_blocks"),
+                _owned_attachments(item),
+                missing_image=("Блок {index}: картинка не из этого задания."),
+            )
+        else:
+            item.explanation_blocks = blocks_from_html(
+                payload.get("explanation_html")
+            )
+    except DrfValidationError as exc:
+        raise TaskArchiveError(_validation_text(exc)) from exc
 
 
 def _with_options(question: str, options: list[str]) -> str:
@@ -231,6 +284,11 @@ def item_payload(item: TaskArchiveItem, *, request=None) -> dict:
     }
     data["answer_key"] = item.answer_key
     data["solution_text"] = item.solution_text
+    data["explanation_blocks"] = serialize_block_list(
+        item.explanation_blocks,
+        item.attachments.all() if request is not None else [],
+        request,
+    )
     if request is not None:
         data["attachments"] = [
             {
@@ -347,11 +405,12 @@ def create_archive_item(course: Course, payload: dict) -> TaskArchiveItem:
         short_title=_clean_text(
             payload.get("short_title"), "Короткое название", 200
         ),
-        body=str(payload.get("body") or ""),
+        body=stored_body(payload.get("body")),
         answer_key=str(payload.get("answer_key") or ""),
         kege_number=_kege_number(payload.get("kege_number")),
         solution_text=sanitize_html(str(payload.get("solution_text") or "")),
     )
+    _apply_explanation(item, payload)
     _save_item(item)
     return item
 
@@ -381,7 +440,7 @@ def update_archive_item(
             raise TaskArchiveError(
                 "Заполните условие связанного задания курса."
             )
-        item.body = body
+        item.body = stored_body(body)
     if "answer_key" in payload:
         answer = str(payload.get("answer_key") or "")
         if (
@@ -395,6 +454,7 @@ def update_archive_item(
         item.kege_number = _kege_number(payload["kege_number"])
     if "solution_text" in payload:
         item.solution_text = sanitize_html(str(payload["solution_text"] or ""))
+    _apply_explanation(item, payload)
     _save_item(item)
     return item
 
@@ -417,7 +477,8 @@ def link_archive_item(item, module_public_id):
         or not item.body.strip()
     ):
         raise TaskArchiveError(
-            "Заполните условие и краткий ответ до 500 знаков."
+            "Чтобы перенести задание в курс, заполните условие "
+            "и краткий ответ до 500 знаков."
         )
     if item.source_kind == "short_answer" and item.source_public_id:
         original = LessonShortAnswer.objects.filter(

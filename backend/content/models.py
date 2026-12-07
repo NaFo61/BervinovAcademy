@@ -1208,6 +1208,18 @@ class TaskArchiveItem(UUIDPublicIdMixin, models.Model):
         verbose_name=_("Номер из КЭГЭ"),
     )
     solution_text = models.TextField(blank=True, verbose_name=_("Решение"))
+    explanation_blocks = models.JSONField(
+        default=list,
+        blank=True,
+        verbose_name=_("Объяснение"),
+        help_text=_("Страница разбора: текст, картинка, заголовок, важно."),
+    )
+    import_key = models.CharField(
+        max_length=64,
+        null=True,
+        blank=True,
+        verbose_name=_("Ключ импорта"),
+    )
     source_kind = models.CharField(
         max_length=20,
         blank=True,
@@ -1238,6 +1250,11 @@ class TaskArchiveItem(UUIDPublicIdMixin, models.Model):
                 fields=("course", "source_kind", "source_public_id"),
                 condition=models.Q(source_public_id__isnull=False),
                 name="content_archive_source_uniq",
+            ),
+            models.UniqueConstraint(
+                fields=("course", "import_key"),
+                condition=models.Q(import_key__isnull=False),
+                name="content_archive_import_key_uniq",
             ),
         ]
 

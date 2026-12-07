@@ -45,12 +45,20 @@ def _parse_raw(value: Any) -> list:
     return value
 
 
-def normalize_blocks(value: Any, *, theory: LessonTheory) -> list[dict]:
+def blocks_from_html(html: str) -> list[dict]:
+    clean = sanitize_html(str(html or ""))
+    if not clean.strip():
+        return []
+    return [{"id": str(uuid.uuid4()), "type": "text", "html": clean}]
+
+
+def normalize_owned_blocks(
+    value: Any,
+    owned: dict,
+    *,
+    missing_image: str,
+) -> list[dict]:
     raw = _parse_raw(value)
-    owned = {
-        att.public_id: att
-        for att in LessonAttachment.objects.filter(theory=theory)
-    }
     result: list[dict] = []
     for index, item in enumerate(raw, start=1):
         if not isinstance(item, dict):
@@ -88,7 +96,7 @@ def normalize_blocks(value: Any, *, theory: LessonTheory) -> list[dict]:
         attachment = owned.get(attachment_id)
         if attachment is None:
             raise DrfValidationError(
-                {"blocks": (f"Блок {index}: картинка не из этого урока.")}
+                {"blocks": missing_image.format(index=index)}
             )
         if not is_image_attachment(attachment):
             raise DrfValidationError(
@@ -109,6 +117,18 @@ def normalize_blocks(value: Any, *, theory: LessonTheory) -> list[dict]:
             }
         )
     return result
+
+
+def normalize_blocks(value: Any, *, theory: LessonTheory) -> list[dict]:
+    owned = {
+        att.public_id: att
+        for att in LessonAttachment.objects.filter(theory=theory)
+    }
+    return normalize_owned_blocks(
+        value,
+        owned,
+        missing_image="Блок {index}: картинка не из этого урока.",
+    )
 
 
 def flatten_blocks(blocks: list[dict] | None) -> str:
@@ -136,13 +156,13 @@ def flatten_blocks(blocks: list[dict] | None) -> str:
     return sanitize_html("".join(parts))
 
 
-def serialize_blocks_for_api(theory: LessonTheory, request=None) -> list[dict]:
-    blocks = list(theory.blocks or [])
-    if not blocks:
+def serialize_block_list(blocks, attachments, request=None) -> list[dict]:
+    rows = list(blocks or [])
+    if not rows:
         return []
-    by_id = {str(att.public_id): att for att in theory.attachments.all()}
+    by_id = {str(att.public_id): att for att in attachments}
     out: list[dict] = []
-    for item in blocks:
+    for item in rows:
         row = dict(item)
         if row.get("type") == "image":
             att = by_id.get(str(row.get("attachment_id") or ""))
@@ -156,17 +176,28 @@ def serialize_blocks_for_api(theory: LessonTheory, request=None) -> list[dict]:
     return out
 
 
-def prune_image_blocks(theory: LessonTheory, attachment_public_id) -> None:
+def serialize_blocks_for_api(theory: LessonTheory, request=None) -> list[dict]:
+    return serialize_block_list(
+        theory.blocks, theory.attachments.all(), request
+    )
+
+
+def prune_image_block_list(blocks, attachment_public_id) -> list:
     target = str(attachment_public_id)
-    blocks = list(theory.blocks or [])
-    kept = [
+    return [
         item
-        for item in blocks
+        for item in list(blocks or [])
         if not (
-            item.get("type") == "image"
+            isinstance(item, dict)
+            and item.get("type") == "image"
             and str(item.get("attachment_id") or "") == target
         )
     ]
+
+
+def prune_image_blocks(theory: LessonTheory, attachment_public_id) -> None:
+    blocks = list(theory.blocks or [])
+    kept = prune_image_block_list(blocks, attachment_public_id)
     if kept == blocks:
         return
     theory.blocks = kept

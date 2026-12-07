@@ -1,17 +1,24 @@
 """Архив заданий и список «Мне задали»."""
 
 from pathlib import Path
+import tempfile
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
+from rest_framework.exceptions import ValidationError as ApiValidationError
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from content.attachments import serialize_attachment, validate_upload
+from content.archive_import import import_archive_file
+from content.attachments import (
+    IMAGE_EXTENSIONS,
+    serialize_attachment,
+    validate_upload,
+)
 from content.editor_registry import user_can_edit_course
 from content.models import (
     Course,
@@ -30,6 +37,7 @@ from content.task_archive import (
     submit_assignment,
     update_archive_item,
 )
+from content.theory_blocks import prune_image_block_list
 from mentoring.permissions import IsMentorOrAdmin
 
 
@@ -72,8 +80,10 @@ class CourseTaskArchiveView(APIView):
         if denied:
             return denied
         ensure_course_archive(course)
-        items = course.task_archive_items.all()
-        return Response([item_payload(item) for item in items])
+        items = course.task_archive_items.prefetch_related("attachments")
+        return Response(
+            [item_payload(item, request=request) for item in items]
+        )
 
     def post(self, request, course_public_id):
         course, missing = _course_or_response(course_public_id)
@@ -129,8 +139,13 @@ class CourseTaskArchiveItemView(APIView):
             lesson, created = link_archive_item(item, module)
         except TaskArchiveError as exc:
             return Response({"detail": exc.message}, status=exc.status)
+        module = lesson.module
         return Response(
-            {"public_id": str(lesson.public_id)},
+            {
+                "public_id": str(lesson.public_id),
+                "title": lesson.title,
+                "module_title": module.title if module is not None else "",
+            },
             status=201 if created else 200,
         )
 
@@ -148,27 +163,50 @@ class CourseArchiveAttachmentView(APIView):
         upload = request.FILES.get("file")
         try:
             validate_upload(upload)
-            image = serializers.ImageField().run_validation(upload)
         except ValidationError as exc:
-            return Response({"file": exc.messages}, status=400)
+            payload = getattr(exc, "message_dict", None) or {
+                "file": list(exc.messages)
+            }
+            return Response(payload, status=400)
+        suffix = Path(upload.name).suffix.lower()
         formats = {
             ".png": "image/png",
             ".jpg": "image/jpeg",
             ".jpeg": "image/jpeg",
             ".gif": "image/gif",
             ".webp": "image/webp",
+            ".svg": "image/svg+xml",
         }
-        format_type = formats.get(Path(image.name).suffix.lower())
-        if not format_type or image.content_type != format_type:
+        format_type = formats.get(suffix)
+        if suffix not in IMAGE_EXTENSIONS or not format_type:
             return Response(
-                {"file": "Выберите PNG, JPEG, GIF или WebP."}, status=400
+                {"file": "Выберите PNG, JPEG, GIF, WebP или SVG."},
+                status=400,
+            )
+        if suffix != ".svg":
+            try:
+                serializers.ImageField().run_validation(upload)
+            except (ValidationError, ApiValidationError) as exc:
+                messages = getattr(exc, "messages", None)
+                if not messages:
+                    detail = getattr(exc, "detail", str(exc))
+                    messages = detail if isinstance(detail, list) else [detail]
+                return Response({"file": messages}, status=400)
+            upload.seek(0)
+        allowed_types = {format_type, "application/octet-stream"}
+        if suffix == ".svg":
+            allowed_types.update({"text/xml", "text/plain", "image/svg+xml"})
+        if upload.content_type not in allowed_types:
+            return Response(
+                {"file": "Выберите PNG, JPEG, GIF, WebP или SVG."},
+                status=400,
             )
         row = LessonAttachment.objects.create(
             archive_task=item,
-            file=image,
-            original_name=Path(image.name).name[:255],
+            file=upload,
+            original_name=Path(upload.name).name[:255],
             content_type=format_type,
-            size=image.size,
+            size=upload.size,
             uploaded_by=request.user,
         )
         return Response(
@@ -183,10 +221,67 @@ class CourseArchiveAttachmentView(APIView):
         if error is not None:
             return error
         row = get_object_or_404(item.attachments, public_id=attachment_id)
+        kept = prune_image_block_list(item.explanation_blocks, row.public_id)
         if row.file:
             row.file.delete(save=False)
         row.delete()
+        if kept != list(item.explanation_blocks or []):
+            item.explanation_blocks = kept
+            item.save(update_fields=["explanation_blocks", "updated_at"])
         return Response(status=204)
+
+
+class CourseTaskArchiveImportView(APIView):
+    """Пачка заданий в архив. Уроки курса при этом не создаются."""
+
+    permission_classes = [IsAuthenticated, IsMentorOrAdmin]
+    parser_classes = [MultiPartParser]
+
+    def post(self, request, course_public_id):
+        course, missing = _course_or_response(course_public_id)
+        if missing:
+            return missing
+        denied = _guard_course(request.user, course)
+        if denied:
+            return denied
+        upload = request.FILES.get("archive")
+        if upload is None:
+            return Response(
+                {"detail": "Выберите ZIP или JSON с заданиями."},
+                status=400,
+            )
+        if int(getattr(upload, "size", 0) or 0) > 80 * 1024 * 1024:
+            return Response({"detail": "Файл больше 80 МБ."}, status=400)
+        name = str(upload.name or "").lower()
+        if name.endswith(".zip"):
+            suffix = ".zip"
+        elif name.endswith(".json"):
+            suffix = ".json"
+        else:
+            return Response(
+                {"detail": "Нужен файл .zip или .json."}, status=400
+            )
+        dry_run = str(request.data.get("dry_run", "")).lower() in (
+            "1",
+            "true",
+            "yes",
+            "on",
+        )
+        tmp_path = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                suffix=suffix, delete=False
+            ) as tmp:
+                for chunk in upload.chunks():
+                    tmp.write(chunk)
+                tmp_path = Path(tmp.name)
+            payload = import_archive_file(course, tmp_path, dry_run=dry_run)
+        except TaskArchiveError as exc:
+            return Response({"detail": exc.message}, status=exc.status)
+        finally:
+            if tmp_path is not None:
+                tmp_path.unlink(missing_ok=True)
+        return Response(payload)
 
 
 class CourseTaskAssignView(APIView):
