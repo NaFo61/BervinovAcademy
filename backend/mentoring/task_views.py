@@ -1,10 +1,12 @@
 """Архив заданий и список «Мне задали»."""
 
+from io import BytesIO
 from pathlib import Path
 import tempfile
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError as ApiValidationError
@@ -13,6 +15,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from content.archive_export import build_archive_zip
 from content.archive_import import import_archive_file
 from content.attachments import (
     IMAGE_EXTENSIONS,
@@ -254,6 +257,31 @@ class CourseArchiveAttachmentView(APIView):
             item.explanation_blocks = kept
             item.save(update_fields=["explanation_blocks", "updated_at"])
         return Response(status=204)
+
+
+class CourseTaskArchiveExportView(APIView):
+    """ZIP в том же виде, что принимает «Импорт пачки»."""
+
+    permission_classes = [IsAuthenticated, IsMentorOrAdmin]
+
+    def get(self, request, course_public_id):
+        course, missing = _course_or_response(course_public_id)
+        if missing:
+            return missing
+        denied = _guard_course(request.user, course)
+        if denied:
+            return denied
+        item_id = str(request.query_params.get("item") or "").strip()
+        try:
+            payload, filename = build_archive_zip(course, item_id or None)
+        except TaskArchiveError as exc:
+            return Response({"detail": exc.message}, status=exc.status)
+        return FileResponse(
+            BytesIO(payload),
+            as_attachment=True,
+            filename=filename,
+            content_type="application/zip",
+        )
 
 
 class CourseTaskArchiveImportView(APIView):

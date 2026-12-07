@@ -135,6 +135,41 @@ function ArchiveDetailsFields({ draft, setDraft }) {
   );
 }
 
+async function downloadArchiveZip(path, fallbackName) {
+  const load = async () => {
+    const headers = {};
+    const token = window.getAccessToken && window.getAccessToken();
+    if (token) headers.Authorization = 'Bearer ' + token;
+    const base = window.getApiBase ? window.getApiBase() : '';
+    return fetch(`${base}${path}`, { headers, credentials: 'omit' });
+  };
+  let response = await load();
+  if (response.status === 401 && window.refreshAccessToken) {
+    const ok = await window.refreshAccessToken();
+    if (ok) response = await load();
+  }
+  if (!response.ok) {
+    let message = 'Не удалось выгрузить архив.';
+    try {
+      const data = await response.json();
+      message = (window.formatDrfError && window.formatDrfError(data)) || data.detail || message;
+    } catch (_) { /* ответ не JSON */ }
+    throw new Error(message);
+  }
+  const blob = await response.blob();
+  const header = response.headers.get('Content-Disposition') || '';
+  const match = /filename\*=UTF-8''([^;]+)|filename="([^"]+)"/i.exec(header);
+  const name = match ? decodeURIComponent((match[1] || match[2] || '').trim()) : fallbackName;
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name || fallbackName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function uploadArchiveImage(editUrl, file) {
   const form = new FormData();
   form.append('file', file);
@@ -295,7 +330,7 @@ function withPrototype(draft, catalog, taskNumber) {
 }
 
 function ArchiveCard({
-  item, courseId, isNew, onSaved, onAssign, catalog, detailsOpen, onToggleDetails,
+  item, courseId, isNew, onSaved, onAssign, onExport, exportBusy, catalog, detailsOpen, onToggleDetails,
 }) {
   const article = React.useRef(null);
   const titleId = React.useId();
@@ -374,14 +409,18 @@ function ArchiveCard({
       ? `№ ${item.task_number} · КЭГЭ ${item.kege_number}`
       : `№ ${item.task_number}`;
     return (
-      <article ref={article} className="px-4 py-3 sm:px-7">
+      <article ref={article} className="flex items-center gap-2 px-4 py-3 sm:px-7">
         <button type="button" onClick={onToggleDetails} aria-expanded={false}
-          className="flex w-full items-center justify-between gap-3 text-left">
+          className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left">
           <span className="min-w-0">
             <span className="text-xs font-semibold text-violet-800">{number}</span>
             <span id={titleId} className="mt-0.5 block font-semibold text-ink break-words">{item.short_title}</span>
           </span>
           <span className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-violet-700">Открыть</span>
+        </button>
+        <button type="button" onClick={onExport} disabled={!!exportBusy}
+          className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-violet-700 hover:bg-violet-50 disabled:opacity-50">
+          {exportBusy ? 'Готовлю…' : 'Выгрузить'}
         </button>
       </article>
     );
@@ -400,6 +439,10 @@ function ArchiveCard({
             Свернуть
           </button>
         )}
+        <button type="button" onClick={onExport} disabled={!!exportBusy}
+          className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-violet-700 hover:bg-violet-50 disabled:opacity-50">
+          {exportBusy ? 'Готовлю…' : 'Выгрузить'}
+        </button>
         <button type="button" aria-expanded={actionsOpen} aria-describedby={titleId}
           onClick={() => setActionsOpen((open) => !open)}
           className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-ink/65 hover:bg-violet-50 hover:text-violet-700">
@@ -771,6 +814,7 @@ function ArchiveImportPanel({ courseId, onImported }) {
       <div className="text-xs text-ink/55 space-y-1">
         <p>Подойдёт ZIP, которым уже пользуетесь для курса: внутри questions.json и, если есть, картинки в images/.</p>
         <p>Или свой файл tasks.json: название, номер, прототип, текст, ответ, решение и объяснение.</p>
+        <p>Файл из кнопки «Выгрузить» загружается сюда же: текст, решение, объяснение и фото.</p>
       </div>
       <div
         onDragOver={(event) => { event.preventDefault(); setDragOver(true); }}
@@ -827,6 +871,8 @@ function TaskArchiveShelf({ courseId, onAssign }) {
   const [openIds, setOpenIds] = React.useState(() => new Set());
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState('');
+  const [exporting, setExporting] = React.useState('');
+  const [exportError, setExportError] = React.useState('');
 
   const load = React.useCallback(async (options) => {
     const silent = Boolean(options && options.silent);
@@ -862,6 +908,23 @@ function TaskArchiveShelf({ courseId, onAssign }) {
   const toggleHide = () => {
     setHideDetails((hidden) => !hidden);
     setOpenIds(new Set());
+  };
+
+  const exportZip = async (itemId) => {
+    if (exporting) return;
+    setExporting(itemId || 'all');
+    setExportError('');
+    const query = itemId ? `?item=${encodeURIComponent(itemId)}` : '';
+    try {
+      await downloadArchiveZip(
+        `/api/mentoring/courses/${encodeURIComponent(courseId)}/task-archive/export/${query}`,
+        itemId ? 'задание.zip' : 'архив-заданий.zip',
+      );
+    } catch (err) {
+      setExportError(err.message || 'Не удалось выгрузить архив');
+    } finally {
+      setExporting('');
+    }
   };
 
   const toggleOne = (id) => {
@@ -924,12 +987,19 @@ function TaskArchiveShelf({ courseId, onAssign }) {
               {hideDetails ? 'Показать подробности' : 'Скрыть подробности'}
             </button>
           )}
+          {items.length > 0 && (
+            <button type="button" onClick={() => exportZip('')} disabled={!!exporting}
+              className="h-10 px-4 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm font-semibold text-ink disabled:opacity-50">
+              {exporting === 'all' ? 'Готовлю…' : 'Выгрузить всё'}
+            </button>
+          )}
           <button type="button" onClick={() => setAdding(true)} disabled={adding}
             className="h-10 px-4 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm font-semibold text-violet-700 disabled:opacity-50">
             Добавить задание
           </button>
         </div>
       </div>
+      {exportError && <p role="alert" className="text-sm text-red-600">{exportError}</p>}
       <ArchiveImportPanel courseId={courseId} onImported={() => load({ silent: true })} />
       {adding && <NewArchiveCard courseId={courseId} number={number} prototype={prototype} catalog={catalog}
         onCancel={() => setAdding(false)} onCreated={(saved) => {
@@ -969,6 +1039,8 @@ function TaskArchiveShelf({ courseId, onAssign }) {
               <ArchiveCard item={item} courseId={courseId} catalog={catalog}
                 detailsOpen={!hideDetails || openIds.has(item.public_id)}
                 onToggleDetails={hideDetails ? () => toggleOne(item.public_id) : null}
+                onExport={() => exportZip(item.public_id)}
+                exportBusy={exporting === item.public_id}
                 isNew={item.public_id === newCardId} onSaved={replace} onAssign={onAssign} />
             </li>
           ))}

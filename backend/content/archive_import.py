@@ -431,7 +431,6 @@ def _upsert_row(course, root: Path, row: dict, *, dry_run: bool) -> bool:
         "answer_key": row["answer_key"],
         "solution_text": sanitize_html(row["solution_text"]),
         "order_index": row["order_index"],
-        "source_kind": "import",
     }
     if row["kege_set"]:
         fields["kege_number"] = kege
@@ -439,6 +438,7 @@ def _upsert_row(course, root: Path, row: dict, *, dry_run: bool) -> bool:
         item = TaskArchiveItem.objects.create(
             course=course,
             import_key=row["import_key"],
+            source_kind="import",
             explanation_blocks=[],
             **fields,
         )

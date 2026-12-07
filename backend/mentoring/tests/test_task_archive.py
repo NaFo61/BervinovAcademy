@@ -601,3 +601,170 @@ def test_variant_spellings_share_one_prototype(course, mentor_user):
     assert roads.json()["prototype_code"] == "1.2"
     assert codes_fano.json()["prototype_code"] == "4.1"
     assert EgeInformaticsPrototype.objects.count() == len(CATALOG)
+
+
+def _zip_bytes(response):
+    if getattr(response, "streaming", False):
+        return b"".join(response.streaming_content)
+    return response.content
+
+
+@pytest.mark.django_db
+def test_export_zip_round_trip_keeps_text_solution_and_photo(
+    course, module, mentor_user, student_user, settings, tmp_path
+):
+    settings.MEDIA_ROOT = tmp_path
+    mentor = _client(mentor_user)
+    base = f"/api/mentoring/courses/{course.public_id}/task-archive/"
+    empty = mentor.get(base + "export/")
+    assert empty.status_code == 400
+
+    first = mentor.post(
+        base,
+        {
+            "task_number": 4,
+            "prototype_name": "схема",
+            "short_title": "Разбор",
+            "body": "<p>Условие со схемой</p>",
+            "answer_key": "15",
+            "solution_text": "<p>Решение: 15</p>",
+            "explanation_html": "<p>Сначала считаем степени.</p>",
+        },
+        format="json",
+    )
+    assert first.status_code == 201, first.json()
+    first_id = first.json()["public_id"]
+    image = mentor.post(
+        f"{base}{first_id}/attachments/",
+        {
+            "file": SimpleUploadedFile(
+                "scheme.png", _png_bytes(), content_type="image/png"
+            )
+        },
+        format="multipart",
+    )
+    assert image.status_code == 201
+    picture = image.json()["public_id"]
+    saved = mentor.patch(
+        f"{base}{first_id}/",
+        {
+            "explanation_blocks": [
+                {"type": "text", "html": "<p>Сначала считаем степени.</p>"},
+                {"type": "image", "attachment_id": picture, "caption": "Граф"},
+            ]
+        },
+        format="json",
+    )
+    assert saved.status_code == 200
+    second = mentor.post(
+        base,
+        {
+            "task_number": 2,
+            "prototype_name": "таблица",
+            "short_title": "Другое",
+            "body": "<p>Второе условие</p>",
+            "answer_key": "0",
+            "solution_text": "<p>Ноль</p>",
+        },
+        format="json",
+    )
+    assert second.status_code == 201, second.json()
+
+    denied = _client(student_user).get(base + "export/")
+    assert denied.status_code == 403
+
+    exported = mentor.get(base + "export/")
+    assert exported.status_code == 200
+    assert exported["Content-Type"].startswith("application/zip")
+    payload = _zip_bytes(exported)
+    bundle = zipfile.ZipFile(BytesIO(payload))
+    names = bundle.namelist()
+    assert "tasks.json" in names
+    tasks = json.loads(bundle.read("tasks.json"))["tasks"]
+    assert {row["short_title"] for row in tasks} == {"Разбор", "Другое"}
+    card = next(row for row in tasks if row["short_title"] == "Разбор")
+    assert "Условие" in card["body"]
+    assert "Решение" in card["solution_text"]
+    assert card["answer_key"] == "15"
+    assert "степени" in card["explanation_html"]
+    assert "Граф" in card["explanation_html"]
+    assert card["images"]
+    image_name = card["images"][0]
+    assert f"images/{image_name}" in names
+    assert image_name in card["explanation_html"]
+    assert bundle.read(f"images/{image_name}").startswith(b"\x89PNG")
+
+    one = mentor.get(base + "export/", {"item": first_id})
+    assert one.status_code == 200
+    only = json.loads(
+        zipfile.ZipFile(BytesIO(_zip_bytes(one))).read("tasks.json")
+    )["tasks"]
+    assert [row["short_title"] for row in only] == ["Разбор"]
+    missing = mentor.get(base + "export/", {"item": "not-a-task"})
+    assert missing.status_code == 404
+
+    again = mentor.post(
+        base + "import/",
+        {"archive": SimpleUploadedFile("back.zip", payload)},
+        format="multipart",
+    )
+    assert again.status_code == 200, again.json()
+    assert again.json()["created"] == 0
+    assert again.json()["updated"] == 2
+    rows = mentor.get(base).json()
+    assert len(rows) == 2
+    restored = next(row for row in rows if row["short_title"] == "Разбор")
+    assert restored["source_kind"] == ""
+    assert "Условие" in restored["body"]
+    assert "Решение" in restored["solution_text"]
+    assert restored["answer_key"] == "15"
+    html = "".join(
+        block.get("html", "") for block in restored["explanation_blocks"]
+    )
+    assert "степени" in html
+    assert restored["attachments"]
+    assert restored["attachments"][0]["url"].split("/media/", 1)[-1] in html
+
+    linked = mentor.post(
+        f"{base}{restored['public_id']}/",
+        {"module": module.public_id},
+        format="json",
+    )
+    assert linked.status_code == 201, linked.json()
+
+
+@pytest.mark.django_db
+def test_reimport_keeps_short_answer_link(
+    course, module, mentor_user, graph_lessons, settings, tmp_path
+):
+    settings.MEDIA_ROOT = tmp_path
+    mentor = _client(mentor_user)
+    base = f"/api/mentoring/courses/{course.public_id}/task-archive/"
+    listed = mentor.get(base)
+    assert listed.status_code == 200
+    mirror = next(
+        row for row in listed.json() if row["prototype_code"] == "1.2"
+    )
+    assert mirror["source_kind"] == "short_answer"
+    exported = mentor.get(base + "export/", {"item": mirror["public_id"]})
+    assert exported.status_code == 200
+    again = mentor.post(
+        base + "import/",
+        {"archive": SimpleUploadedFile("one.zip", _zip_bytes(exported))},
+        format="multipart",
+    )
+    assert again.status_code == 200, again.json()
+    assert again.json()["created"] == 0
+    assert again.json()["updated"] == 1
+    fresh = mentor.get(base).json()
+    restored = next(
+        row for row in fresh if row["public_id"] == mirror["public_id"]
+    )
+    assert restored["source_kind"] == "short_answer"
+    assert "дорог" in restored["body"]
+    linked = mentor.post(
+        f"{base}{restored['public_id']}/",
+        {"module": module.public_id},
+        format="json",
+    )
+    assert linked.status_code in (200, 201), linked.json()
