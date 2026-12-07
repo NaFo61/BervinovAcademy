@@ -91,6 +91,7 @@ function ArchivePicker({ label, options, value, onChange, empty = 'Выбери�
 function archiveDraft(item) {
   return {
     task_number: item.task_number ?? '1',
+    prototype_code: item.prototype_code || '',
     prototype_name: item.prototype_name || '',
     short_title: item.short_title || '',
     body: item.body || '',
@@ -279,9 +280,26 @@ function ArchiveBody({ text }) {
   return <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-ink/80">{text}</p>;
 }
 
-function ArchiveCard({ item, courseId, isNew, onSaved, onAssign }) {
+function prototypesFor(catalog, taskNumber) {
+  return (catalog || []).filter((row) => row.task_number === Number(taskNumber));
+}
+
+function withPrototype(draft, catalog, taskNumber) {
+  const options = prototypesFor(catalog, taskNumber);
+  const keep = options.some((row) => row.code === draft.prototype_code);
+  return {
+    ...draft,
+    task_number: taskNumber,
+    prototype_code: keep ? draft.prototype_code : (options[0] ? options[0].code : draft.prototype_code),
+  };
+}
+
+function ArchiveCard({
+  item, courseId, isNew, onSaved, onAssign, catalog, detailsOpen, onToggleDetails,
+}) {
   const article = React.useRef(null);
   const titleId = React.useId();
+  const showDetails = detailsOpen !== false;
   const [near, setNear] = React.useState(false);
   const [actionsOpen, setActionsOpen] = React.useState(false);
   const [editing, setEditing] = React.useState(false);
@@ -290,7 +308,7 @@ function ArchiveCard({ item, courseId, isNew, onSaved, onAssign }) {
   const [draft, setDraft] = React.useState(() => archiveDraft(item));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
-  const needsAttachments = (near || editing) && attachments === null;
+  const needsAttachments = showDetails && (near || editing) && attachments === null;
 
   React.useEffect(() => {
     if (!window.IntersectionObserver) {
@@ -351,6 +369,24 @@ function ArchiveCard({ item, courseId, isNew, onSaved, onAssign }) {
     }
   };
 
+  if (!showDetails) {
+    const number = item.kege_number
+      ? `№ ${item.task_number} · КЭГЭ ${item.kege_number}`
+      : `№ ${item.task_number}`;
+    return (
+      <article ref={article} className="px-4 py-3 sm:px-7">
+        <button type="button" onClick={onToggleDetails} aria-expanded={false}
+          className="flex w-full items-center justify-between gap-3 text-left">
+          <span className="min-w-0">
+            <span className="text-xs font-semibold text-violet-800">{number}</span>
+            <span id={titleId} className="mt-0.5 block font-semibold text-ink break-words">{item.short_title}</span>
+          </span>
+          <span className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-violet-700">Открыть</span>
+        </button>
+      </article>
+    );
+  }
+
   return (
     <article ref={article} className="px-4 py-5 sm:px-7 sm:py-6">
       <div className="mb-3 flex items-start justify-between gap-3">
@@ -358,6 +394,12 @@ function ArchiveCard({ item, courseId, isNew, onSaved, onAssign }) {
           <h3 id={titleId} className="font-semibold text-ink break-words">{item.short_title}</h3>
           {item.kege_number && <p className="mt-1 text-xs text-ink/55">КЭГЭ №{item.kege_number}</p>}
         </div>
+        {onToggleDetails && (
+          <button type="button" aria-expanded onClick={onToggleDetails}
+            className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-violet-700 hover:bg-violet-50">
+            Свернуть
+          </button>
+        )}
         <button type="button" aria-expanded={actionsOpen} aria-describedby={titleId}
           onClick={() => setActionsOpen((open) => !open)}
           className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-ink/65 hover:bg-violet-50 hover:text-violet-700">
@@ -411,14 +453,18 @@ function ArchiveCard({ item, courseId, isNew, onSaved, onAssign }) {
             <label className="block text-xs text-ink/55">
               Номер ЕГЭ
               <input value={draft.task_number}
-                onChange={(event) => setDraft({ ...draft, task_number: event.target.value })}
+                onChange={(event) => setDraft(withPrototype(draft, catalog, event.target.value))}
                 className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
             </label>
             <label className="block text-xs text-ink/55 sm:col-span-2">
               Прототип
-              <input value={draft.prototype_name}
-                onChange={(event) => setDraft({ ...draft, prototype_name: event.target.value })}
-                className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+              <select value={draft.prototype_code}
+                onChange={(event) => setDraft({ ...draft, prototype_code: event.target.value })}
+                className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] bg-white text-sm">
+                {prototypesFor(catalog, draft.task_number).map((row) => (
+                  <option key={row.code} value={row.code}>{row.title}</option>
+                ))}
+              </select>
             </label>
           </div>
           <label className="block text-xs text-ink/55">
@@ -499,11 +545,14 @@ function ArchiveImagePreview({ file, onRemove }) {
   );
 }
 
-function NewArchiveCard({ courseId, number, prototype, onCreated, onCancel }) {
+function NewArchiveCard({ courseId, number, prototype, catalog, onCreated, onCancel }) {
   const [draft, setDraft] = React.useState(() => archiveDraft({
     task_number: number,
-    prototype_name: prototype,
+    prototype_code: prototype,
   }));
+  React.useEffect(() => {
+    setDraft((current) => withPrototype(current, catalog, current.task_number));
+  }, [catalog]);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
   const [files, setFiles] = React.useState([]);
@@ -584,15 +633,19 @@ function NewArchiveCard({ courseId, number, prototype, onCreated, onCancel }) {
         <div className="grid sm:grid-cols-3 gap-3">
           <label className="block text-xs text-ink/55">
             Номер ЕГЭ
-            <input type="number" min={1} required value={draft.task_number}
-              onChange={(event) => setDraft({ ...draft, task_number: event.target.value })}
+            <input type="number" min={1} max={27} required value={draft.task_number}
+              onChange={(event) => setDraft(withPrototype(draft, catalog, event.target.value))}
               className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
           </label>
           <label className="block text-xs text-ink/55 sm:col-span-2">
-            Прототип, например зеркалка
-            <input required maxLength={80} value={draft.prototype_name}
-              onChange={(event) => setDraft({ ...draft, prototype_name: event.target.value })}
-              className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+            Прототип
+            <select required value={draft.prototype_code}
+              onChange={(event) => setDraft({ ...draft, prototype_code: event.target.value })}
+              className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] bg-white text-sm">
+              {prototypesFor(catalog, draft.task_number).map((row) => (
+                <option key={row.code} value={row.code}>{row.title}</option>
+              ))}
+            </select>
           </label>
         </div>
         <label className="block text-xs text-ink/55">
@@ -765,10 +818,13 @@ function ArchiveImportPanel({ courseId, onImported }) {
 
 function TaskArchiveShelf({ courseId, onAssign }) {
   const [items, setItems] = React.useState([]);
+  const [catalog, setCatalog] = React.useState([]);
   const [selection, setSelection] = React.useState({ number: null, prototype: '' });
   const [adding, setAdding] = React.useState(false);
   const [query, setQuery] = React.useState('');
   const [newCardId, setNewCardId] = React.useState('');
+  const [hideDetails, setHideDetails] = React.useState(false);
+  const [openIds, setOpenIds] = React.useState(() => new Set());
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState('');
 
@@ -795,6 +851,28 @@ function TaskArchiveShelf({ courseId, onAssign }) {
 
   React.useEffect(() => { load(); }, [load]);
 
+  React.useEffect(() => {
+    let active = true;
+    window.fetchApiJson('/api/mentoring/ege-informatics-prototypes/', { auth: true })
+      .then((rows) => { if (active) setCatalog(rows || []); })
+      .catch(() => { if (active) setCatalog([]); });
+    return () => { active = false; };
+  }, []);
+
+  const toggleHide = () => {
+    setHideDetails((hidden) => !hidden);
+    setOpenIds(new Set());
+  };
+
+  const toggleOne = (id) => {
+    setOpenIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
   const replace = (saved) => {
     setItems((prev) => prev.map((item) => (
       item.public_id === saved.public_id
@@ -809,15 +887,27 @@ function TaskArchiveShelf({ courseId, onAssign }) {
 
   const search = query.trim().toLowerCase();
   const normalizedNumber = search.replace(/^#?0*/, '');
-  const matching = items.filter((item) => !search
-    || item.kege_number === normalizedNumber
-    || [item.short_title, item.prototype_name].some((value) => value.toLowerCase().includes(search)));
+  const matching = items.filter((item) => {
+    if (!search) return true;
+    if (item.kege_number === normalizedNumber) return true;
+    const title = item.prototype_title || item.prototype_name || '';
+    return [item.short_title, title, item.prototype_code]
+      .some((value) => String(value || '').toLowerCase().includes(search));
+  });
   const numbers = [...new Set(matching.map((item) => item.task_number))].sort((a, b) => a - b);
   const number = numbers.includes(selection.number) ? selection.number : numbers[0];
   const numbered = matching.filter((item) => item.task_number === number);
-  const prototypes = [...new Set(numbered.map((item) => item.prototype_name))];
+  const present = new Set(numbered.map((item) => item.prototype_code || item.prototype_name));
+  const prototypes = prototypesFor(catalog, number).map((row) => row.code).filter((code) => present.has(code));
+  present.forEach((code) => { if (code && !prototypes.includes(code)) prototypes.push(code); });
   const prototype = prototypes.includes(selection.prototype) ? selection.prototype : prototypes[0];
-  const visible = numbered.filter((item) => item.prototype_name === prototype)
+  const labelOf = (code) => {
+    const known = catalog.find((row) => row.code === code);
+    if (known) return known.title;
+    const item = numbered.find((row) => (row.prototype_code || row.prototype_name) === code);
+    return (item && (item.prototype_title || item.prototype_name)) || code;
+  };
+  const visible = numbered.filter((item) => (item.prototype_code || item.prototype_name) === prototype)
     .sort((a, b) => a.order_index - b.order_index);
 
   return (
@@ -827,17 +917,26 @@ function TaskArchiveShelf({ courseId, onAssign }) {
           <h2 className="text-xl font-extrabold tracking-tight">Архив заданий</h2>
           <p className="mt-1 text-sm text-ink/55">Сначала задания живут здесь. Потом их можно перенести в модуль курса.</p>
         </div>
-        <button type="button" onClick={() => setAdding(true)} disabled={adding}
-          className="h-10 px-4 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm font-semibold text-violet-700 disabled:opacity-50">
-          Добавить задание
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {items.length > 0 && (
+            <button type="button" aria-pressed={hideDetails} onClick={toggleHide}
+              className="h-10 px-4 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm font-semibold text-ink">
+              {hideDetails ? 'Показать подробности' : 'Скрыть подробности'}
+            </button>
+          )}
+          <button type="button" onClick={() => setAdding(true)} disabled={adding}
+            className="h-10 px-4 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm font-semibold text-violet-700 disabled:opacity-50">
+            Добавить задание
+          </button>
+        </div>
       </div>
       <ArchiveImportPanel courseId={courseId} onImported={() => load({ silent: true })} />
-      {adding && <NewArchiveCard courseId={courseId} number={number} prototype={prototype}
+      {adding && <NewArchiveCard courseId={courseId} number={number} prototype={prototype} catalog={catalog}
         onCancel={() => setAdding(false)} onCreated={(saved) => {
           setAdding(false);
           setNewCardId(saved.public_id);
-          setSelection({ number: saved.task_number, prototype: saved.prototype_name });
+          if (hideDetails) setOpenIds(new Set([saved.public_id]));
+          setSelection({ number: saved.task_number, prototype: saved.prototype_code || saved.prototype_name });
           setQuery('');
           setItems((prev) => [...prev, {
             ...saved,
@@ -851,7 +950,7 @@ function TaskArchiveShelf({ courseId, onAssign }) {
               options={numbers.map((value) => ({ value, label: `Задание ${value}` }))}
               onChange={(next) => { setSelection({ number: next, prototype: '' }); setNewCardId(''); }} />
             <ArchivePicker label="Прототип" value={prototype} empty="Нет прототипов"
-              options={prototypes.map((value) => ({ value, label: value }))}
+              options={prototypes.map((value) => ({ value, label: labelOf(value) }))}
               onChange={(next) => { setSelection({ number, prototype: next }); setNewCardId(''); }} />
           </div>
           <details onToggle={(event) => { if (!event.currentTarget.open) setQuery(''); }}>
@@ -867,7 +966,9 @@ function TaskArchiveShelf({ courseId, onAssign }) {
         <ol aria-label="Задания выбранного прототипа" className="rounded-2xl bg-white ring-1 ring-black/[0.06]">
           {visible.map((item, index) => (
             <li key={item.public_id} className={index ? 'border-t border-black/[0.06]' : ''}>
-              <ArchiveCard item={item} courseId={courseId}
+              <ArchiveCard item={item} courseId={courseId} catalog={catalog}
+                detailsOpen={!hideDetails || openIds.has(item.public_id)}
+                onToggleDetails={hideDetails ? () => toggleOne(item.public_id) : null}
                 isNew={item.public_id === newCardId} onSaved={replace} onAssign={onAssign} />
             </li>
           ))}

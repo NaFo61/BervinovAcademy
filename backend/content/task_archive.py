@@ -12,9 +12,14 @@ from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from communication.models import UserNotification
 from content.attachments import serialize_attachment
+from content.ege_prototypes import (
+    ensure_ege_prototypes,
+    resolve_ege_prototype,
+)
 from content.models import (
     CodingChallenge,
     Course,
+    EgeInformaticsPrototype,
     LessonAttachment,
     LessonCheckBoxQuestion,
     LessonRadioQuestion,
@@ -54,9 +59,58 @@ def shelf_label(task_number, prototype_name: str) -> str:
 
 def _prototype_name(raw: str) -> str:
     text = _THEORY_PREFIX.sub("", (raw or "").strip()).strip()
-    if "зеркал" in text.casefold():
-        return "зеркалка"
     return (text or "задание")[:80]
+
+
+def _task_number(raw) -> int:
+    try:
+        number = int(raw)
+    except (TypeError, ValueError):
+        raise TaskArchiveError("Укажите номер задания.") from None
+    if number < 1:
+        raise TaskArchiveError("Номер задания начинается с 1.")
+    return number
+
+
+def _bind_prototype(item, payload, *, creating: bool) -> None:
+    """Привязать карточку к одному прототипу ЕГЭ, без новой подписи."""
+    touches = creating or any(
+        key in payload
+        for key in ("task_number", "prototype_code", "prototype_name")
+    )
+    if not touches:
+        return
+    number = item.task_number
+    if creating or "task_number" in payload:
+        number = _task_number(payload.get("task_number"))
+    code = ""
+    if "prototype_code" in payload:
+        code = str(payload.get("prototype_code") or "").strip()
+    if code:
+        ensure_ege_prototypes()
+        row = EgeInformaticsPrototype.objects.filter(code=code).first()
+        if row is None:
+            raise TaskArchiveError("Выберите прототип из списка.")
+        if row.task_number != number:
+            raise TaskArchiveError("Этот прототип от другого номера задания.")
+    else:
+        raw = (
+            payload.get("prototype_name")
+            if "prototype_name" in payload
+            else item.prototype_name
+        )
+        row = resolve_ege_prototype(number, raw)
+    if row is None:
+        item.task_number = number
+        item.prototype = None
+        if creating or "prototype_name" in payload:
+            item.prototype_name = _clean_text(
+                payload.get("prototype_name"), "Прототип", 80
+            )
+        return
+    item.task_number = number
+    item.prototype = row
+    item.prototype_name = row.title
 
 
 def _module_number(module) -> int | None:
@@ -163,6 +217,10 @@ def _card_from_lesson(lesson, kind: str, theory_map: dict, module):
         number = _module_number(module) or 1
         prototype = _prototype_name(getattr(module, "title", "") or "")
         short = title or "Задание"
+    known = resolve_ege_prototype(number, prototype, lesson_title=title)
+    if known is not None:
+        number = known.task_number
+        prototype = known.title
     if kind == "short_answer":
         body = (lesson.question_text or "").strip()
         answer_key = lesson.correct_answer or ""
@@ -179,6 +237,7 @@ def _card_from_lesson(lesson, kind: str, theory_map: dict, module):
     return {
         "task_number": number,
         "prototype_name": prototype[:80],
+        "prototype": known,
         "short_title": short[:200],
         "body": body,
         "answer_key": answer_key,
@@ -241,6 +300,7 @@ def ensure_course_archive(course: Course) -> int:
             source_public_id=row["source_public_id"],
             defaults={
                 "task_number": row["task_number"],
+                "prototype": row.get("prototype"),
                 "prototype_name": row["prototype_name"],
                 "short_title": row["short_title"],
                 "body": row["body"],
@@ -271,11 +331,18 @@ def archive_attachments(item):
 
 
 def item_payload(item: TaskArchiveItem, *, request=None) -> dict:
+    title = item.prototype_name
+    code = ""
+    if item.prototype_id:
+        title = item.prototype.title
+        code = item.prototype.code
     data = {
         "public_id": str(item.public_id),
         "task_number": item.task_number,
-        "prototype_name": item.prototype_name,
-        "shelf_label": shelf_label(item.task_number, item.prototype_name),
+        "prototype_code": code,
+        "prototype_title": title,
+        "prototype_name": title,
+        "shelf_label": shelf_label(item.task_number, title),
         "short_title": item.short_title,
         "body": item.body,
         "kege_number": item.kege_number,
@@ -390,18 +457,8 @@ def _save_item(item):
 
 
 def create_archive_item(course: Course, payload: dict) -> TaskArchiveItem:
-    try:
-        number = int(payload.get("task_number"))
-    except (TypeError, ValueError):
-        raise TaskArchiveError("Укажите номер задания.") from None
-    if number < 1:
-        raise TaskArchiveError("Номер задания начинается с 1.")
     item = TaskArchiveItem(
         course=course,
-        task_number=number,
-        prototype_name=_clean_text(
-            payload.get("prototype_name"), "Прототип", 80
-        ),
         short_title=_clean_text(
             payload.get("short_title"), "Короткое название", 200
         ),
@@ -410,6 +467,7 @@ def create_archive_item(course: Course, payload: dict) -> TaskArchiveItem:
         kege_number=_kege_number(payload.get("kege_number")),
         solution_text=sanitize_html(str(payload.get("solution_text") or "")),
     )
+    _bind_prototype(item, payload, creating=True)
     _apply_explanation(item, payload)
     _save_item(item)
     return item
@@ -418,18 +476,7 @@ def create_archive_item(course: Course, payload: dict) -> TaskArchiveItem:
 def update_archive_item(
     item: TaskArchiveItem, payload: dict
 ) -> TaskArchiveItem:
-    if "task_number" in payload:
-        try:
-            number = int(payload.get("task_number"))
-        except (TypeError, ValueError):
-            raise TaskArchiveError("Укажите номер задания.") from None
-        if number < 1:
-            raise TaskArchiveError("Номер задания начинается с 1.")
-        item.task_number = number
-    if "prototype_name" in payload:
-        item.prototype_name = _clean_text(
-            payload.get("prototype_name"), "Прототип", 80
-        )
+    _bind_prototype(item, payload, creating=False)
     if "short_title" in payload:
         item.short_title = _clean_text(
             payload.get("short_title"), "Короткое название", 200

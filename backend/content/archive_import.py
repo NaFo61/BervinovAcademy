@@ -23,6 +23,10 @@ from fixture.content_pack import (
 )
 
 from content.attachments import is_image_attachment
+from content.ege_prototypes import (
+    ensure_ege_prototypes,
+    resolve_ege_prototype,
+)
 from content.models import LessonAttachment, TaskArchiveItem
 from content.task_archive import (
     TaskArchiveError,
@@ -38,6 +42,7 @@ _MAX_TASKS = 500
 
 
 def import_archive_file(course, path: Path, *, dry_run: bool) -> dict:
+    ensure_ege_prototypes()
     path = Path(path)
     suffix = path.suffix.lower()
     if suffix == ".json":
@@ -83,6 +88,7 @@ def _import_tree(course, root: Path, *, dry_run: bool, json_file=None) -> dict:
     preview = []
     with transaction.atomic():
         for row in rows:
+            _use_catalog_name(row)
             was_created = _upsert_row(course, file_root, row, dry_run=dry_run)
             if was_created:
                 created += 1
@@ -294,6 +300,19 @@ def _from_task(raw, index: int, pack_id: str) -> dict:
     )
 
 
+def _use_catalog_name(row: dict) -> None:
+    prototype = resolve_ege_prototype(
+        row["task_number"],
+        row.get("prototype_name") or "",
+        lesson_title=row.get("short_title") or "",
+    )
+    if prototype is None:
+        return
+    row["prototype"] = prototype
+    row["prototype_name"] = prototype.title
+    row["task_number"] = prototype.task_number
+
+
 def _row(**fields) -> dict:
     fields["prototype_name"] = (fields["prototype_name"] or "импорт")[:80]
     fields["short_title"] = fields["short_title"][:200]
@@ -405,6 +424,7 @@ def _upsert_row(course, root: Path, row: dict, *, dry_run: bool) -> bool:
 
     fields = {
         "task_number": row["task_number"],
+        "prototype": row.get("prototype"),
         "prototype_name": row["prototype_name"],
         "short_title": row["short_title"],
         "body": stored_body(row["body"]),

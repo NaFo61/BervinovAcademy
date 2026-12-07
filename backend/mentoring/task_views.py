@@ -20,8 +20,10 @@ from content.attachments import (
     validate_upload,
 )
 from content.editor_registry import user_can_edit_course
+from content.ege_prototypes import ensure_ege_prototypes
 from content.models import (
     Course,
+    EgeInformaticsPrototype,
     LessonAttachment,
     StudentTaskAssignment,
     TaskArchiveItem,
@@ -61,10 +63,30 @@ def _authorized_item(request, course_id, item_id, *, lock=False):
     denied = _guard_course(request.user, course)
     if denied:
         return None, denied
-    items = course.task_archive_items.all()
+    items = course.task_archive_items.select_related("prototype")
     if lock:
-        items = items.select_for_update()
+        items = items.select_for_update(of=("self",))
     return get_object_or_404(items, public_id=item_id), None
+
+
+class EgeInformaticsPrototypeListView(APIView):
+    """Список прототипов ЕГЭ по информатике: одно название на тип."""
+
+    permission_classes = [IsAuthenticated, IsMentorOrAdmin]
+
+    def get(self, request):
+        ensure_ege_prototypes()
+        rows = EgeInformaticsPrototype.objects.all()
+        return Response(
+            [
+                {
+                    "code": row.code,
+                    "task_number": row.task_number,
+                    "title": row.title,
+                }
+                for row in rows
+            ]
+        )
 
 
 class CourseTaskArchiveView(APIView):
@@ -79,8 +101,11 @@ class CourseTaskArchiveView(APIView):
         denied = _guard_course(request.user, course)
         if denied:
             return denied
+        ensure_ege_prototypes()
         ensure_course_archive(course)
-        items = course.task_archive_items.prefetch_related("attachments")
+        items = course.task_archive_items.select_related(
+            "prototype"
+        ).prefetch_related("attachments")
         return Response(
             [item_payload(item, request=request) for item in items]
         )

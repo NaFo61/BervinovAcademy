@@ -1171,6 +1171,42 @@ class LessonAttachment(UUIDPublicIdMixin, models.Model):
         return self.original_name or f"Attachment {self.public_id}"
 
 
+class EgeInformaticsPrototype(models.Model):
+    """Тип задания ЕГЭ по информатике. Название одно на все карточки."""
+
+    code = models.CharField(
+        max_length=8,
+        unique=True,
+        verbose_name=_("Код"),
+    )
+    task_number = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(27)],
+        verbose_name=_("Номер задания ЕГЭ"),
+    )
+    title = models.CharField(
+        max_length=80,
+        unique=True,
+        verbose_name=_("Название"),
+    )
+    aliases = models.JSONField(
+        default=list,
+        blank=True,
+        verbose_name=_("Старые подписи"),
+    )
+    sort_order = models.PositiveIntegerField(
+        default=1,
+        verbose_name=_("Порядок"),
+    )
+
+    class Meta:
+        verbose_name = _("Прототип ЕГЭ по информатике")
+        verbose_name_plural = _("Прототипы ЕГЭ по информатике")
+        ordering = ("sort_order", "code")
+
+    def __str__(self):
+        return self.title
+
+
 class TaskArchiveItem(UUIDPublicIdMixin, models.Model):
     """Карточка полки заданий: номер, прототип и короткий заголовок."""
 
@@ -1183,6 +1219,14 @@ class TaskArchiveItem(UUIDPublicIdMixin, models.Model):
     task_number = models.PositiveIntegerField(
         validators=[MinValueValidator(1)],
         verbose_name=_("Номер задания"),
+    )
+    prototype = models.ForeignKey(
+        EgeInformaticsPrototype,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="archive_items",
+        verbose_name=_("Прототип ЕГЭ"),
     )
     prototype_name = models.CharField(
         max_length=80,

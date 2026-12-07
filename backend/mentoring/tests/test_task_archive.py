@@ -10,7 +10,12 @@ import pytest
 from rest_framework.test import APIClient
 
 from communication.models import UserNotification
-from content.models import LessonShortAnswer, LessonTheory
+from content.ege_prototypes import CATALOG
+from content.models import (
+    EgeInformaticsPrototype,
+    LessonShortAnswer,
+    LessonTheory,
+)
 from content.task_archive import ensure_course_archive, shelf_label
 from education.models import Enrollment
 from users.models import User
@@ -83,13 +88,14 @@ def test_archive_lists_course_tasks_and_keeps_edits(course, graph_lessons):
     created = ensure_course_archive(course)
     assert created == 2
     assert ensure_course_archive(course) == 0
-    mirror = course.task_archive_items.get(prototype_name="зеркалка")
+    mirror = course.task_archive_items.get(prototype__code="1.2")
+    assert mirror.prototype_name == "Графы: сумма длин дорог"
     assert mirror.short_title == "Вопрос 1"
     assert mirror.body == "Сколько дорог у зеркала?"
     assert shelf_label(mirror.task_number, mirror.prototype_name) == (
-        "1 задание зеркалка"
+        "1 задание Графы: сумма длин дорог"
     )
-    plain = course.task_archive_items.get(prototype_name="Обычное задание")
+    plain = course.task_archive_items.get(prototype__code="1.1")
     assert plain.task_number == 1
     mirror.body = "Новый текст зеркалки"
     mirror.save(update_fields=["body"])
@@ -108,9 +114,10 @@ def test_assign_two_students_and_freeze_submitted_attempt(
     listed = mentor.get(archive_url)
     assert listed.status_code == 200
     mirror = next(
-        row for row in listed.json() if row["prototype_name"] == "зеркалка"
+        row for row in listed.json() if row["prototype_code"] == "1.2"
     )
-    assert mirror["shelf_label"] == "1 задание зеркалка"
+    assert mirror["shelf_label"] == "1 задание Графы: сумма длин дорог"
+    assert mirror["prototype_title"] == "Графы: сумма длин дорог"
 
     denied = _client(first).get(archive_url)
     assert denied.status_code == 403
@@ -166,7 +173,9 @@ def test_assign_two_students_and_freeze_submitted_attempt(
     )
     assert given.status_code == 200
     assert len(given.json()) == 1
-    assert given.json()[0]["shelf_label"] == "1 задание зеркалка"
+    assert given.json()[0]["shelf_label"] == (
+        "1 задание Графы: сумма длин дорог"
+    )
     assert given.json()[0]["body"] == "Текст до сдачи"
     assignment_id = given.json()[0]["public_id"]
 
@@ -344,7 +353,10 @@ def test_teacher_can_add_archive_card(course, mentor_user):
         format="json",
     )
     assert created.status_code == 201
-    assert created.json()["shelf_label"] == "1 задание зеркалка"
+    assert created.json()["prototype_code"] == "1.2"
+    assert created.json()["shelf_label"] == (
+        "1 задание Графы: сумма длин дорог"
+    )
     assert created.json()["answer_key"] == "7"
 
 
@@ -480,7 +492,8 @@ def test_import_batch_lands_in_archive_not_in_course(
     rows = mentor.get(url.replace("import/", "")).json()
     question = next(row for row in rows if row["short_title"] == "Вопрос 1")
     assert question["task_number"] == 1
-    assert question["prototype_name"] == "1.1"
+    assert question["prototype_code"] == "1.1"
+    assert question["prototype_name"] == "Графы: два номера"
     assert question["answer_key"] == "12"
     assert question["solution_text"] == "<p>12</p>"
     theory = next(row for row in rows if "Два номера" in row["short_title"])
@@ -530,3 +543,61 @@ def test_import_tasks_file_with_picture(
     picture = item["attachments"][0]
     assert picture["name"] == "graph.png"
     assert picture["url"].split("/media/", 1)[-1] in html
+    assert item["prototype_code"] == "3.1"
+    assert item["prototype_title"] == "Базы данных: сколько строк"
+
+
+@pytest.mark.django_db
+def test_variant_spellings_share_one_prototype(course, mentor_user):
+    client = _client(mentor_user)
+    url = f"/api/mentoring/courses/{course.public_id}/task-archive/"
+    catalog = client.get("/api/mentoring/ege-informatics-prototypes/")
+    assert catalog.status_code == 200
+    rows = catalog.json()
+    assert len(rows) == len(CATALOG)
+    assert len({row["title"] for row in rows}) == len(rows)
+    assert len({row["code"] for row in rows}) == len(rows)
+
+    codes = []
+    for name in ("1.1", "два номера", "Графы: два номера", "граф"):
+        created = client.post(
+            url,
+            {
+                "task_number": 1,
+                "prototype_name": name,
+                "short_title": name,
+                "body": "Условие",
+                "answer_key": "1",
+            },
+            format="json",
+        )
+        assert created.status_code == 201, created.json()
+        codes.append(created.json()["prototype_code"])
+        assert created.json()["prototype_title"] == "Графы: два номера"
+    assert codes == ["1.1", "1.1", "1.1", "1.1"]
+
+    roads = client.post(
+        url,
+        {
+            "task_number": 1,
+            "prototype_name": "сумма длин",
+            "short_title": "Дороги",
+            "body": "Условие",
+            "answer_key": "2",
+        },
+        format="json",
+    )
+    codes_fano = client.post(
+        url,
+        {
+            "task_number": 4,
+            "prototype_name": "сумма длин",
+            "short_title": "Коды",
+            "body": "Условие",
+            "answer_key": "3",
+        },
+        format="json",
+    )
+    assert roads.json()["prototype_code"] == "1.2"
+    assert codes_fano.json()["prototype_code"] == "4.1"
+    assert EgeInformaticsPrototype.objects.count() == len(CATALOG)
