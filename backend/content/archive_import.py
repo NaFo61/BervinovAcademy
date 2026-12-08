@@ -38,6 +38,9 @@ from content.theory_blocks import blocks_from_html
 
 _UNIT = re.compile(r"^(\d+)\.(\d+)\s*(.*)$", re.DOTALL)
 _THEORY_PREFIX = re.compile(r"^Теория\.?\s*", re.IGNORECASE)
+_DOT_CODE = re.compile(r"(?<!\d)(\d{1,2}\.\d{1,2})(?!\d)")
+_PLAIN_CODE = re.compile(r"^\d{1,2}(?:\.\d{1,2})?$")
+_GENERIC_PROTO = frozenset({"", "импорт", "задание"})
 _MAX_TASKS = 500
 
 
@@ -234,9 +237,11 @@ def _from_pack_lesson(lesson: dict, index: int, pack_id: str) -> dict:
         number = _positive_number(lesson.get("task_number"), title)
     if str(lesson.get("prototype_name") or "").strip():
         prototype = str(lesson["prototype_name"]).strip()
+    proto_code = _guess_prototype_code(number, lesson)
     key = _hash_key(pack_id, title)
     return _row(
         task_number=number,
+        prototype_code=proto_code,
         prototype_name=prototype,
         short_title=short or title,
         body=body,
@@ -264,6 +269,7 @@ def _from_task(raw, index: int, pack_id: str) -> dict:
         number = guessed
     if str(raw.get("prototype_name") or "").strip():
         prototype = str(raw["prototype_name"]).strip()
+    proto_code = _guess_prototype_code(number, raw)
     if raw.get("short_title"):
         short = title
     body = str(raw.get("body") or raw.get("question_text") or "")
@@ -286,6 +292,7 @@ def _from_task(raw, index: int, pack_id: str) -> dict:
         images.insert(0, single.strip())
     return _row(
         task_number=number,
+        prototype_code=proto_code,
         prototype_name=prototype,
         short_title=short or title,
         body=body,
@@ -305,17 +312,61 @@ def _use_catalog_name(row: dict) -> None:
         row["task_number"],
         row.get("prototype_name") or "",
         lesson_title=row.get("short_title") or "",
+        prototype_code=row.get("prototype_code") or "",
+        fallback=False,
     )
     if prototype is None:
+        name = str(row.get("prototype_name") or "").strip()
+        code = str(row.get("prototype_code") or "").strip()
+        if name.casefold() in _GENERIC_PROTO and code:
+            row["prototype_name"] = code[:80]
         return
     row["prototype"] = prototype
     row["prototype_name"] = prototype.title
     row["task_number"] = prototype.task_number
 
 
+def _guess_prototype_code(task_number, raw: dict) -> str:
+    """Код из JSON, ключа импорта или имени файла, без угадывания типа."""
+    explicit = str(raw.get("prototype_code") or "").strip()
+    if _PLAIN_CODE.fullmatch(explicit):
+        return explicit
+    blobs = [
+        raw.get("import_key"),
+        raw.get("short_title"),
+        raw.get("title"),
+        raw.get("image"),
+        " ".join(str(name) for name in (raw.get("images") or [])),
+    ]
+    for blob in blobs:
+        code = _code_in_text(task_number, blob)
+        if code:
+            return code
+    return explicit
+
+
+def _code_in_text(task_number, text) -> str:
+    blob = str(text or "")
+    dotted = _DOT_CODE.search(blob)
+    if dotted:
+        return dotted.group(1)
+    try:
+        number = int(task_number)
+    except (TypeError, ValueError):
+        return ""
+    dashed = re.search(
+        rf"(?:^|[^\d]){number}-(\d{{1,2}})(?:[^\d]|$)",
+        blob,
+    )
+    if dashed:
+        return f"{number}.{dashed.group(1)}"
+    return ""
+
+
 def _row(**fields) -> dict:
     fields["prototype_name"] = (fields["prototype_name"] or "импорт")[:80]
     fields["short_title"] = fields["short_title"][:200]
+    fields["prototype_code"] = str(fields.get("prototype_code") or "").strip()
     return fields
 
 

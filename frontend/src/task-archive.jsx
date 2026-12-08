@@ -319,6 +319,164 @@ function prototypesFor(catalog, taskNumber) {
   return (catalog || []).filter((row) => row.task_number === Number(taskNumber));
 }
 
+const EGE_NUMBERS = Array.from({ length: 27 }, (_, index) => index + 1);
+
+function PrototypeBook({ catalog, onChanged }) {
+  const [number, setNumber] = React.useState(1);
+  const [draft, setDraft] = React.useState('');
+  const [editing, setEditing] = React.useState('');
+  const [editTitle, setEditTitle] = React.useState('');
+  const [error, setError] = React.useState('');
+  const [busy, setBusy] = React.useState('');
+  const rows = prototypesFor(catalog, number);
+
+  const reload = async () => {
+    const data = await window.fetchApiJson('/api/mentoring/ege-informatics-prototypes/', { auth: true });
+    onChanged(data || []);
+  };
+
+  const run = async (key, work) => {
+    if (busy) return;
+    setBusy(key);
+    setError('');
+    try {
+      await work();
+      await reload();
+    } catch (err) {
+      setError(err.message || 'Не удалось сохранить прототип');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const addRow = () => {
+    const title = draft.trim();
+    if (!title) {
+      setError('Напишите название прототипа.');
+      return;
+    }
+    run('add', async () => {
+      await window.fetchApiJson('/api/mentoring/ege-informatics-prototypes/', {
+        method: 'POST',
+        auth: true,
+        body: { task_number: number, title },
+      });
+      setDraft('');
+    });
+  };
+
+  const saveTitle = (code) => {
+    const title = editTitle.trim();
+    if (!title) {
+      setError('Напишите название прототипа.');
+      return;
+    }
+    run(code, async () => {
+      await window.fetchApiJson(
+        `/api/mentoring/ege-informatics-prototypes/${encodeURIComponent(code)}/`,
+        { method: 'PATCH', auth: true, body: { title } },
+      );
+      setEditing('');
+    });
+  };
+
+  const moveRow = (code, move) => run(`${code}-${move}`, () => window.fetchApiJson(
+    `/api/mentoring/ege-informatics-prototypes/${encodeURIComponent(code)}/`,
+    { method: 'PATCH', auth: true, body: { move } },
+  ));
+
+  const removeRow = (code) => run(`del-${code}`, () => window.fetchApiJson(
+    `/api/mentoring/ege-informatics-prototypes/${encodeURIComponent(code)}/`,
+    { method: 'DELETE', auth: true },
+  ));
+
+  return (
+    <div className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-black/[0.06]" data-screen-label="EGE prototypes">
+      <div>
+        <h3 className="text-base font-extrabold tracking-tight">Прототипы по номерам ЕГЭ</h3>
+        <p className="mt-1 text-sm text-ink/55">
+          Здесь видно, на какие типы делится каждое задание. Можно переименовать, добавить
+          или поменять местами. Править код не нужно.
+        </p>
+      </div>
+      <div className="max-w-sm">
+        <ArchivePicker label="Номер задания" value={number}
+          options={EGE_NUMBERS.map((value) => ({ value, label: `Задание ${value}` }))}
+          onChange={(next) => { setNumber(next); setEditing(''); setDraft(''); setError(''); }} />
+      </div>
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {rows.length === 0 ? (
+        <p className="text-sm text-ink/60">У этого номера пока нет прототипов. Добавьте первый.</p>
+      ) : (
+        <ol className="divide-y divide-black/[0.06] rounded-xl ring-1 ring-black/[0.06]">
+          {rows.map((row, index) => (
+            <li key={row.code} className="flex flex-wrap items-center gap-2 px-3 py-2.5">
+              <span className="w-6 text-xs font-semibold text-ink/45">{index + 1}</span>
+              {editing === row.code ? (
+                <form className="flex min-w-0 flex-1 flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); saveTitle(row.code); }}>
+                  <input value={editTitle} onChange={(event) => setEditTitle(event.target.value)}
+                    aria-label="Новое название прототипа"
+                    className="min-w-[12rem] flex-1 h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+                  <button type="submit" disabled={!!busy}
+                    className="h-10 px-3 rounded-xl bg-violet-600 text-white text-sm font-semibold disabled:opacity-50">
+                    Сохранить
+                  </button>
+                  <button type="button" onClick={() => setEditing('')}
+                    className="h-10 px-3 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm font-semibold">
+                    Отмена
+                  </button>
+                </form>
+              ) : (
+                <>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-ink">{row.title}</p>
+                    {row.card_count > 0 && (
+                      <p className="text-xs text-ink/50">В архиве: {row.card_count}</p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button type="button" disabled={!!busy || index === 0}
+                      onClick={() => moveRow(row.code, 'up')}
+                      className="h-9 px-2.5 rounded-lg bg-white ring-1 ring-black/[0.06] text-xs font-semibold disabled:opacity-40">
+                      Выше
+                    </button>
+                    <button type="button" disabled={!!busy || index === rows.length - 1}
+                      onClick={() => moveRow(row.code, 'down')}
+                      className="h-9 px-2.5 rounded-lg bg-white ring-1 ring-black/[0.06] text-xs font-semibold disabled:opacity-40">
+                      Ниже
+                    </button>
+                    <button type="button" disabled={!!busy}
+                      onClick={() => { setEditing(row.code); setEditTitle(row.title); setError(''); }}
+                      className="h-9 px-2.5 rounded-lg bg-white ring-1 ring-black/[0.06] text-xs font-semibold text-violet-700">
+                      Переименовать
+                    </button>
+                    <button type="button" disabled={!!busy || row.card_count > 0}
+                      onClick={() => removeRow(row.code)}
+                      className="h-9 px-2.5 rounded-lg bg-white ring-1 ring-black/[0.06] text-xs font-semibold text-red-700 disabled:opacity-40"
+                      title={row.card_count > 0 ? 'Сначала уберите задания с полки' : 'Удалить прототип'}>
+                      Удалить
+                    </button>
+                  </div>
+                </>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+      <form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); addRow(); }}>
+        <input value={draft} onChange={(event) => setDraft(event.target.value)}
+          placeholder="Например, Маска и кратность"
+          aria-label="Название нового прототипа"
+          className="min-w-[12rem] flex-1 h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+        <button type="submit" disabled={!!busy}
+          className="h-10 px-4 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm font-semibold text-violet-700 disabled:opacity-50">
+          {busy === 'add' ? 'Добавляю…' : 'Добавить прототип'}
+        </button>
+      </form>
+    </div>
+  );
+}
+
 function withPrototype(draft, catalog, taskNumber) {
   const options = prototypesFor(catalog, taskNumber);
   const keep = options.some((row) => row.code === draft.prototype_code);
@@ -1037,6 +1195,7 @@ function TaskArchiveShelf({ courseId, onAssign }) {
       </div>
       {exportError && <p role="alert" className="text-sm text-red-600">{exportError}</p>}
       {clearError && <p role="alert" className="text-sm text-red-600">{clearError}</p>}
+      <PrototypeBook catalog={catalog} onChanged={setCatalog} />
       <ArchiveImportPanel courseId={courseId} onImported={() => load({ silent: true })} />
       {adding && <NewArchiveCard courseId={courseId} number={number} prototype={prototype} catalog={catalog}
         onCancel={() => setAdding(false)} onCreated={(saved) => {

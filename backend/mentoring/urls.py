@@ -22,6 +22,7 @@ from .task_views import (
     CourseTaskArchiveItemView,
     CourseTaskArchiveView,
     CourseTaskAssignView,
+    EgeInformaticsPrototypeDetailView,
     EgeInformaticsPrototypeListView,
     GivenTaskDetailView,
     GivenTaskSubmitView,
@@ -70,6 +71,11 @@ urlpatterns = [
         "mentoring/ege-informatics-prototypes/",
         EgeInformaticsPrototypeListView.as_view(),
         name="ege-informatics-prototypes",
+    ),
+    path(
+        "mentoring/ege-informatics-prototypes/<str:code>/",
+        EgeInformaticsPrototypeDetailView.as_view(),
+        name="ege-informatics-prototype",
     ),
     path(
         "mentoring/courses/<uuid:course_public_id>/task-archive/",

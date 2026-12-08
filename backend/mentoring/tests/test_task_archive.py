@@ -516,7 +516,7 @@ def test_import_tasks_file_with_picture(
             {
                 "import_key": "roads",
                 "task_number": 3,
-                "prototype_name": "граф",
+                "prototype_name": "сколько строк",
                 "short_title": "Дороги",
                 "body": "<p>Условие</p>",
                 "answer_key": "8",
@@ -549,6 +549,197 @@ def test_import_tasks_file_with_picture(
     assert picture["url"].split("/media/", 1)[-1] in html
     assert item["prototype_code"] == "3.1"
     assert item["prototype_title"] == "Базы данных: сколько строк"
+
+
+def _practice_zip(tmp_path, rows):
+    archive = tmp_path / "practice.zip"
+    tasks = []
+    for index, row in enumerate(rows, start=1):
+        card = {
+            "import_key": row.get("import_key") or f"card-{index:02d}",
+            "task_number": row["task_number"],
+            "short_title": row["short_title"],
+            "body": row.get("body") or f"<p>{row['short_title']}</p>",
+            "answer_key": row.get("answer_key") or "1",
+            "solution_text": "",
+            "explanation_html": "",
+            "images": [],
+            "order_index": index,
+        }
+        if "prototype_code" in row:
+            card["prototype_code"] = row["prototype_code"]
+        if "prototype_name" in row:
+            card["prototype_name"] = row["prototype_name"]
+        tasks.append(card)
+    with zipfile.ZipFile(archive, "w") as bundle:
+        bundle.writestr("tasks.json", json.dumps({"tasks": tasks}))
+    return archive
+
+
+@pytest.mark.django_db
+def test_import_keeps_zip_prototypes_apart(
+    course, mentor_user, settings, tmp_path
+):
+    settings.MEDIA_ROOT = tmp_path
+    archive = _practice_zip(
+        tmp_path,
+        [
+            {
+                "import_key": "ege-authored-202612-1-1-01",
+                "task_number": 1,
+                "prototype_code": "1.1",
+                "prototype_name": "Обычное задание",
+                "short_title": "Практика 01. Номера пунктов",
+            },
+            {
+                "import_key": "ege-authored-202612-1-2-01",
+                "task_number": 1,
+                "prototype_code": "1.2",
+                "prototype_name": "Зеркальное задание",
+                "short_title": "Практика 01. Длина между пунктами",
+            },
+            {
+                "import_key": "ege-authored-202612-1-3-01",
+                "task_number": 1,
+                "prototype_code": "1.3",
+                "prototype_name": "Сумма длин дорог",
+                "short_title": "Практика 01. Две дороги",
+            },
+            {
+                "import_key": "ege-authored-202612-1-4-01",
+                "task_number": 1,
+                "prototype_code": "1.4",
+                "prototype_name": "Сравнение сумм",
+                "short_title": "Практика 01. Длина после сравнения",
+            },
+            {
+                "import_key": "ege-authored-202612-2-1-01",
+                "task_number": 2,
+                "prototype_code": "2.1",
+                "prototype_name": "Одинаковые значения F",
+                "short_title": "Практика 01. Порядок столбцов",
+            },
+            {
+                "import_key": "ege-authored-202612-2-2-01",
+                "task_number": 2,
+                "prototype_code": "2.2",
+                "prototype_name": "Разные значения F",
+                "short_title": "Практика 02. Порядок столбцов",
+            },
+            {
+                "import_key": "ege-authored-202612-2-3-01",
+                "task_number": 2,
+                "prototype_code": "2.3",
+                "prototype_name": "Две функции",
+                "short_title": "Практика 03. Порядок столбцов",
+            },
+            {
+                "import_key": "ege-authored-202612-4-1-01",
+                "task_number": 4,
+                "prototype_code": "4.1",
+                "prototype_name": "Кратчайшее кодовое слово",
+                "short_title": "Практика 01. Кратчайшее кодовое слово",
+            },
+            {
+                "import_key": "ege-authored-202612-4-2-01",
+                "task_number": 4,
+                "prototype_code": "4.2",
+                "prototype_name": "Минимальная сумма длин кодов",
+                "short_title": "Практика 01. Минимальная сумма длин кодов",
+            },
+            {
+                "import_key": "ege-authored-202612-25-1-01",
+                "task_number": 25,
+                "prototype_code": "25.1",
+                "prototype_name": "Маска и кратность",
+                "short_title": "Практика 01. Маска и кратность",
+            },
+            {
+                "import_key": "ege-authored-202612-25-7-01",
+                "task_number": 25,
+                "prototype_code": "25.7",
+                "prototype_name": "Сумма со степенью",
+                "short_title": "Практика 01. Сумма со степенью",
+            },
+        ],
+    )
+    mentor = _client(mentor_user)
+    url = f"/api/mentoring/courses/{course.public_id}/task-archive/import/"
+    uploaded = mentor.post(
+        url,
+        {"archive": SimpleUploadedFile("practice.zip", archive.read_bytes())},
+        format="multipart",
+    )
+    assert uploaded.status_code == 200, uploaded.json()
+    assert uploaded.json()["created"] == 11
+    rows = mentor.get(url.replace("import/", "")).json()
+
+    def groups(number):
+        keys = []
+        for item in rows:
+            if item["task_number"] != number:
+                continue
+            key = item["prototype_code"] or item["prototype_name"]
+            if key not in keys:
+                keys.append(key)
+        return keys
+
+    one = groups(1)
+    assert len(one) == 4
+    assert "1.1" in one
+    assert "1.2" in one
+    assert "1.4" in one
+    assert "Сумма длин дорог" in one
+    assert set(groups(2)) == {"2.1", "2.2", "2.3"}
+    assert set(groups(4)) == {
+        "Кратчайшее кодовое слово",
+        "Минимальная сумма длин кодов",
+    }
+    assert set(groups(25)) == {"25.1", "25.7"}
+    assert all(item["prototype_code"] != "25" for item in rows)
+    assert all(
+        item["prototype_title"] != "Маска числа"
+        for item in rows
+        if item["task_number"] == 25
+    )
+    assert all(
+        item["prototype_title"] != "Таблица истинности"
+        for item in rows
+        if item["task_number"] == 2
+    )
+
+
+@pytest.mark.django_db
+def test_import_guesses_prototype_from_import_key(
+    course, mentor_user, settings, tmp_path
+):
+    settings.MEDIA_ROOT = tmp_path
+    archive = _practice_zip(
+        tmp_path,
+        [
+            {
+                "import_key": "ege-authored-202612-25-3-01",
+                "task_number": 25,
+                "short_title": "Практика 01. Делители",
+            },
+            {
+                "import_key": "ege-authored-202612-25-4-01",
+                "task_number": 25,
+                "short_title": "Практика 02. Количество",
+            },
+        ],
+    )
+    mentor = _client(mentor_user)
+    url = f"/api/mentoring/courses/{course.public_id}/task-archive/import/"
+    uploaded = mentor.post(
+        url,
+        {"archive": SimpleUploadedFile("keys.zip", archive.read_bytes())},
+        format="multipart",
+    )
+    assert uploaded.status_code == 200, uploaded.json()
+    rows = mentor.get(url.replace("import/", "")).json()
+    names = {item["prototype_name"] for item in rows}
+    assert names == {"25.3", "25.4"}
 
 
 @pytest.mark.django_db
@@ -937,3 +1128,101 @@ def test_archive_pages_filter_ege_groups(course, mentor_user):
 
     bad_size = mentor.get(url, {"page": 1, "page_size": 200, "ege_group": "1"})
     assert bad_size.json()["page_size"] == DEFAULT_ARCHIVE_PAGE_SIZE
+
+
+@pytest.mark.django_db
+def test_mentor_edits_prototype_list_without_python(mentor_user, student_user):
+    mentor = _client(mentor_user)
+    learner = _client(student_user)
+    url = "/api/mentoring/ege-informatics-prototypes/"
+    listed = mentor.get(url)
+    assert listed.status_code == 200
+    start = [row for row in listed.json() if row["task_number"] == 25]
+    assert any(row["title"] == "Маска и кратность" for row in start)
+
+    denied = learner.post(
+        url, {"task_number": 25, "title": "Секрет"}, format="json"
+    )
+    assert denied.status_code == 403
+
+    created = mentor.post(
+        url, {"task_number": 25, "title": "Свой тип 25"}, format="json"
+    )
+    assert created.status_code == 201, created.json()
+    code = created.json()["code"]
+    assert code.startswith("25.")
+    assert created.json()["title"] == "Свой тип 25"
+
+    renamed = mentor.patch(
+        f"{url}{code}/", {"title": "Свой тип 25б"}, format="json"
+    )
+    assert renamed.status_code == 200, renamed.json()
+    assert renamed.json()["title"] == "Свой тип 25б"
+
+    first = start[0]["code"]
+    moved = mentor.patch(f"{url}{code}/", {"move": "up"}, format="json")
+    assert moved.status_code == 200
+    after = [
+        row["code"]
+        for row in mentor.get(url).json()
+        if row["task_number"] == 25
+    ]
+    assert code in after
+    assert after.index(code) < len(after) - 1 or after[-1] == code
+    assert first in after
+
+    deleted = mentor.delete(f"{url}{code}/")
+    assert deleted.status_code == 200
+    left = {row["code"] for row in mentor.get(url).json()}
+    assert code not in left
+
+
+@pytest.mark.django_db
+def test_cannot_delete_prototype_with_archive_cards(course, mentor_user):
+    mentor = _client(mentor_user)
+    base = f"/api/mentoring/courses/{course.public_id}/task-archive/"
+    card = _add_archive_card(
+        mentor, base, short_title="Зеркало", prototype_name="зеркалка"
+    )
+    blocked = mentor.delete(
+        f"/api/mentoring/ege-informatics-prototypes/{card['prototype_code']}/"
+    )
+    assert blocked.status_code == 400
+    assert "архиве" in blocked.json()["detail"]
+
+
+@pytest.mark.django_db
+def test_imported_name_follows_mentor_rename(
+    course, mentor_user, settings, tmp_path
+):
+    settings.MEDIA_ROOT = tmp_path
+    mentor = _client(mentor_user)
+    proto_url = "/api/mentoring/ege-informatics-prototypes/"
+    created = mentor.post(
+        proto_url,
+        {"task_number": 26, "title": "Коробки на складе"},
+        format="json",
+    )
+    assert created.status_code == 201, created.json()
+    archive = _practice_zip(
+        tmp_path,
+        [
+            {
+                "import_key": "box-01",
+                "task_number": 26,
+                "prototype_name": "Коробки на складе",
+                "short_title": "Практика 01. Коробки",
+            }
+        ],
+    )
+    uploaded = mentor.post(
+        f"/api/mentoring/courses/{course.public_id}/task-archive/import/",
+        {"archive": SimpleUploadedFile("boxes.zip", archive.read_bytes())},
+        format="multipart",
+    )
+    assert uploaded.status_code == 200, uploaded.json()
+    item = mentor.get(
+        f"/api/mentoring/courses/{course.public_id}/task-archive/"
+    ).json()[0]
+    assert item["prototype_code"] == created.json()["code"]
+    assert item["prototype_title"] == "Коробки на складе"

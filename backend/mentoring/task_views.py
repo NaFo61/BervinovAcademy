@@ -7,7 +7,7 @@ import tempfile
 from django.core.exceptions import ValidationError
 from django.core.paginator import EmptyPage, Paginator
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
@@ -25,7 +25,14 @@ from content.attachments import (
     validate_upload,
 )
 from content.editor_registry import user_can_edit_course
-from content.ege_prototypes import ensure_ege_prototypes
+from content.ege_prototypes import (
+    create_ege_prototype,
+    delete_ege_prototype,
+    ensure_ege_prototypes,
+    move_ege_prototype,
+    rename_ege_prototype,
+    serialize_ege_prototype,
+)
 from content.models import (
     Course,
     EgeInformaticsPrototype,
@@ -118,24 +125,59 @@ def _filter_archive_prototype(queryset, prototype: str):
     )
 
 
+def _prototype_row(row) -> dict:
+    count = getattr(row, "card_count", None)
+    return serialize_ege_prototype(row, card_count=count)
+
+
 class EgeInformaticsPrototypeListView(APIView):
-    """Список прототипов ЕГЭ по информатике: одно название на тип."""
+    """Список прототипов ЕГЭ. Ментор правит названия сам, без кода."""
 
     permission_classes = [IsAuthenticated, IsMentorOrAdmin]
 
     def get(self, request):
         ensure_ege_prototypes()
-        rows = EgeInformaticsPrototype.objects.all()
-        return Response(
-            [
-                {
-                    "code": row.code,
-                    "task_number": row.task_number,
-                    "title": row.title,
-                }
-                for row in rows
-            ]
+        rows = EgeInformaticsPrototype.objects.annotate(
+            card_count=Count("archive_items")
         )
+        return Response([_prototype_row(row) for row in rows])
+
+    def post(self, request):
+        try:
+            row = create_ege_prototype(
+                request.data.get("task_number"),
+                request.data.get("title"),
+            )
+        except TaskArchiveError as exc:
+            return Response({"detail": exc.message}, status=exc.status)
+        return Response(_prototype_row(row), status=201)
+
+
+class EgeInformaticsPrototypeDetailView(APIView):
+    """Переименовать, сдвинуть или убрать один прототип."""
+
+    permission_classes = [IsAuthenticated, IsMentorOrAdmin]
+
+    def patch(self, request, code):
+        try:
+            if "title" in request.data:
+                row = rename_ege_prototype(code, request.data.get("title"))
+            elif str(request.data.get("move") or "") in ("up", "down"):
+                row = move_ege_prototype(code, request.data.get("move"))
+            else:
+                raise TaskArchiveError(
+                    "Укажите новое название или сдвиг вверх/вниз."
+                )
+        except TaskArchiveError as exc:
+            return Response({"detail": exc.message}, status=exc.status)
+        return Response(_prototype_row(row))
+
+    def delete(self, request, code):
+        try:
+            delete_ege_prototype(code)
+        except TaskArchiveError as exc:
+            return Response({"detail": exc.message}, status=exc.status)
+        return Response({"ok": True})
 
 
 class CourseTaskArchiveView(APIView):
