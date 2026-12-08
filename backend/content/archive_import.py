@@ -446,6 +446,7 @@ def _upsert_row(course, root: Path, row: dict, *, dry_run: bool) -> bool:
     else:
         for key, value in fields.items():
             setattr(existing, key, value)
+        existing.removed_at = None
         existing.save()
         item = existing
         created = False

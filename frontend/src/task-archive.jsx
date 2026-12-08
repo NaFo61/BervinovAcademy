@@ -873,6 +873,9 @@ function TaskArchiveShelf({ courseId, onAssign }) {
   const [error, setError] = React.useState('');
   const [exporting, setExporting] = React.useState('');
   const [exportError, setExportError] = React.useState('');
+  const [clearing, setClearing] = React.useState('');
+  const [clearError, setClearError] = React.useState('');
+  const [clearAsk, setClearAsk] = React.useState(null);
 
   const load = React.useCallback(async (options) => {
     const silent = Boolean(options && options.silent);
@@ -924,6 +927,27 @@ function TaskArchiveShelf({ courseId, onAssign }) {
       setExportError(err.message || 'Не удалось выгрузить архив');
     } finally {
       setExporting('');
+    }
+  };
+
+  const clearArchive = async (scope) => {
+    if (clearing) return;
+    setClearing(scope);
+    setClearError('');
+    try {
+      const body = { confirm: true };
+      if (scope !== 'all') body.prototype_code = scope;
+      await window.fetchApiJson(
+        `/api/mentoring/courses/${encodeURIComponent(courseId)}/task-archive/clear/`,
+        { method: 'POST', auth: true, body },
+      );
+      setClearAsk(null);
+      await load({ silent: true });
+    } catch (err) {
+      setClearAsk(null);
+      setClearError(err.message || 'Не удалось удалить');
+    } finally {
+      setClearing('');
     }
   };
 
@@ -993,6 +1017,18 @@ function TaskArchiveShelf({ courseId, onAssign }) {
               {exporting === 'all' ? 'Готовлю…' : 'Выгрузить всё'}
             </button>
           )}
+          {items.length > 0 && (
+            <button type="button" disabled={!!clearing}
+              onClick={() => setClearAsk({
+                scope: 'all',
+                title: 'Удалить весь архив?',
+                body: `С полки пропадёт ${items.length} заданий. Уроки в курсе останутся. Вернуть нельзя.`,
+                confirmLabel: 'Удалить всё',
+              })}
+              className="h-10 px-4 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm font-semibold text-red-700 disabled:opacity-50">
+              {clearing === 'all' ? 'Удаляю…' : 'Удалить весь архив'}
+            </button>
+          )}
           <button type="button" onClick={() => setAdding(true)} disabled={adding}
             className="h-10 px-4 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm font-semibold text-violet-700 disabled:opacity-50">
             Добавить задание
@@ -1000,6 +1036,7 @@ function TaskArchiveShelf({ courseId, onAssign }) {
         </div>
       </div>
       {exportError && <p role="alert" className="text-sm text-red-600">{exportError}</p>}
+      {clearError && <p role="alert" className="text-sm text-red-600">{clearError}</p>}
       <ArchiveImportPanel courseId={courseId} onImported={() => load({ silent: true })} />
       {adding && <NewArchiveCard courseId={courseId} number={number} prototype={prototype} catalog={catalog}
         onCancel={() => setAdding(false)} onCreated={(saved) => {
@@ -1023,6 +1060,18 @@ function TaskArchiveShelf({ courseId, onAssign }) {
               options={prototypes.map((value) => ({ value, label: labelOf(value) }))}
               onChange={(next) => { setSelection({ number, prototype: next }); setNewCardId(''); }} />
           </div>
+          {visible.length > 0 && prototype && (
+            <button type="button" disabled={!!clearing}
+              onClick={() => setClearAsk({
+                scope: prototype,
+                title: 'Удалить задания прототипа?',
+                body: `Пропадёт ${visible.length} заданий «${labelOf(prototype)}». Уроки в курсе останутся. Вернуть нельзя.`,
+                confirmLabel: 'Удалить',
+              })}
+              className="h-10 px-4 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm font-semibold text-red-700 disabled:opacity-50">
+              {clearing && clearing !== 'all' ? 'Удаляю…' : 'Удалить этот прототип'}
+            </button>
+          )}
           <details onToggle={(event) => { if (!event.currentTarget.open) setQuery(''); }}>
             <summary className="w-fit cursor-pointer text-sm font-medium text-violet-700">Поиск заданий</summary>
             <input type="search" aria-label="Поиск заданий" value={query}
@@ -1046,6 +1095,17 @@ function TaskArchiveShelf({ courseId, onAssign }) {
           ))}
         </ol>
       ) : <p className="text-sm text-ink/60">{search ? 'Задания не найдены.' : 'В архиве пока нет заданий.'}</p>}
+      {window.ConfirmDialog && (
+        <window.ConfirmDialog
+          open={!!clearAsk}
+          title={clearAsk?.title || ''}
+          body={clearAsk?.body || ''}
+          confirmLabel={clearAsk?.confirmLabel || 'Удалить'}
+          danger
+          onCancel={() => { if (!clearing) setClearAsk(null); }}
+          onConfirm={() => { if (clearAsk && !clearing) clearArchive(clearAsk.scope); }}
+        />
+      )}
     </section>
   );
 }

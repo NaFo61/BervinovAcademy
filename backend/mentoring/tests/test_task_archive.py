@@ -768,3 +768,101 @@ def test_reimport_keeps_short_answer_link(
         format="json",
     )
     assert linked.status_code in (200, 201), linked.json()
+
+
+def _add_archive_card(mentor, url, **fields):
+    payload = {
+        "task_number": 1,
+        "prototype_name": "зеркалка",
+        "short_title": "Карточка",
+        "body": "Условие",
+        "answer_key": "7",
+        **fields,
+    }
+    created = mentor.post(url, payload, format="json")
+    assert created.status_code == 201, created.json()
+    return created.json()
+
+
+@pytest.mark.django_db
+def test_clear_archive_needs_confirm_and_hides_cards(
+    course, module, mentor_user, student_user, graph_lessons
+):
+    mentor = _client(mentor_user)
+    learner = _client(student_user)
+    base = f"/api/mentoring/courses/{course.public_id}/task-archive/"
+    listed = mentor.get(base)
+    assert listed.status_code == 200
+    assert len(listed.json()) == 2
+    mirror = next(
+        row for row in listed.json() if row["prototype_code"] == "1.2"
+    )
+    linked = mentor.post(
+        f"{base}{mirror['public_id']}/",
+        {"module": module.public_id},
+        format="json",
+    )
+    assert linked.status_code in (200, 201)
+
+    denied = learner.post(base + "clear/", {"confirm": True}, format="json")
+    assert denied.status_code == 403
+    missing = mentor.post(base + "clear/", {}, format="json")
+    assert missing.status_code == 400
+    assert "Подтвердите" in missing.json()["detail"]
+
+    cleared = mentor.post(
+        base + "clear/",
+        {"confirm": True, "prototype_code": "1.2"},
+        format="json",
+    )
+    assert cleared.status_code == 200, cleared.json()
+    assert cleared.json()["deleted"] == 1
+    left = mentor.get(base).json()
+    assert [row["prototype_code"] for row in left] == ["1.1"]
+    assert LessonShortAnswer.objects.filter(
+        public_id=linked.json()["public_id"]
+    ).exists()
+
+    emptied = mentor.post(base + "clear/", {"confirm": True}, format="json")
+    assert emptied.status_code == 200
+    assert emptied.json()["deleted"] == 1
+    assert mentor.get(base).json() == []
+    again = mentor.post(base + "clear/", {"confirm": True}, format="json")
+    assert again.status_code == 400
+    assert LessonShortAnswer.objects.filter(module=module).count() >= 2
+
+
+@pytest.mark.django_db
+def test_clear_prototype_keeps_other_cards_and_import_restores(
+    course, mentor_user
+):
+    mentor = _client(mentor_user)
+    base = f"/api/mentoring/courses/{course.public_id}/task-archive/"
+    mirror = _add_archive_card(
+        mentor, base, short_title="Зеркало", prototype_name="зеркалка"
+    )
+    _add_archive_card(
+        mentor,
+        base,
+        task_number=1,
+        prototype_code="1.1",
+        short_title="Обычное",
+    )
+    cleared = mentor.post(
+        base + "clear/",
+        {"confirm": True, "prototype_code": mirror["prototype_code"]},
+        format="json",
+    )
+    assert cleared.status_code == 200
+    assert cleared.json()["deleted"] == 1
+    left = mentor.get(base).json()
+    assert [row["short_title"] for row in left] == ["Обычное"]
+
+    emptied = mentor.post(base + "clear/", {"confirm": True}, format="json")
+    assert emptied.status_code == 200
+    assert mentor.get(base).json() == []
+    restored = _add_archive_card(
+        mentor, base, short_title="Новая", prototype_name="зеркалка"
+    )
+    assert restored["short_title"] == "Новая"
+    assert len(mentor.get(base).json()) == 1

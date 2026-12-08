@@ -456,6 +456,33 @@ def _save_item(item):
         raise
 
 
+def live_archive_items(course: Course):
+    return course.task_archive_items.filter(removed_at__isnull=True)
+
+
+def hide_archive_items(qs) -> int:
+    """Убрать карточки с полки. Уроки курса и выданное ДЗ не трогаем."""
+    live = qs.filter(removed_at__isnull=True)
+    count = live.count()
+    if count:
+        live.update(removed_at=timezone.now())
+    return count
+
+
+def archive_items_for_prototype(course: Course, prototype_code: str):
+    code = str(prototype_code or "").strip()
+    if not code:
+        raise TaskArchiveError("Выберите прототип.")
+    qs = live_archive_items(course)
+    matched = qs.filter(prototype__code=code)
+    if matched.exists():
+        return matched
+    matched = qs.filter(prototype_name=code)
+    if not matched.exists():
+        raise TaskArchiveError("Нет заданий этого прототипа.")
+    return matched
+
+
 def create_archive_item(course: Course, payload: dict) -> TaskArchiveItem:
     item = TaskArchiveItem(
         course=course,

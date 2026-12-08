@@ -33,12 +33,15 @@ from content.models import (
 )
 from content.task_archive import (
     TaskArchiveError,
+    archive_items_for_prototype,
     assign_item,
     assignment_payload,
     create_archive_item,
     ensure_course_archive,
+    hide_archive_items,
     item_payload,
     link_archive_item,
+    live_archive_items,
     submit_assignment,
     update_archive_item,
 )
@@ -66,7 +69,7 @@ def _authorized_item(request, course_id, item_id, *, lock=False):
     denied = _guard_course(request.user, course)
     if denied:
         return None, denied
-    items = course.task_archive_items.select_related("prototype")
+    items = live_archive_items(course).select_related("prototype")
     if lock:
         items = items.select_for_update(of=("self",))
     return get_object_or_404(items, public_id=item_id), None
@@ -106,9 +109,11 @@ class CourseTaskArchiveView(APIView):
             return denied
         ensure_ege_prototypes()
         ensure_course_archive(course)
-        items = course.task_archive_items.select_related(
-            "prototype"
-        ).prefetch_related("attachments")
+        items = (
+            live_archive_items(course)
+            .select_related("prototype")
+            .prefetch_related("attachments")
+        )
         return Response(
             [item_payload(item, request=request) for item in items]
         )
@@ -125,6 +130,40 @@ class CourseTaskArchiveView(APIView):
         except TaskArchiveError as exc:
             return Response({"detail": exc.message}, status=exc.status)
         return Response(item_payload(item, request=request), status=201)
+
+
+class CourseTaskArchiveClearView(APIView):
+    """Убрать с полки весь архив курса или задания одного прототипа."""
+
+    permission_classes = [IsAuthenticated, IsMentorOrAdmin]
+
+    def post(self, request, course_public_id):
+        course, missing = _course_or_response(course_public_id)
+        if missing:
+            return missing
+        denied = _guard_course(request.user, course)
+        if denied:
+            return denied
+        confirm = str(request.data.get("confirm", "")).lower()
+        if confirm not in ("1", "true", "yes", "on"):
+            return Response({"detail": "Подтвердите удаление."}, status=400)
+        prototype = str(request.data.get("prototype_code") or "").strip()
+        try:
+            if prototype:
+                qs = archive_items_for_prototype(course, prototype)
+            else:
+                qs = live_archive_items(course)
+                if not qs.exists():
+                    raise TaskArchiveError("В архиве пока нет заданий.")
+            deleted = hide_archive_items(qs)
+        except TaskArchiveError as exc:
+            return Response({"detail": exc.message}, status=exc.status)
+        return Response(
+            {
+                "deleted": deleted,
+                "message": f"Удалено заданий: {deleted}.",
+            }
+        )
 
 
 class CourseTaskArchiveItemView(APIView):
@@ -351,7 +390,7 @@ class CourseTaskAssignView(APIView):
             return denied
         item_id = request.data.get("item_public_id")
         try:
-            item = course.task_archive_items.get(public_id=item_id)
+            item = live_archive_items(course).get(public_id=item_id)
         except (
             TaskArchiveItem.DoesNotExist,
             ValidationError,

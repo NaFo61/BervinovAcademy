@@ -17,6 +17,7 @@ from content.task_archive import (
     TaskArchiveError,
     archive_attachments,
     ensure_course_archive,
+    live_archive_items,
 )
 
 _KEY = re.compile(r"^[A-Za-z0-9:_-]{1,64}$")
@@ -25,7 +26,7 @@ _SAFE_NAME = re.compile(r"[^\w.\-]+", re.UNICODE)
 
 def build_archive_zip(course, item_public_id=None) -> tuple[bytes, str]:
     ensure_course_archive(course)
-    items = course.task_archive_items.select_related("prototype")
+    items = live_archive_items(course).select_related("prototype")
     if item_public_id:
         parsed = _parse_uuid(item_public_id)
         if parsed is None:

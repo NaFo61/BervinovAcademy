@@ -1284,6 +1284,12 @@ class TaskArchiveItem(UUIDPublicIdMixin, models.Model):
     updated_at = models.DateTimeField(
         auto_now=True, verbose_name=_("Обновлено")
     )
+    removed_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_index=True,
+        verbose_name=_("Убрано с полки"),
+    )
 
     class Meta:
         verbose_name = _("Карточка архива")
