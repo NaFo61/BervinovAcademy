@@ -285,6 +285,9 @@ function ForgotPasswordPanel({ onBack, onDone }) {
 // ------- Form -------
 function AuthForm({ mode, setMode, navigate }) {
   const isLogin = mode === 'login';
+  const lastLoginMethod = typeof window.getLastLoginMethod === 'function'
+    ? window.getLastLoginMethod()
+    : '';
   const [showForgot, setShowForgot] = React.useState(false);
   const [firstName, setFirstName] = React.useState('');
   const [lastName, setLastName] = React.useState('');
@@ -348,6 +351,11 @@ function AuthForm({ mode, setMode, navigate }) {
         if (data.access || data.refresh) {
           window.setAuthTokens(data.access, data.refresh, rememberMe);
         }
+        if (typeof window.rememberLastLoginMethod === 'function') {
+          window.rememberLastLoginMethod(
+            window.lastLoginMethodFromLogin(email.trim()),
+          );
+        }
       } else {
         const data = await window.apiJson('/api/auth/register/', {
           method: 'POST',
@@ -361,6 +369,11 @@ function AuthForm({ mode, setMode, navigate }) {
         });
         if (data.access || data.refresh) {
           window.setAuthTokens(data.access, data.refresh, true);
+        }
+        if (typeof window.rememberLastLoginMethod === 'function') {
+          window.rememberLastLoginMethod(
+            window.lastLoginMethodFromLogin(email.trim()),
+          );
         }
       }
       window.notifyAuthChanged();
@@ -456,6 +469,7 @@ function AuthForm({ mode, setMode, navigate }) {
         <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin pr-0.5 -mr-0.5">
           {isLogin ? (
             <div className="space-y-3 pb-2">
+              <LastLoginHint/>
               <Field label="Email или телефон" value={email} onChange={setEmail}
                 onBlur={() => setTouched((t) => ({ ...t, email: true }))}
                 placeholder="you@bervinov.dev или +7…" error={errors.email}
@@ -565,11 +579,15 @@ function AuthForm({ mode, setMode, navigate }) {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <button type="button" disabled={loading} onClick={() => startOAuth('yandex')}
-              className="h-10 leading-none overflow-visible rounded-xl bg-white ring-1 ring-black/[0.08] hover:ring-violet-300 transition-colors text-sm font-medium inline-flex items-center justify-center gap-2 disabled:opacity-50">
+              className={`h-10 leading-none overflow-visible rounded-xl bg-white ring-1 hover:ring-violet-300 transition-colors text-sm font-medium inline-flex items-center justify-center gap-2 disabled:opacity-50 ${
+                isLogin && lastLoginMethod === 'yandex' ? 'ring-violet-400' : 'ring-black/[0.08]'
+              }`}>
               <I.Yandex className="w-5 h-5"/> <span className="leading-none">Яндекс</span>
             </button>
             <button type="button" disabled={loading} onClick={() => startOAuth('vk')}
-              className="h-10 leading-none overflow-visible rounded-xl bg-white ring-1 ring-black/[0.08] hover:ring-violet-300 transition-colors text-sm font-medium inline-flex items-center justify-center gap-2 disabled:opacity-50">
+              className={`h-10 leading-none overflow-visible rounded-xl bg-white ring-1 hover:ring-violet-300 transition-colors text-sm font-medium inline-flex items-center justify-center gap-2 disabled:opacity-50 ${
+                isLogin && lastLoginMethod === 'vk' ? 'ring-violet-400' : 'ring-black/[0.08]'
+              }`}>
               <I.VK className="w-5 h-5"/> <span className="leading-none">VK</span>
             </button>
           </div>
@@ -596,6 +614,21 @@ function AuthFadePanel({ show, children, className = '' }) {
       }`}
       aria-hidden={!show}>
       {children}
+    </div>
+  );
+}
+
+function LastLoginHint() {
+  const method = typeof window.getLastLoginMethod === 'function'
+    ? window.getLastLoginMethod()
+    : '';
+  const text = typeof window.lastLoginHintText === 'function'
+    ? window.lastLoginHintText(method)
+    : '';
+  if (!text) return null;
+  return (
+    <div className="text-sm text-violet-800 bg-violet-50 ring-1 ring-violet-200 rounded-xl px-4 py-2.5">
+      {text}
     </div>
   );
 }
@@ -842,6 +875,9 @@ function AuthCallbackPage({ navigate }) {
         });
         if (data.access || data.refresh) {
           window.setAuthTokens(data.access, data.refresh, true);
+        }
+        if (typeof window.rememberLastLoginMethod === 'function' && provider) {
+          window.rememberLastLoginMethod(provider);
         }
         sessionStorage.removeItem('oauth_state');
         sessionStorage.removeItem('oauth_provider');

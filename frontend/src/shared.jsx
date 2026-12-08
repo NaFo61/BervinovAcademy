@@ -238,6 +238,37 @@ function clearAuthTokens() {
   sessionStorage.removeItem(AUTH_REFRESH_KEY);
 }
 
+const LAST_LOGIN_METHOD_KEY = 'last_login_method';
+const LAST_LOGIN_METHODS = ['vk', 'yandex', 'email', 'phone'];
+const LAST_LOGIN_HINTS = {
+  vk: 'Последний раз заходили через ВК',
+  yandex: 'Последний раз заходили через Яндекс',
+  email: 'Последний раз заходили через почту и пароль',
+  phone: 'Последний раз заходили через телефон',
+};
+
+function rememberLastLoginMethod(method) {
+  if (typeof localStorage === 'undefined') return;
+  if (!LAST_LOGIN_METHODS.includes(method)) return;
+  localStorage.setItem(LAST_LOGIN_METHOD_KEY, method);
+}
+
+function getLastLoginMethod() {
+  if (typeof localStorage === 'undefined') return '';
+  const value = localStorage.getItem(LAST_LOGIN_METHOD_KEY) || '';
+  return LAST_LOGIN_METHODS.includes(value) ? value : '';
+}
+
+function lastLoginMethodFromLogin(login) {
+  const value = String(login || '').trim();
+  if (!value) return '';
+  return value.includes('@') ? 'email' : 'phone';
+}
+
+function lastLoginHintText(method) {
+  return LAST_LOGIN_HINTS[method] || '';
+}
+
 function brandIconUrl(name) {
   return `${getAppBase()}/icons/${name}.svg`;
 }
@@ -3941,6 +3972,10 @@ Object.assign(window, {
   isRememberAuth,
   setAuthTokens,
   clearAuthTokens,
+  rememberLastLoginMethod,
+  getLastLoginMethod,
+  lastLoginMethodFromLogin,
+  lastLoginHintText,
   brandIconUrl,
   openChatThreadWs,
   openChatWithUser,
