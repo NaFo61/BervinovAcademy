@@ -1110,68 +1110,151 @@ function TaskArchiveShelf({ courseId, onAssign }) {
   );
 }
 
+const EGE_GROUPS = [
+  { value: '1', label: 'Первые' },
+  { value: '2', label: 'Вторые' },
+  { value: '3', label: 'Третьи' },
+  { value: '5', label: 'Пятые' },
+  { value: '7', label: 'Седьмые' },
+  { value: 'other', label: 'Остальные' },
+];
+const PAGE_SIZES = [10, 25, 50, 100];
+
+function egeGroupOf(number) {
+  const value = Number(number);
+  return [1, 2, 3, 5, 7].includes(value) ? String(value) : 'other';
+}
+
+function firstFilledGroup(counts) {
+  const row = EGE_GROUPS.find((group) => (counts && counts[group.value]) > 0);
+  return row ? row.value : '1';
+}
+
+function GenerateTaskCard({ item, selected, onSelect }) {
+  const number = item.kege_number
+    ? `№ ${item.task_number} · КЭГЭ ${item.kege_number}`
+    : `№ ${item.task_number}`;
+  const prototype = item.prototype_title || item.prototype_name || 'Прототип не указан';
+  const images = (item.attachments || []).filter((row) => window.isLessonImageAttachment
+    ? window.isLessonImageAttachment(row)
+    : /\.(png|jpe?g|gif|webp|svg)$/i.test(row.name || row.url || ''));
+  return (
+    <article className={`rounded-2xl bg-white p-4 ring-1 transition ${
+      selected ? 'ring-violet-400 shadow-soft' : 'ring-black/[0.06]'
+    }`}>
+      <label className="flex cursor-pointer items-start gap-3">
+        <input type="radio" name="archive-card" className="mt-1.5"
+          checked={selected} onChange={() => onSelect(item.public_id)} />
+        <span className="min-w-0 flex-1">
+          <span className="text-xs font-semibold text-violet-800">{number}</span>
+          <span className="mt-0.5 block text-sm font-semibold text-ink">{prototype}</span>
+          <span className="mt-0.5 block text-sm text-ink/80">{item.short_title}</span>
+        </span>
+      </label>
+      <div className="mt-3 max-h-48 overflow-auto pr-1">
+        {item.body?.trim()
+          ? <ArchiveBody text={item.body} />
+          : <p className="text-sm text-ink/55">В условии пока нет текста. Откройте карточку в архиве.</p>}
+      </div>
+      {images.length > 0 && window.LessonAttachments && (
+        <window.LessonAttachments items={images} statement={item.body} plain />
+      )}
+    </article>
+  );
+}
+
 function TaskGeneratePanel({ courseId, initialItemId }) {
   const [items, setItems] = React.useState([]);
   const [students, setStudents] = React.useState([]);
+  const [catalog, setCatalog] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState('');
   const [hint, setHint] = React.useState('');
-  const [number, setNumber] = React.useState('');
+  const [egeGroup, setEgeGroup] = React.useState('');
   const [prototype, setPrototype] = React.useState('');
-  const [itemId, setItemId] = React.useState('');
+  const [page, setPage] = React.useState(1);
+  const [pageSize, setPageSize] = React.useState(25);
+  const [pages, setPages] = React.useState(1);
+  const [count, setCount] = React.useState(0);
+  const [groupCounts, setGroupCounts] = React.useState({});
+  const [itemId, setItemId] = React.useState(initialItemId || '');
   const [picked, setPicked] = React.useState(() => new Set());
   const [busy, setBusy] = React.useState(false);
 
   React.useEffect(() => {
     let cancelled = false;
+    window.fetchApiJson(
+      `/api/mentoring/courses/${encodeURIComponent(courseId)}/students/`,
+      { auth: true },
+    ).then((people) => {
+      if (!cancelled) setStudents((people && people.students) || []);
+    }).catch(() => { if (!cancelled) setStudents([]); });
+    window.fetchApiJson('/api/mentoring/ege-informatics-prototypes/', { auth: true })
+      .then((rows) => { if (!cancelled) setCatalog(rows || []); })
+      .catch(() => { if (!cancelled) setCatalog([]); });
+    return () => { cancelled = true; };
+  }, [courseId]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    let keepLoading = false;
     setLoading(true);
     setError('');
     (async () => {
       try {
-        const [archive, people] = await Promise.all([
-          window.fetchApiJson(
-            `/api/mentoring/courses/${encodeURIComponent(courseId)}/task-archive/`,
+        let preferred = itemId || initialItemId || '';
+        if (initialItemId && !egeGroup) {
+          const detail = await window.fetchApiJson(
+            `/api/mentoring/courses/${encodeURIComponent(courseId)}/task-archive/${encodeURIComponent(initialItemId)}/`,
             { auth: true },
-          ),
-          window.fetchApiJson(
-            `/api/mentoring/courses/${encodeURIComponent(courseId)}/students/`,
-            { auth: true },
-          ),
-        ]);
-        if (cancelled) return;
-        const rows = archive || [];
-        setItems(rows);
-        setStudents((people && people.students) || []);
-        const first = rows.find((row) => row.public_id === initialItemId) || rows[0];
-        if (first) {
-          setNumber(String(first.task_number));
-          setPrototype(first.prototype_name);
-          setItemId(first.public_id);
+          );
+          if (cancelled) return;
+          preferred = detail.public_id;
+          setItemId(detail.public_id);
+          setEgeGroup(egeGroupOf(detail.task_number));
+          setPrototype(detail.prototype_code || '');
+          keepLoading = true;
+          return;
         }
+        const params = new URLSearchParams({
+          page: String(page),
+          page_size: String(pageSize),
+        });
+        if (egeGroup) params.set('ege_group', egeGroup);
+        if (prototype) params.set('prototype', prototype);
+        const data = await window.fetchApiJson(
+          `/api/mentoring/courses/${encodeURIComponent(courseId)}/task-archive/?${params}`,
+          { auth: true },
+        );
+        if (cancelled) return;
+        const counts = data.group_counts || {};
+        setGroupCounts(counts);
+        if (!egeGroup) {
+          setEgeGroup(firstFilledGroup(counts));
+          keepLoading = true;
+          return;
+        }
+        const rows = data.results || [];
+        setItems(rows);
+        setCount(data.count || 0);
+        setPages(data.pages || 1);
+        setPage(data.page || 1);
+        const still = rows.some((row) => row.public_id === preferred);
+        if (still) setItemId(preferred);
+        else if (initialItemId && preferred === initialItemId) setItemId(preferred);
+        else setItemId(rows[0] ? rows[0].public_id : '');
       } catch (err) {
         if (!cancelled) setError(err.message || 'Не удалось открыть выдачу');
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled && !keepLoading) setLoading(false);
       }
     })();
     return () => { cancelled = true; };
-  }, [courseId, initialItemId]);
+  }, [courseId, egeGroup, prototype, page, pageSize, initialItemId]);
 
-  const numbers = [...new Set(items.map((item) => String(item.task_number)))];
-  const prototypes = [...new Set(
-    items.filter((item) => String(item.task_number) === String(number))
-      .map((item) => item.prototype_name),
-  )];
-  const cards = items.filter((item) => (
-    String(item.task_number) === String(number) && item.prototype_name === prototype
+  const prototypes = catalog.filter((row) => (
+    egeGroup === 'other' ? ![1, 2, 3, 5, 7].includes(row.task_number) : String(row.task_number) === egeGroup
   ));
-
-  React.useEffect(() => {
-    if (!cards.some((item) => item.public_id === itemId)) {
-      setItemId(cards[0] ? cards[0].public_id : '');
-    }
-  }, [number, prototype, items]);
-
   const toggle = (id) => {
     setPicked((prev) => {
       const next = new Set(prev);
@@ -1180,9 +1263,9 @@ function TaskGeneratePanel({ courseId, initialItemId }) {
       return next;
     });
   };
-
   const wholeCourse = students.length > 2 && picked.size >= students.length;
   const canAssign = Boolean(itemId) && picked.size > 0 && !wholeCourse && !busy;
+  const chosen = items.find((row) => row.public_id === itemId);
 
   const assign = async () => {
     setBusy(true);
@@ -1209,66 +1292,102 @@ function TaskGeneratePanel({ courseId, initialItemId }) {
     }
   };
 
-  if (loading) return <p className="text-sm text-ink/50">Загрузка…</p>;
-
   return (
     <div className="space-y-5" data-screen-label="Generate task">
       <div>
         <h2 className="text-xl font-extrabold tracking-tight">Сгенерировать задание</h2>
         <p className="text-sm text-ink/55 mt-1">
-          Выберите карточку и отметьте тех, кому нужно её задать.
+          Сначала посмотрите текст, номер и прототип. Потом отметьте учеников.
         </p>
       </div>
       {error && <p className="text-sm text-red-600">{error}</p>}
-      {hint && <p className="text-sm text-emerald-700">{hint}</p>}
-      <div className="grid sm:grid-cols-2 gap-3">
-        <ArchivePicker label="Номер задания" value={number} empty="Нет заданий"
-          options={numbers.map((value) => ({ value, label: `Задание ${value}` }))}
-          onChange={(next) => {
-            setNumber(next);
-            const nextProto = items.find((item) => String(item.task_number) === next);
-            setPrototype(nextProto ? nextProto.prototype_name : '');
-          }} />
-        <ArchivePicker label="Прототип" value={prototype} empty="Нет прототипов"
-          options={prototypes.map((value) => ({ value, label: value }))} onChange={setPrototype} />
+      {hint && <p role="status" className="text-sm text-emerald-700">{hint}</p>}
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Номер ЕГЭ">
+        {EGE_GROUPS.map((group) => {
+          const amount = groupCounts[group.value] || 0;
+          const on = egeGroup === group.value;
+          return (
+            <button key={group.value} type="button" aria-pressed={on}
+              onClick={() => { setEgeGroup(group.value); setPrototype(''); setPage(1); setItemId(''); }}
+              className={`h-10 px-3 rounded-xl text-sm font-semibold ${
+                on ? 'grad-bg text-white shadow-soft' : 'bg-white ring-1 ring-black/[0.06] text-ink'
+              }`}>
+              {group.label}
+              <span className={`ml-1.5 text-xs ${on ? 'text-white/80' : 'text-ink/45'}`}>{amount}</span>
+            </button>
+          );
+        })}
       </div>
-      <div className="rounded-2xl bg-white ring-1 ring-black/[0.06] p-4">
-        <div className="text-xs font-semibold uppercase tracking-widest text-ink/40">Карточка</div>
-        <div className="mt-2 space-y-2">
-          {cards.map((item) => (
-            <label key={item.public_id} className="flex items-start gap-3 text-sm">
-              <input type="radio" name="archive-card" className="mt-1"
-                checked={itemId === item.public_id}
-                onChange={() => setItemId(item.public_id)} />
-              <span>
-                <span className="font-semibold">{item.shelf_label}</span>
-                <span className="block text-ink/60">{item.short_title}</span>
-              </span>
-            </label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <ArchivePicker label="Прототип" value={prototype} empty="Все прототипы"
+          options={[{ value: '', label: 'Все прототипы' }, ...prototypes.map((row) => ({
+            value: row.code, label: row.title,
+          }))]}
+          onChange={(next) => { setPrototype(next); setPage(1); setItemId(''); }} />
+        <ArchivePicker label="На странице" value={pageSize}
+          options={PAGE_SIZES.map((value) => ({ value, label: `${value} заданий` }))}
+          onChange={(next) => { setPageSize(Number(next)); setPage(1); }} />
+      </div>
+      {loading ? (
+        <p className="text-sm text-ink/50">Загрузка заданий…</p>
+      ) : items.length ? (
+        <div className="space-y-3">
+          {items.map((item) => (
+            <GenerateTaskCard key={item.public_id} item={item}
+              selected={itemId === item.public_id} onSelect={setItemId} />
           ))}
-          {cards.length === 0 && <p className="text-sm text-ink/50">Нет карточек с таким прототипом.</p>}
         </div>
-      </div>
+      ) : (
+        <p className="text-sm text-ink/60">В этой группе пока нет заданий.</p>
+      )}
+      {pages > 1 && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <button type="button" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}
+            className="h-10 px-3 rounded-xl bg-white ring-1 ring-black/[0.06] font-semibold disabled:opacity-40">
+            Назад
+          </button>
+          <span className="text-ink/70">Страница {page} из {pages}</span>
+          <button type="button" disabled={page >= pages} onClick={() => setPage((value) => value + 1)}
+            className="h-10 px-3 rounded-xl bg-white ring-1 ring-black/[0.06] font-semibold disabled:opacity-40">
+            Вперёд
+          </button>
+          <span className="text-ink/45">Всего {count}</span>
+        </div>
+      )}
+      {chosen && (
+        <p className="text-sm text-ink/60">
+          Выбрано: №{chosen.task_number}, {chosen.prototype_title || chosen.prototype_name}. {chosen.short_title}
+        </p>
+      )}
       <div className="rounded-2xl bg-white ring-1 ring-black/[0.06] p-4">
-        <div className="text-xs font-semibold uppercase tracking-widest text-ink/40">Ученики</div>
-        <p className="mt-1 text-xs text-ink/45">Отметьте одного или нескольких учеников.</p>
-        <ul className="mt-3 space-y-2">
-          {students.map((row) => (
-            <li key={row.user_public_id}>
-              <label className="flex items-center gap-3 text-sm">
-                <input type="checkbox"
-                  checked={picked.has(row.user_public_id)}
-                  onChange={() => toggle(row.user_public_id)} />
-                <span>{personLabel(row)}</span>
-              </label>
-            </li>
-          ))}
+        <div className="text-xs font-semibold uppercase tracking-widest text-ink/40">Кому задать</div>
+        <p className="mt-1 text-xs text-ink/45">Можно отметить несколько учеников. Весь курс разом не задаём.</p>
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {students.map((row) => {
+            const on = picked.has(row.user_public_id);
+            return (
+              <li key={row.user_public_id}>
+                <label className={`flex min-h-[3.25rem] cursor-pointer items-center gap-3 rounded-xl px-3 py-2 ring-1 ${
+                  on ? 'bg-violet-50 ring-violet-300' : 'bg-paper ring-black/[0.06]'
+                }`}>
+                  <input type="checkbox" checked={on} onChange={() => toggle(row.user_public_id)} />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-ink">{personLabel(row)}</span>
+                    {row.email && <span className="block truncate text-xs text-ink/45">{row.email}</span>}
+                  </span>
+                </label>
+              </li>
+            );
+          })}
           {students.length === 0 && <li className="text-sm text-ink/50">На курсе пока нет учеников.</li>}
         </ul>
+        {wholeCourse && (
+          <p className="mt-2 text-sm text-amber-800">Снимите хотя бы одну галочку: весь курс разом не задаём.</p>
+        )}
       </div>
       <button type="button" disabled={!canAssign} onClick={assign}
         className="h-11 px-5 rounded-xl btn-grad text-white text-sm font-semibold disabled:opacity-50">
-        {busy ? 'Задаём…' : 'Задать ученику'}
+        {busy ? 'Задаём…' : picked.size > 1 ? `Задать ${picked.size} ученикам` : 'Задать ученику'}
       </button>
     </div>
   );

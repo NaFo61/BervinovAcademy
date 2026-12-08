@@ -324,6 +324,64 @@ function openChatThreadWs(threadPublicId, onEvent) {
   };
 }
 
+function dispatchNotificationLive(payload) {
+  window.dispatchEvent(new CustomEvent('notifications-changed', { detail: payload }));
+  if (payload && payload.kind === 'task_assigned') {
+    window.dispatchEvent(new CustomEvent('given-tasks-changed', { detail: payload }));
+  }
+}
+
+function openNotificationsWs(onEvent) {
+  let ws;
+  let stopped = false;
+  let retryTimer = null;
+
+  const connect = () => {
+    if (stopped) return;
+    const token = getAccessToken();
+    if (!token) {
+      retryTimer = setTimeout(connect, 4000);
+      return;
+    }
+    const url = `${getWsBase()}/ws/notifications/?token=${encodeURIComponent(token)}`;
+    ws = new WebSocket(url);
+    ws.onopen = () => {
+      try { ws.send(JSON.stringify({ event: 'ping' })); } catch (_) { /* ignore */ }
+    };
+    ws.onmessage = (event) => {
+      try {
+        const message = JSON.parse(event.data);
+        onEvent?.(message);
+        if (message && message.event === 'notification.new') {
+          dispatchNotificationLive(message.payload || {});
+        }
+      } catch (_) { /* ignore malformed */ }
+    };
+    ws.onclose = () => {
+      if (!stopped) retryTimer = setTimeout(connect, 3000);
+    };
+  };
+
+  connect();
+  return () => {
+    stopped = true;
+    if (retryTimer) clearTimeout(retryTimer);
+    if (ws && ws.readyState <= WebSocket.OPEN) {
+      try { ws.close(); } catch (_) { /* ignore */ }
+    }
+  };
+}
+
+function startNotificationLiveUpdates() {
+  if (window.__baNotifyLiveStarted) return;
+  window.__baNotifyLiveStarted = true;
+  let stop = getAccessToken() ? openNotificationsWs() : () => {};
+  window.addEventListener('auth-changed', () => {
+    if (stop) stop();
+    stop = getAccessToken() ? openNotificationsWs() : () => {};
+  });
+}
+
 function openChatWithUser(navigate, userPublicId) {
   if (!userPublicId) return;
   navigate(Routes.MESSAGES, { user: userPublicId });
@@ -2984,12 +3042,16 @@ function NotificationBell({ navigate }) {
 
   React.useEffect(() => {
     load();
+    startNotificationLiveUpdates();
     const id = setInterval(load, 30000);
     const onAuth = () => load();
+    const onLive = () => load();
     window.addEventListener('auth-changed', onAuth);
+    window.addEventListener('notifications-changed', onLive);
     return () => {
       clearInterval(id);
       window.removeEventListener('auth-changed', onAuth);
+      window.removeEventListener('notifications-changed', onLive);
     };
   }, [load]);
 
@@ -3978,6 +4040,8 @@ Object.assign(window, {
   lastLoginHintText,
   brandIconUrl,
   openChatThreadWs,
+  openNotificationsWs,
+  startNotificationLiveUpdates,
   openChatWithUser,
   openChatWithCourse,
   fetchChatUnreadTotal,

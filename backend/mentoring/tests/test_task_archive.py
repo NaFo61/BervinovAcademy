@@ -16,7 +16,11 @@ from content.models import (
     LessonShortAnswer,
     LessonTheory,
 )
-from content.task_archive import ensure_course_archive, shelf_label
+from content.task_archive import (
+    DEFAULT_ARCHIVE_PAGE_SIZE,
+    ensure_course_archive,
+    shelf_label,
+)
 from education.models import Enrollment
 from users.models import User
 
@@ -784,6 +788,22 @@ def _add_archive_card(mentor, url, **fields):
     return created.json()
 
 
+def _make_card(mentor, url, number, title):
+    created = mentor.post(
+        url,
+        {
+            "task_number": number,
+            "prototype_name": "граф" if number == 1 else "схема",
+            "short_title": title,
+            "body": f"Текст {title}: дано и что найти.",
+            "answer_key": "1",
+        },
+        format="json",
+    )
+    assert created.status_code == 201, created.json()
+    return created.json()
+
+
 @pytest.mark.django_db
 def test_clear_archive_needs_confirm_and_hides_cards(
     course, module, mentor_user, student_user, graph_lessons
@@ -866,3 +886,54 @@ def test_clear_prototype_keeps_other_cards_and_import_restores(
     )
     assert restored["short_title"] == "Новая"
     assert len(mentor.get(base).json()) == 1
+
+
+@pytest.mark.django_db
+def test_archive_pages_filter_ege_groups(course, mentor_user):
+    mentor = _client(mentor_user)
+    url = f"/api/mentoring/courses/{course.public_id}/task-archive/"
+    firsts = [
+        _make_card(mentor, url, 1, f"Первое {index}") for index in range(3)
+    ]
+    _make_card(mentor, url, 2, "Второе")
+    _make_card(mentor, url, 5, "Пятое")
+    _make_card(mentor, url, 8, "Восьмое")
+
+    whole = mentor.get(url)
+    assert whole.status_code == 200
+    assert isinstance(whole.json(), list)
+    assert len(whole.json()) == 6
+
+    page = mentor.get(url, {"page": 1, "page_size": 2, "ege_group": "1"})
+    assert page.status_code == 200
+    data = page.json()
+    assert data["page_size"] == 2
+    assert data["count"] == 3
+    assert data["pages"] == 2
+    assert data["ege_group"] == "1"
+    assert data["group_counts"]["1"] == 3
+    assert data["group_counts"]["2"] == 1
+    assert data["group_counts"]["5"] == 1
+    assert data["group_counts"]["7"] == 0
+    assert data["group_counts"]["other"] == 1
+    assert len(data["results"]) == 2
+    assert {row["short_title"] for row in data["results"]} <= {
+        card["short_title"] for card in firsts
+    }
+    for row in data["results"]:
+        assert row["task_number"] == 1
+        assert "Текст" in row["body"]
+        assert row["prototype_title"]
+
+    others = mentor.get(url, {"ege_group": "other", "page": 1})
+    assert others.json()["count"] == 1
+    assert others.json()["page_size"] == DEFAULT_ARCHIVE_PAGE_SIZE
+    assert others.json()["results"][0]["task_number"] == 8
+    assert others.json()["results"][0]["short_title"] == "Восьмое"
+
+    fifths = mentor.get(url, {"ege_group": "5", "page": 1, "page_size": 10})
+    assert fifths.json()["count"] == 1
+    assert fifths.json()["results"][0]["task_number"] == 5
+
+    bad_size = mentor.get(url, {"page": 1, "page_size": 200, "ege_group": "1"})
+    assert bad_size.json()["page_size"] == DEFAULT_ARCHIVE_PAGE_SIZE

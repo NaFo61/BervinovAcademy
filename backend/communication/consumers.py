@@ -19,7 +19,53 @@ from .board_document import (
     remove_items,
     validate_item,
 )
+from .notify_ws import notification_group
 from .viewsets import user_may_open_board
+
+
+class NotificationConsumer(AsyncJsonWebsocketConsumer):
+    """Личный канал: новое задание сразу попадает в колокольчик."""
+
+    group_name = None
+
+    async def connect(self):
+        user = self.scope.get("user")
+        if (
+            not user
+            or isinstance(user, AnonymousUser)
+            or not user.is_authenticated
+        ):
+            await self.close(code=4401)
+            return
+        self.group_name = notification_group(user.public_id)
+        await self.channel_layer.group_add(self.group_name, self.channel_name)
+        await self.accept()
+        await self.send_json({"event": "connected", "payload": {}})
+
+    async def disconnect(self, code):
+        if self.group_name:
+            await self.channel_layer.group_discard(
+                self.group_name, self.channel_name
+            )
+
+    async def receive_json(self, content, **kwargs):
+        if content.get("event") == "ping":
+            await self.send_json({"event": "pong", "payload": {}})
+            return
+        await self.send_json(
+            {
+                "event": "error",
+                "payload": {"detail": "Неизвестное событие."},
+            }
+        )
+
+    async def notification_event(self, event):
+        await self.send_json(
+            {
+                "event": event.get("event"),
+                "payload": event.get("payload"),
+            }
+        )
 
 
 class ChatConsumer(AsyncJsonWebsocketConsumer):

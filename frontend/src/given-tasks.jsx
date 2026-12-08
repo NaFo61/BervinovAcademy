@@ -30,7 +30,22 @@ function GivenTaskList({ courseId, activeId, onOpen }) {
     }
   }, [courseId]);
 
-  React.useEffect(() => { load(); }, [load, activeId]);
+  React.useEffect(() => {
+    load();
+    if (window.startNotificationLiveUpdates) window.startNotificationLiveUpdates();
+    const onLive = () => load();
+    const poll = setInterval(() => {
+      if (document.visibilityState === 'visible') load();
+    }, 8000);
+    const onVis = () => { if (document.visibilityState === 'visible') load(); };
+    window.addEventListener('given-tasks-changed', onLive);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      clearInterval(poll);
+      window.removeEventListener('given-tasks-changed', onLive);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [load, activeId]);
 
   if (!items.length) return null;
 

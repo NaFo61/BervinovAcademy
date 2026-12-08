@@ -5,7 +5,9 @@ from pathlib import Path
 import tempfile
 
 from django.core.exceptions import ValidationError
+from django.core.paginator import EmptyPage, Paginator
 from django.db import transaction
+from django.db.models import Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
@@ -32,12 +34,15 @@ from content.models import (
     TaskArchiveItem,
 )
 from content.task_archive import (
+    DEFAULT_ARCHIVE_PAGE_SIZE,
     TaskArchiveError,
     archive_items_for_prototype,
     assign_item,
     assignment_payload,
+    count_ege_groups,
     create_archive_item,
     ensure_course_archive,
+    filter_ege_group,
     hide_archive_items,
     item_payload,
     link_archive_item,
@@ -73,6 +78,44 @@ def _authorized_item(request, course_id, item_id, *, lock=False):
     if lock:
         items = items.select_for_update(of=("self",))
     return get_object_or_404(items, public_id=item_id), None
+
+
+def _wants_archive_pages(request) -> bool:
+    return any(
+        key in request.query_params
+        for key in ("page", "page_size", "ege_group", "prototype")
+    )
+
+
+def _archive_page_size(request) -> int:
+    raw = request.query_params.get("page_size")
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return DEFAULT_ARCHIVE_PAGE_SIZE
+    if 1 <= value <= 100:
+        return value
+    return DEFAULT_ARCHIVE_PAGE_SIZE
+
+
+def _archive_page_number(request) -> int:
+    raw = request.query_params.get("page")
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return 1
+    return max(1, value)
+
+
+def _filter_archive_prototype(queryset, prototype: str):
+    code = str(prototype or "").strip()
+    if not code:
+        return queryset
+    return queryset.filter(
+        Q(prototype__code=code)
+        | Q(prototype__title=code)
+        | Q(prototype_name=code)
+    )
 
 
 class EgeInformaticsPrototypeListView(APIView):
@@ -114,8 +157,35 @@ class CourseTaskArchiveView(APIView):
             .select_related("prototype")
             .prefetch_related("attachments")
         )
+        if not _wants_archive_pages(request):
+            return Response(
+                [item_payload(item, request=request) for item in items]
+            )
+        group_counts = count_ege_groups(items)
+        group = str(request.query_params.get("ege_group") or "").strip()
+        items = filter_ege_group(items, group)
+        items = _filter_archive_prototype(
+            items, request.query_params.get("prototype")
+        )
+        page_size = _archive_page_size(request)
+        paginator = Paginator(items, page_size)
+        try:
+            page = paginator.page(_archive_page_number(request))
+        except EmptyPage:
+            page = paginator.page(paginator.num_pages or 1)
         return Response(
-            [item_payload(item, request=request) for item in items]
+            {
+                "count": paginator.count,
+                "page": page.number,
+                "page_size": page_size,
+                "pages": paginator.num_pages or 1,
+                "ege_group": group,
+                "group_counts": group_counts,
+                "results": [
+                    item_payload(item, request=request)
+                    for item in page.object_list
+                ],
+            }
         )
 
     def post(self, request, course_public_id):

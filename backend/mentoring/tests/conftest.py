@@ -4,6 +4,13 @@ from content.models import Course, Module, Technology
 from users.models import User
 
 
+@pytest.fixture(autouse=True)
+def inmemory_channel_layer(settings):
+    settings.CHANNEL_LAYERS = {
+        "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"},
+    }
+
+
 @pytest.fixture
 def mentor_user(db):
     return User.objects.create_user(

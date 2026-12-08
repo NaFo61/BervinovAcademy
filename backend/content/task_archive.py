@@ -45,6 +45,9 @@ _MODULE_NUMBER = re.compile(
     re.IGNORECASE,
 )
 
+EGE_FOCUS_NUMBERS = (1, 2, 3, 5, 7)
+DEFAULT_ARCHIVE_PAGE_SIZE = 25
+
 
 class TaskArchiveError(Exception):
     def __init__(self, message: str, status: int = 400):
@@ -55,6 +58,38 @@ class TaskArchiveError(Exception):
 
 def shelf_label(task_number, prototype_name: str) -> str:
     return f"{int(task_number)} задание {prototype_name}"
+
+
+def ege_group_of(task_number) -> str:
+    try:
+        number = int(task_number)
+    except (TypeError, ValueError):
+        return "other"
+    if number in EGE_FOCUS_NUMBERS:
+        return str(number)
+    return "other"
+
+
+def empty_ege_group_counts() -> dict:
+    counts = {str(number): 0 for number in EGE_FOCUS_NUMBERS}
+    counts["other"] = 0
+    return counts
+
+
+def count_ege_groups(queryset) -> dict:
+    counts = empty_ege_group_counts()
+    for number in queryset.values_list("task_number", flat=True):
+        counts[ege_group_of(number)] += 1
+    return counts
+
+
+def filter_ege_group(queryset, group: str):
+    key = str(group or "").strip()
+    if key == "other":
+        return queryset.exclude(task_number__in=EGE_FOCUS_NUMBERS)
+    if key in {str(number) for number in EGE_FOCUS_NUMBERS}:
+        return queryset.filter(task_number=int(key))
+    return queryset
 
 
 def _prototype_name(raw: str) -> str:
