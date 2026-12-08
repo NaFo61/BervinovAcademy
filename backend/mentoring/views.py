@@ -200,6 +200,37 @@ class AssignStudentMentorView(APIView):
         )
 
 
+class GrantStudentProView(APIView):
+    """``POST /api/mentoring/students/{id}/grant-pro/`` — Про как в админке."""
+
+    permission_classes = [IsAuthenticated, IsMentorOrAdmin]
+
+    def post(self, request, user_public_id):
+        from subscriptions.services import grant_pro, subscription_payload
+
+        try:
+            student = User.objects.get(
+                public_id=user_public_id, is_active=True
+            )
+        except User.DoesNotExist:
+            return Response({"detail": "Пользователь не найден."}, status=404)
+        if getattr(student, "role", None) != "student":
+            return Response({"detail": "Про выдаётся ученику."}, status=400)
+        grant_pro(
+            user=student,
+            granted_by=request.user,
+            note="mentor cabinet",
+        )
+        payload = subscription_payload(student)
+        return Response(
+            {
+                "user_public_id": str(student.public_id),
+                "is_pro": payload["is_pro"],
+                "ends_at": payload["ends_at"],
+            }
+        )
+
+
 class AssistantChatView(APIView):
     """``POST /api/mentoring/assistant/chat/`` — вопрос по текущему уроку."""
 

@@ -19,6 +19,11 @@ function formatEnrollDate(iso) {
   return new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
 }
 
+function formatProUntil(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+}
+
 function NewStudentsBlock({ count, items, loading, onOpenProfile, onOpenBoard }) {
   return (
     <div className="bg-white rounded-2xl ring-1 ring-black/[0.04] shadow-soft p-5">
@@ -152,7 +157,7 @@ function MentorPage({ navigate, hashParams }) {
   const tabFromUrl = hashParams && hashParams.get ? hashParams.get('tab') : '';
   const knownTabs = ['courses', 'lessons', 'editor', 'students', 'code', 'quiz', 'exams', 'calls', 'archive', 'generate'];
   const [accessState, setAccessState] = React.useState('checking');
-  const [tab, setTab] = React.useState(knownTabs.includes(tabFromUrl) ? tabFromUrl : 'courses');
+  const [tab, setTab] = React.useState(knownTabs.includes(tabFromUrl) ? tabFromUrl : 'students');
   const [assignmentItem, setAssignmentItem] = React.useState('');
   const [courses, setCourses] = React.useState([]);
   const [selectedCourse, setSelectedCourse] = React.useState(null);
@@ -176,6 +181,7 @@ function MentorPage({ navigate, hashParams }) {
   const [people, setPeople] = React.useState([]);
   const [peopleCount, setPeopleCount] = React.useState(0);
   const [peopleLoading, setPeopleLoading] = React.useState(true);
+  const [proBusy, setProBusy] = React.useState(null);
 
   const reloadCourses = React.useCallback(async (selectId) => {
     const data = await window.fetchApiJson('/api/mentoring/courses/', { auth: true });
@@ -216,6 +222,27 @@ function MentorPage({ navigate, hashParams }) {
     if (!token || !window.parseJwtPayload) return '';
     return window.parseJwtPayload(token)?.public_id || '';
   }, [accessState]);
+
+  const grantPro = async (userPublicId) => {
+    if (!userPublicId) return;
+    setProBusy(userPublicId);
+    setError('');
+    try {
+      const data = await window.fetchApiJson(
+        `/api/mentoring/students/${encodeURIComponent(userPublicId)}/grant-pro/`,
+        { method: 'POST', auth: true },
+      );
+      setPeople((rows) => rows.map((row) => (
+        row.user_public_id === userPublicId
+          ? { ...row, is_pro: true, pro_ends_at: data?.ends_at || row.pro_ends_at }
+          : row
+      )));
+    } catch (e) {
+      setError(e.message || 'Не удалось выдать Про');
+    } finally {
+      setProBusy(null);
+    }
+  };
 
   const claimStudent = async (studentPublicId) => {
     if (!myPublicId) return;
@@ -459,7 +486,7 @@ function MentorPage({ navigate, hashParams }) {
         <div className="max-w-7xl mx-auto px-5 sm:px-8">
           <h1 className="text-3xl font-extrabold tracking-tight">Рабочее место ментора</h1>
           <p className="text-sm text-ink/60 mt-2 max-w-2xl">
-            Курсы, уроки, ученики и проверка. Новый человек сразу ученик, но без ментора, пока вы не нажмёте «Взять к себе». Админка — только у администратора.
+            Главный список — все, кто зарегистрировался, даже если ещё не записались на курс. Про выдаётся кнопкой, без почты и без админки.
           </p>
           {isAdmin && (
             <a href="/admin/" className="inline-block mt-3 text-xs font-semibold text-violet-600 hover:underline">
@@ -474,7 +501,7 @@ function MentorPage({ navigate, hashParams }) {
           <div className="p-4 rounded-xl bg-red-50 text-red-700 text-sm ring-1 ring-red-200">{error}</div>
         )}
 
-        {tab !== 'archive' && (
+        {tab !== 'archive' && tab !== 'students' && (
           <NewStudentsBlock
             count={newStudentsCount}
             items={newStudents}
@@ -485,7 +512,7 @@ function MentorPage({ navigate, hashParams }) {
         )}
 
         <div className="flex flex-wrap gap-2">
-          {['courses', 'lessons', 'editor', 'archive', 'generate', 'students', 'code', 'quiz', 'exams', 'calls'].map((id) => (
+          {['students', 'courses', 'lessons', 'editor', 'archive', 'generate', 'code', 'quiz', 'exams', 'calls'].map((id) => (
             <button key={id} type="button" onClick={() => setTab(id)}
               className={`h-10 px-4 rounded-xl text-sm font-semibold transition-colors ${
                 tab === id ? 'grad-bg text-white shadow-soft' : 'bg-white ring-1 ring-black/[0.06] text-ink/70'
@@ -778,7 +805,20 @@ function MentorPage({ navigate, hashParams }) {
                       )}
                     </td>
                     <td className="p-4">
-                      <div className="flex flex-wrap gap-x-3 gap-y-1">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                        <button
+                          type="button"
+                          disabled={proBusy === person.user_public_id}
+                          onClick={() => grantPro(person.user_public_id)}
+                          className="h-8 px-3 rounded-lg bg-violet-600 text-white text-xs font-semibold disabled:opacity-50"
+                        >
+                          {proBusy === person.user_public_id ? 'Выдаём…' : 'Выдать про'}
+                        </button>
+                        {person.is_pro && (
+                          <span className="text-[11px] font-semibold text-emerald-700">
+                            Про до {formatProUntil(person.pro_ends_at) || '…'}
+                          </span>
+                        )}
                         <MentorLink onClick={() => openBoard(person.user_public_id)}>Доска</MentorLink>
                         <MentorLink onClick={() => openProfile(person.user_public_id)}>Профиль</MentorLink>
                         <MentorLink onClick={() => window.openChatWithUser(navigate, person.user_public_id)}>Написать</MentorLink>

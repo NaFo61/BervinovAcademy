@@ -5,7 +5,7 @@ const I = window.I;
 
 const STATUS_LABELS = {
   waiting: 'Ожидание',
-  active: 'Идёт',
+  active: 'Началось',
   completed: 'Завершена',
   declined: 'Отклонена',
   cancelled: 'Отменена',
@@ -146,6 +146,50 @@ function participantName(p) {
   if (!p) return 'Участник';
   if (typeof p.name === 'string' && p.name.trim()) return p.name.trim();
   return [p.first_name, p.last_name].filter(Boolean).join(' ').trim() || 'Участник';
+}
+
+function callPerson(conference, identity, isLocal, isMentor) {
+  const people = [conference?.mentor, conference?.guest].filter(Boolean);
+  if (identity) {
+    const found = people.find((person) => String(person.public_id) === String(identity));
+    if (found) return found;
+  }
+  if (!conference) return null;
+  if (isLocal) return isMentor ? conference.mentor : conference.guest;
+  return isMentor ? conference.guest : conference.mentor;
+}
+
+function callAvatarUrl(person) {
+  const raw = person?.avatar;
+  if (!raw || typeof raw !== 'string') return '';
+  return window.mediaUrl ? window.mediaUrl(raw) : raw;
+}
+
+function CallAvatar({ url, large = false }) {
+  const [broken, setBroken] = React.useState(false);
+  const size = large ? 'w-24 h-24' : 'w-7 h-7';
+  if (url && !broken) {
+    return (
+      <img
+        src={url}
+        alt=""
+        onError={() => setBroken(true)}
+        className={`${size} shrink-0 rounded-full object-cover bg-slate-100 ring-1 ring-black/10`}
+      />
+    );
+  }
+  const icon = large ? 'w-12 h-12' : 'w-4 h-4';
+  return (
+    <span
+      aria-hidden="true"
+      className={`${size} shrink-0 rounded-full bg-slate-200 text-slate-500 ring-1 ring-black/10 flex items-center justify-center`}
+    >
+      <svg viewBox="0 0 24 24" className={icon} fill="currentColor">
+        <circle cx="12" cy="9" r="3.2" />
+        <path d="M6.2 18.5c.8-2.4 2.9-3.8 5.8-3.8s5 1.4 5.8 3.8" />
+      </svg>
+    </span>
+  );
 }
 
 /** Собрать смешанный MediaStream из локальных и удалённых аудио LiveKit. */
@@ -367,7 +411,6 @@ function CallPage({ navigate, hashParams }) {
   const [isMentor, setIsMentor] = React.useState(false);
   const [layoutTick, setLayoutTick] = React.useState(0);
   const [selectedTileKey, setSelectedTileKey] = React.useState(null);
-  const [displayMode, setDisplayMode] = React.useState('focus');
   const [isFullscreen, setIsFullscreen] = React.useState(false);
   const [whiteboardOwnerId, setWhiteboardOwnerId] = React.useState('');
   const [whiteboardNotice, setWhiteboardNotice] = React.useState('');
@@ -954,24 +997,23 @@ function CallPage({ navigate, hashParams }) {
     bumpLayout();
   };
 
-  const toggleWhiteboard = () => {
-    if (!isMentor) return;
-    const room = roomRef.current;
-    const next = !whiteboardEnabled;
-    setWhiteboardEnabled(next);
-    if (!next) {
-      setSelectedTileKey((key) => (key === WHITEBOARD_TILE_KEY ? null : key));
-    } else {
-      setSelectedTileKey(WHITEBOARD_TILE_KEY);
-      setDisplayMode('focus');
+  const focusBoard = () => {
+    if (!WHITEBOARD_FEATURE_ENABLED) return;
+    if (!whiteboardEnabled) {
+      if (!isMentor) {
+        setWhiteboardNotice('Доску включает ведущий');
+        return;
+      }
+      setWhiteboardEnabled(true);
+      const room = roomRef.current;
+      if (room) publishWhiteboardVisibility(room, LK, true);
     }
-    if (room) publishWhiteboardVisibility(room, LK, next);
+    setSelectedTileKey(WHITEBOARD_TILE_KEY);
     bumpLayout();
   };
 
   const selectTile = React.useCallback((tileKey) => {
     setSelectedTileKey(tileKey);
-    setDisplayMode('focus');
     bumpLayout();
   }, [bumpLayout]);
 
@@ -1108,7 +1150,17 @@ function CallPage({ navigate, hashParams }) {
     );
   }
 
-  const { tiles: mediaTiles, audioPubs } = buildTiles(roomRef.current, LK);
+  const built = buildTiles(roomRef.current, LK);
+  const mediaTiles = built.tiles.map((tile) => ({
+    ...tile,
+    avatarUrl: callAvatarUrl(callPerson(
+      conference,
+      tile.participant?.identity,
+      tile.isLocal,
+      isMentor,
+    )),
+  }));
+  const audioPubs = built.audioPubs;
   const whiteboardTile = whiteboardEnabled ? {
     key: WHITEBOARD_TILE_KEY,
     type: 'whiteboard',
@@ -1123,8 +1175,8 @@ function CallPage({ navigate, hashParams }) {
   const boardTile = visibleTiles.find((tile) => tile.type === 'whiteboard');
   const mainTile = selectedTile || screenTile || boardTile || visibleTiles.find((tile) => !tile.isLocal && !tile.placeholder) || visibleTiles[0];
   const sideTiles = visibleTiles.filter((tile) => tile.key !== mainTile?.key);
-  const isCleanMode = displayMode === 'clean' || isFullscreen;
-  const isGridMode = displayMode === 'grid';
+  const isCleanMode = isFullscreen;
+  const boardIsMain = mainTile?.type === 'whiteboard';
   const title = conference
     ? `${participantName(conference.mentor)} ↔ ${participantName(conference.guest)}`
     : 'Созвон';
@@ -1241,66 +1293,47 @@ function CallPage({ navigate, hashParams }) {
       )}
 
       <div className={`flex-1 min-h-0 overflow-hidden ${isCleanMode ? 'relative p-0' : 'p-3 sm:p-4'}`}>
-        {isGridMode ? (
-          <div className={`h-full min-h-0 grid auto-rows-fr gap-3 ${visibleTiles.length <= 1 ? 'grid-cols-1' : visibleTiles.length === 2 ? 'md:grid-cols-2' : visibleTiles.length <= 4 ? 'sm:grid-cols-2' : 'sm:grid-cols-2 xl:grid-cols-3'}`}>
-            {visibleTiles.map((tile) => (
-              <VideoTile
-                key={tile.key}
-                tile={tile}
-                main
-                fit="contain"
-                ownerId={whiteboardOwnerId}
-                navigate={navigate}
-                selected={tile.key === selectedTileKey}
-                onSelect={() => selectTile(tile.key)}
-                isGridMode
-              />
-            ))}
-          </div>
-        ) : (
-          <div className={`h-full min-h-0 grid gap-3 ${isCleanMode ? 'grid-cols-1' : sideTiles.length ? 'lg:grid-cols-[minmax(0,1fr)_280px]' : 'grid-cols-1'}`}>
-            <VideoTile
-              tile={mainTile}
-              main
-              clean={isCleanMode}
-              fit="contain"
-              ownerId={whiteboardOwnerId}
-              navigate={navigate}
-              isGridMode={false}
-              onSelect={() => selectTile(mainTile?.key)}
-            />
+        <div className={`h-full min-h-0 grid gap-3 ${isCleanMode ? 'grid-cols-1' : sideTiles.length ? 'lg:grid-cols-[minmax(0,1fr)_280px]' : 'grid-cols-1'}`}>
+          <VideoTile
+            tile={mainTile}
+            main
+            clean={isCleanMode}
+            fit="contain"
+            ownerId={whiteboardOwnerId}
+            navigate={navigate}
+            onSelect={() => selectTile(mainTile?.key)}
+          />
 
-            {sideTiles.length > 0 && (
-              <aside className={isCleanMode
-                ? 'absolute right-3 top-3 z-10 flex flex-col gap-2 w-48 max-h-[calc(100%-7rem)] overflow-y-auto'
-                : 'grid gap-3 content-start max-h-full overflow-y-auto pr-1'}>
-                {sideTiles.map((tile) => (
-                  <VideoTile
-                    key={tile.key}
-                    tile={tile}
-                    compact={isCleanMode}
-                    clean={isCleanMode}
-                    fit="contain"
-                    ownerId={whiteboardOwnerId}
-                    navigate={navigate}
-                    isGridMode={false}
-                    selected={tile.key === selectedTileKey}
-                    onSelect={() => selectTile(tile.key)}
-                  />
-                ))}
-              </aside>
-            )}
-          </div>
-        )}
+          {sideTiles.length > 0 && (
+            <aside className={isCleanMode
+              ? 'absolute right-3 top-3 z-10 flex flex-col gap-2 w-48 max-h-[calc(100%-7rem)] overflow-y-auto'
+              : 'grid gap-3 content-start max-h-full overflow-y-auto pr-1'}>
+              {sideTiles.map((tile) => (
+                <VideoTile
+                  key={tile.key}
+                  tile={tile}
+                  compact={isCleanMode}
+                  clean={isCleanMode}
+                  fit="contain"
+                  ownerId={whiteboardOwnerId}
+                  navigate={navigate}
+                  selected={tile.key === selectedTileKey}
+                  onSelect={() => selectTile(tile.key)}
+                />
+              ))}
+            </aside>
+          )}
+        </div>
       </div>
 
       {audioPubs.map((item) => <AudioTrack key={item.key} publication={item.pub} />)}
 
       <div className={`${isCleanMode ? 'fixed bottom-4 left-1/2 z-20 max-w-[calc(100vw-1.5rem)] -translate-x-1/2 rounded-2xl bg-white px-3 py-3 shadow-soft ring-1 ring-black/[0.08]' : 'border-t border-black/[0.08] bg-white p-3 sm:p-4 pb-[max(1rem,env(safe-area-inset-bottom))]'} flex flex-wrap items-center justify-center gap-2 sm:gap-3`}>
-        <div className="flex items-center gap-1 rounded-full bg-black/[0.04] p-1">
-          <ModeButton active={displayMode === 'grid'} onClick={() => setDisplayMode('grid')}>Мозаика</ModeButton>
-          <ModeButton active={displayMode === 'focus'} onClick={() => setDisplayMode('focus')}>Крупно</ModeButton>
-        </div>
+        {WHITEBOARD_FEATURE_ENABLED && (
+          <CallControl label="Доска" active={boardIsMain} onClick={focusBoard}>
+            <I.Layers className="w-5 h-5" />
+          </CallControl>
+        )}
         <CallControl
           label={muted ? 'Микрофон выключен' : 'Микрофон включён'}
           active={!muted}
@@ -1341,11 +1374,6 @@ function CallPage({ navigate, hashParams }) {
             <I.Book className="w-5 h-5" />
           </CallControl>
         )}
-        {WHITEBOARD_FEATURE_ENABLED && isMentor && (
-          <CallControl label={whiteboardEnabled ? 'Скрыть доску' : 'Доска'} active={whiteboardEnabled} onClick={toggleWhiteboard}>
-            <I.Layers className="w-5 h-5" />
-          </CallControl>
-        )}
         <CallControl label="Полный экран" active={false} onClick={toggleFullscreen}>
           <I.Maximize className="w-5 h-5" />
         </CallControl>
@@ -1354,7 +1382,7 @@ function CallPage({ navigate, hashParams }) {
   );
 }
 
-function VideoTile({ tile, main = false, compact = false, clean = false, fit = 'cover', selected = false, onSelect, ownerId = '', navigate, isGridMode = false }) {
+function VideoTile({ tile, main = false, compact = false, clean = false, fit = 'cover', selected = false, onSelect, ownerId = '', navigate }) {
   const base = compact
     ? 'h-28 cursor-pointer'
     : main
@@ -1365,7 +1393,7 @@ function VideoTile({ tile, main = false, compact = false, clean = false, fit = '
   const selectedClass = clean ? '' : (selected ? 'ring-2 ring-sky-400' : 'hover:ring-sky-200');
   const isWhiteboard = tile?.type === 'whiteboard';
   const tileLabel = tile?.label || 'Участник';
-  const showBoard = isWhiteboard && !compact && (Boolean(main) || isGridMode);
+  const showBoard = isWhiteboard && !compact && Boolean(main);
   const hasVideo = Boolean(tile?.publication && !tile.placeholder);
   const localCamera = Boolean(tile?.isLocal && hasVideo && !tile?.isScreen);
   const shellClass = `relative block text-left overflow-hidden bg-white ${chrome} ${selectedClass} ${rounded} ${base} ${
@@ -1408,13 +1436,11 @@ function VideoTile({ tile, main = false, compact = false, clean = false, fit = '
       ) : (
         <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-white to-slate-50">
           <div className="flex flex-col items-center gap-3 px-4 text-center">
-            <div className={`${main ? 'w-24 h-24 text-3xl' : 'w-12 h-12 text-base'} rounded-full bg-sky-50 text-sky-800 flex items-center justify-center font-bold`}>
-              {(tile?.label || 'У').slice(0, 1).toUpperCase()}
-            </div>
+            <CallAvatar url={tile?.isScreen ? '' : tile?.avatarUrl} large={Boolean(main)} />
             {main && (
               <div>
                 <div className="text-xl sm:text-2xl font-bold text-ink">{tile?.label || 'Участник'}</div>
-                <div className="text-sm text-ink/50 mt-1">Камера выключена</div>
+                <div className="text-sm text-ink/50 mt-1">{tile?.isScreen ? 'Экран' : 'Камера выключена'}</div>
               </div>
             )}
           </div>
@@ -1423,6 +1449,7 @@ function VideoTile({ tile, main = false, compact = false, clean = false, fit = '
       {!clean && (
         <div className={`absolute inset-x-0 bottom-0 p-3 ${hasVideo ? 'bg-gradient-to-t from-black/70 to-transparent text-white' : 'text-ink'}`}>
           <div className="flex items-center gap-2">
+            {!tile?.isScreen && <CallAvatar url={tile?.avatarUrl} />}
             {tile?.isScreen && <span className={`text-[10px] px-2 py-0.5 rounded ${hasVideo ? 'bg-white/20' : 'bg-sky-50 text-sky-800'}`}>экран</span>}
             <span className={`${main ? 'text-sm' : 'text-xs'} font-semibold truncate`}>{tile?.label || 'Участник'}</span>
           </div>
@@ -1454,17 +1481,6 @@ function WhiteboardTile({ ownerId, navigate }) {
       embedded
       ownerPublicId={ownerId}
     />
-  );
-}
-
-function ModeButton({ active, onClick, children }) {
-  return (
-    <button type="button" onClick={onClick}
-      className={`h-9 px-3 rounded-full text-xs font-semibold transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-300 ${
-        active ? 'bg-white text-sky-800 shadow-sm' : 'text-ink/60 hover:bg-white/70'
-      }`}>
-      {children}
-    </button>
   );
 }
 

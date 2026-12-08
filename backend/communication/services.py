@@ -192,16 +192,22 @@ def mark_conference_joined(*, conference: Conference, user) -> Conference:
             conference.status == Conference.Status.ACTIVE
             and conference.last_mentor_left_at is not None
         )
+        became_active = conference.status == Conference.Status.WAITING
         conference.mentor_in_room = True
         conference.mentor_joined_at = conference.mentor_joined_at or now
         conference.last_mentor_left_at = None
-        conference.save(
-            update_fields=[
-                "mentor_in_room",
-                "mentor_joined_at",
-                "last_mentor_left_at",
-            ]
-        )
+        update_fields = [
+            "mentor_in_room",
+            "mentor_joined_at",
+            "last_mentor_left_at",
+        ]
+        # Занятие началось, как только ведущий вошёл.
+        # Не ждём, пока ученик подключится.
+        if became_active:
+            conference.status = Conference.Status.ACTIVE
+            conference.started_at = conference.started_at or now
+            update_fields.extend(["status", "started_at"])
+        conference.save(update_fields=update_fields)
 
     chat_conference_events.maybe_emit_conference_join_event(
         conference=conference,
@@ -370,7 +376,8 @@ def sync_conference_presence(conference: Conference) -> Conference:
             )
             update_fields.append("last_guest_left_at")
 
-    if guest_in_room and conference.status == Conference.Status.WAITING:
+    lesson_started = mentor_in_room or guest_in_room
+    if lesson_started and conference.status == Conference.Status.WAITING:
         conference.status = Conference.Status.ACTIVE
         conference.started_at = conference.started_at or now
         update_fields.extend(["status", "started_at"])

@@ -116,6 +116,7 @@ def build_registered_people(actor) -> dict:
         by_user.setdefault(enrollment.user_id, []).append(enrollment)
 
     is_admin = getattr(actor, "role", None) == "admin"
+    pro_until = _pro_until_by_user([person.pk for person in people])
     results = []
     for person in people:
         rows = by_user.get(person.pk, [])
@@ -158,9 +159,41 @@ def build_registered_people(actor) -> dict:
                     and profile.assigned_mentor_id
                     == getattr(actor, "pk", None)
                 ),
+                "is_pro": person.pk in pro_until,
+                "pro_ends_at": (
+                    pro_until[person.pk].isoformat()
+                    if person.pk in pro_until
+                    else None
+                ),
             }
         )
     return {"count": total, "results": results}
+
+
+def _pro_until_by_user(user_ids: list[int]) -> dict:
+    """Активный Про: user_id → дата окончания."""
+    from subscriptions.models import Entitlement
+    from subscriptions.services import PLAN_CODE_PRO
+
+    if not user_ids:
+        return {}
+    now = timezone.now()
+    rows = (
+        Entitlement.objects.filter(
+            user_id__in=user_ids,
+            revoked_at__isnull=True,
+            starts_at__lte=now,
+            ends_at__gt=now,
+            plan__code=PLAN_CODE_PRO,
+            plan__is_active=True,
+        )
+        .order_by("user_id", "-ends_at")
+        .values_list("user_id", "ends_at")
+    )
+    found: dict[int, object] = {}
+    for user_id, ends_at in rows:
+        found.setdefault(user_id, ends_at)
+    return found
 
 
 def build_course_students(course: Course) -> list[dict]:

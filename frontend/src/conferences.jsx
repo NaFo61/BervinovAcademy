@@ -5,7 +5,7 @@ const I = window.I;
 
 const STATUS_LABELS = {
   waiting: 'Ожидание',
-  active: 'Идёт',
+  active: 'Началось',
   completed: 'Завершена',
   declined: 'Отклонена',
   cancelled: 'Отменена',

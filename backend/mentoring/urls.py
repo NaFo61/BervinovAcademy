@@ -31,6 +31,7 @@ from .views import (
     AssignStudentMentorView,
     AssistantChatView,
     AssistantSettingsView,
+    GrantStudentProView,
     MentorChallengeDetailView,
     MentorCodeSubmissionsView,
     MentorCoursesOverviewView,
@@ -155,6 +156,11 @@ urlpatterns = [
         "mentoring/students/<uuid:user_public_id>/assign-mentor/",
         AssignStudentMentorView.as_view(),
         name="assign-student-mentor",
+    ),
+    path(
+        "mentoring/students/<uuid:user_public_id>/grant-pro/",
+        GrantStudentProView.as_view(),
+        name="grant-student-pro",
     ),
     path(
         "mentoring/assistant/chat/",

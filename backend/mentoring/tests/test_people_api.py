@@ -41,6 +41,8 @@ class TestMentorPeopleApi:
         assert row["is_assigned_to_me"] is False
         assert row["courses"] == []
         assert row["email"] == student_user.email
+        assert row["is_pro"] is False
+        assert row["pro_ends_at"] is None
         ids = [item["user_public_id"] for item in resp.data["results"]]
         assert str(mentor_user.public_id) not in ids
 
@@ -89,3 +91,37 @@ class TestMentorPeopleApi:
         assert row["on_course"] is True
         assert row["is_my_student"] is False
         assert row["courses"][0]["course_title"] == "Чужой курс"
+
+    def test_mentor_grants_pro_without_copying_email(
+        self, mentor_client, student_user
+    ):
+        from subscriptions.services import user_is_pro
+
+        resp = mentor_client.post(
+            "/api/mentoring/students/" f"{student_user.public_id}/grant-pro/",
+        )
+        assert resp.status_code == status.HTTP_200_OK
+        assert resp.data["user_public_id"] == str(student_user.public_id)
+        assert resp.data["is_pro"] is True
+        assert resp.data["ends_at"]
+        assert user_is_pro(student_user) is True
+        listed = mentor_client.get("/api/mentoring/people/")
+        row = next(
+            item
+            for item in listed.data["results"]
+            if item["user_public_id"] == str(student_user.public_id)
+        )
+        assert row["is_pro"] is True
+        assert row["pro_ends_at"]
+
+    def test_student_cannot_grant_pro(self, student_client, student_user):
+        resp = student_client.post(
+            "/api/mentoring/students/" f"{student_user.public_id}/grant-pro/",
+        )
+        assert resp.status_code == status.HTTP_403_FORBIDDEN
+
+    def test_cannot_grant_pro_to_mentor(self, mentor_client, mentor_user):
+        resp = mentor_client.post(
+            "/api/mentoring/students/" f"{mentor_user.public_id}/grant-pro/",
+        )
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST

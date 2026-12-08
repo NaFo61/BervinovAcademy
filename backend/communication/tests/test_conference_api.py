@@ -106,6 +106,11 @@ class TestConferenceApi:
         assert join.status_code == status.HTTP_200_OK
         assert join.data["token"]
         assert join.data["livekit_url"] == LIVEKIT_SETTINGS["LIVEKIT_URL"]
+        assert join.data["conference"]["status"] == "active"
+        started = Conference.objects.get(public_id=conf_id)
+        assert started.status == Conference.Status.ACTIVE
+        assert started.started_at is not None
+        assert started.guest_in_room is False
 
         guest_join = student_client.post(
             f"/api/communication/conferences/{conf_id}/join/",
