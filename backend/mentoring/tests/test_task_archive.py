@@ -25,6 +25,23 @@ from education.models import Enrollment
 from users.models import User
 
 
+@pytest.fixture(autouse=True)
+def ege_catalog(db):
+    EgeInformaticsPrototype.objects.bulk_create(
+        [
+            EgeInformaticsPrototype(
+                code=code,
+                task_number=number,
+                title=title,
+                aliases=list(aliases),
+                sort_order=order,
+            )
+            for order, (code, number, title, aliases) in enumerate(CATALOG, 1)
+        ],
+        ignore_conflicts=True,
+    )
+
+
 def _student(email, phone, first_name):
     return User.objects.create_user(
         email=email,
@@ -244,7 +261,7 @@ def test_kege_archive_card_links_course_and_assigns_one_student(
     url = f"/api/mentoring/courses/{course.public_id}/task-archive/"
     data = {
         "task_number": 2,
-        "prototype_name": "Граф",
+        "prototype_name": "Таблица истинности",
         "short_title": "Найти путь",
         "body": "Условие",
         "answer_key": "27",
@@ -381,7 +398,7 @@ def test_explanation_page_keeps_text_and_picture(
         url,
         {
             "task_number": 4,
-            "prototype_name": "схема",
+            "prototype_name": "Код Фано: сумма длин",
             "short_title": "Разбор",
             "body": "<p>Условие со <strong>схемой</strong></p>",
             "answer_key": "15",
@@ -601,7 +618,7 @@ def test_import_keeps_zip_prototypes_apart(
             {
                 "import_key": "ege-authored-202612-1-3-01",
                 "task_number": 1,
-                "prototype_code": "1.3",
+                "prototype_code": "1.2",
                 "prototype_name": "Сумма длин дорог",
                 "short_title": "Практика 01. Две дороги",
             },
@@ -636,14 +653,14 @@ def test_import_keeps_zip_prototypes_apart(
             {
                 "import_key": "ege-authored-202612-4-1-01",
                 "task_number": 4,
-                "prototype_code": "4.1",
+                "prototype_code": "4.2",
                 "prototype_name": "Кратчайшее кодовое слово",
                 "short_title": "Практика 01. Кратчайшее кодовое слово",
             },
             {
                 "import_key": "ege-authored-202612-4-2-01",
                 "task_number": 4,
-                "prototype_code": "4.2",
+                "prototype_code": "4.1",
                 "prototype_name": "Минимальная сумма длин кодов",
                 "short_title": "Практика 01. Минимальная сумма длин кодов",
             },
@@ -685,16 +702,12 @@ def test_import_keeps_zip_prototypes_apart(
         return keys
 
     one = groups(1)
-    assert len(one) == 4
+    assert len(one) == 3
     assert "1.1" in one
     assert "1.2" in one
     assert "1.4" in one
-    assert "Сумма длин дорог" in one
     assert set(groups(2)) == {"2.1", "2.2", "2.3"}
-    assert set(groups(4)) == {
-        "Кратчайшее кодовое слово",
-        "Минимальная сумма длин кодов",
-    }
+    assert set(groups(4)) == {"4.1", "4.2"}
     assert set(groups(25)) == {"25.1", "25.7"}
     assert all(item["prototype_code"] != "25" for item in rows)
     assert all(
@@ -710,7 +723,7 @@ def test_import_keeps_zip_prototypes_apart(
 
 
 @pytest.mark.django_db
-def test_import_guesses_prototype_from_import_key(
+def test_import_does_not_guess_prototype_from_import_key(
     course, mentor_user, settings, tmp_path
 ):
     settings.MEDIA_ROOT = tmp_path
@@ -736,10 +749,9 @@ def test_import_guesses_prototype_from_import_key(
         {"archive": SimpleUploadedFile("keys.zip", archive.read_bytes())},
         format="multipart",
     )
-    assert uploaded.status_code == 200, uploaded.json()
-    rows = mentor.get(url.replace("import/", "")).json()
-    names = {item["prototype_name"] for item in rows}
-    assert names == {"25.3", "25.4"}
+    assert uploaded.status_code == 400
+    assert "прототип" in uploaded.json()["detail"]
+    assert mentor.get(url.replace("import/", "")).json() == []
 
 
 @pytest.mark.django_db
@@ -818,7 +830,7 @@ def test_export_zip_round_trip_keeps_text_solution_and_photo(
         base,
         {
             "task_number": 4,
-            "prototype_name": "схема",
+            "prototype_name": "Код Фано: сумма длин",
             "short_title": "Разбор",
             "body": "<p>Условие со схемой</p>",
             "answer_key": "15",
@@ -984,7 +996,9 @@ def _make_card(mentor, url, number, title):
         url,
         {
             "task_number": number,
-            "prototype_name": "граф" if number == 1 else "схема",
+            "prototype_name": next(
+                row[2] for row in CATALOG if row[1] == number
+            ),
             "short_title": title,
             "body": f"Текст {title}: дано и что найти.",
             "answer_key": "1",
@@ -1057,6 +1071,7 @@ def test_clear_prototype_keeps_other_cards_and_import_restores(
         base,
         task_number=1,
         prototype_code="1.1",
+        prototype_name="Графы: два номера",
         short_title="Обычное",
     )
     cleared = mentor.post(
@@ -1226,3 +1241,115 @@ def test_imported_name_follows_mentor_rename(
     ).json()[0]
     assert item["prototype_code"] == created.json()["code"]
     assert item["prototype_title"] == "Коробки на складе"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "number,code,name",
+    [
+        (1, "1.3", "Сумма длин дорог"),
+        (4, "4.1", "Кратчайшее кодовое слово"),
+        (2, "4.1", "Код Фано: сумма длин"),
+        (4, "4.99", "Несуществующий тип"),
+    ],
+)
+def test_import_rejects_mismatched_prototypes_atomically(
+    course, mentor_user, tmp_path, number, code, name
+):
+    archive = _practice_zip(
+        tmp_path,
+        [
+            {
+                "task_number": 1,
+                "prototype_code": "1.1",
+                "prototype_name": "Графы: два номера",
+                "short_title": "Верная",
+            },
+            {
+                "task_number": number,
+                "prototype_code": code,
+                "prototype_name": name,
+                "short_title": "Ошибка",
+            },
+        ],
+    )
+    client = _client(mentor_user)
+    url = f"/api/mentoring/courses/{course.public_id}/task-archive/import/"
+    for preview in (True, False):
+        response = client.post(
+            url,
+            {
+                "archive": SimpleUploadedFile(
+                    "tasks.zip", archive.read_bytes()
+                ),
+                "dry_run": "1" if preview else "0",
+            },
+            format="multipart",
+        )
+        assert response.status_code == 400
+        assert "Ошибка" in response.json()["detail"]
+        assert not course.task_archive_items.exists()
+
+
+@pytest.mark.django_db
+def test_prototype_count_excludes_removed_cards(course, mentor_user):
+    client = _client(mentor_user)
+    url = f"/api/mentoring/courses/{course.public_id}/task-archive/"
+    created = client.post(
+        url,
+        {
+            "task_number": 4,
+            "prototype_code": "4.2",
+            "short_title": "Пример",
+            "body": "Условие",
+            "answer_key": "1",
+        },
+        format="json",
+    )
+    assert created.status_code == 201
+    item = course.task_archive_items.get(public_id=created.json()["public_id"])
+    from django.utils import timezone
+
+    item.removed_at = timezone.now()
+    item.save(update_fields=["removed_at"])
+    catalog = client.get("/api/mentoring/ege-informatics-prototypes/").json()
+    row = next(item for item in catalog if item["code"] == "4.2")
+    assert row["card_count"] == 0
+    assert row["has_history"] is True
+
+
+@pytest.mark.django_db
+def test_manual_card_does_not_fall_back_to_first_prototype(
+    course, mentor_user
+):
+    client = _client(mentor_user)
+    url = f"/api/mentoring/courses/{course.public_id}/task-archive/"
+    response = client.post(
+        url,
+        {
+            "task_number": 4,
+            "prototype_name": "Неизвестный тип",
+            "short_title": "Карточка",
+            "body": "Условие",
+            "answer_key": "1",
+        },
+        format="json",
+    )
+    assert response.status_code == 400
+    assert not course.task_archive_items.exists()
+
+
+@pytest.mark.django_db
+def test_catalog_keeps_deleted_defaults_deleted(mentor_user):
+    client = _client(mentor_user)
+    url = "/api/mentoring/ege-informatics-prototypes/"
+    rows = client.get(url).json()
+    assert {row["task_number"] for row in rows} == set(range(1, 28))
+    assert client.delete(f"{url}4.4/").status_code == 200
+    assert "4.4" not in {row["code"] for row in client.get(url).json()}
+    conflict = client.post(
+        url,
+        {"task_number": 4, "title": "Кратчайшее кодовое слово"},
+        format="json",
+    )
+    assert conflict.status_code == 400

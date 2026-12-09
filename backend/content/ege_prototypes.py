@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import re
 
+from django.db import transaction
+
 # code, task number, title, extra spellings
 CATALOG = (
     (
@@ -20,15 +22,27 @@ CATALOG = (
         "1.2",
         1,
         "Графы: сумма длин дорог",
-        ("1.2", "сумма длин", "зеркалка", "зеркальное задание"),
+        (
+            "1.2",
+            "сумма длин",
+            "сумма длин дорог",
+            "зеркалка",
+            "зеркальное задание",
+        ),
     ),
     ("1.3", 1, "Графы: сосед тупика", ("1.3", "сосед тупика", "тупик")),
     ("1.4", 1, "Сравнение сумм", ("1.4", "сравнение сумм")),
     (
+        "1.5",
+        1,
+        "Графы: длина одной дороги",
+        ("Длина между симметричными пунктами",),
+    ),
+    (
         "2",
         2,
         "Таблица истинности",
-        ("2", "логика", "таблица истинности"),
+        ("2", "логика", "таблица", "таблица истинности"),
     ),
     ("2.1", 2, "Одинаковые значения F", ("2.1",)),
     ("2.2", 2, "Разные значения F", ("2.2",)),
@@ -36,9 +50,24 @@ CATALOG = (
     ("3.1", 3, "Базы данных: сколько строк", ("3.1", "сколько строк")),
     ("3.2", 3, "Базы данных: сумма оценок", ("3.2", "сумма оценок")),
     ("3.3", 3, "Базы данных: одна оценка", ("3.3", "одна оценка")),
-    ("4.1", 4, "Код Фано: сумма длин", ("4.1", "сумма длин", "фано")),
-    ("4.2", 4, "Код Фано: один код", ("4.2", "один код")),
-    ("4.3", 4, "Код Фано: длина слова", ("4.3", "длина слова")),
+    (
+        "4.1",
+        4,
+        "Код Фано: сумма длин",
+        ("4.1", "сумма длин", "фано", "Минимальная сумма длин кодов"),
+    ),
+    (
+        "4.2",
+        4,
+        "Код Фано: один код",
+        ("4.2", "один код", "Кратчайшее кодовое слово"),
+    ),
+    (
+        "4.3",
+        4,
+        "Код Фано: длина слова",
+        ("4.3", "длина слова", "Минимальная длина закодированного слова"),
+    ),
     (
         "4.4",
         4,
@@ -160,7 +189,7 @@ def _catalog_group(task_number):
 
 
 def _db_group(task_number):
-    """Живой список с сайта. Пусто — ещё не засеяли, читаем CATALOG."""
+    """Живой список с сайта, включая намеренно пустые группы."""
     try:
         from django.apps import apps
         from django.db.utils import OperationalError, ProgrammingError
@@ -183,8 +212,6 @@ def _db_group(task_number):
         ValueError,
     ):
         return None
-    if not rows:
-        return None
     return [
         (row.code, row.task_number, row.title, tuple(row.aliases or ()))
         for row in rows
@@ -202,7 +229,7 @@ def _group(task_number, *, use_db=False):
 def _names_of(row) -> set[str]:
     code, _number, title, aliases = row
     names = {_norm(title), _norm(code)}
-    names.update(_norm(alias) for alias in aliases)
+    names.update(_norm(alias) for alias in aliases or ())
     return names
 
 
@@ -225,52 +252,45 @@ def resolve_code(
     if not group:
         return None
     known = {row[0]: row for row in group}
+    folded = _norm(raw_name)
+    explicit = str(prototype_code or "").strip()
+    if explicit:
+        if explicit in known and (
+            not folded or folded in _names_of(known[explicit])
+        ):
+            return explicit
+        return None
     for text in (lesson_title, raw_name):
         match = _CODE.search(str(text or "").strip())
         if match and match.group(1) in known:
             return match.group(1)
-    folded = _norm(raw_name)
     if folded:
         for row in group:
             if folded in _names_of(row):
                 return row[0]
-    explicit = str(prototype_code or "").strip()
-    if explicit in known:
-        if not folded or folded in _names_of(known[explicit]):
-            return explicit
-        if not fallback:
-            return None
     if fallback:
         return group[0][0]
     return None
 
 
-def ensure_ege_prototypes():
-    """Добавить стартовый список. Правки ментора не затираем."""
-    from content.models import EgeInformaticsPrototype
-
-    existing = set(
-        EgeInformaticsPrototype.objects.values_list("code", flat=True)
-    )
-    missing = [row for row in CATALOG if row[0] not in existing]
-    if not missing:
-        return
-    last = (
-        EgeInformaticsPrototype.objects.order_by("-sort_order")
-        .values_list("sort_order", flat=True)
-        .first()
-        or 0
-    )
-    for offset, (code, number, title, aliases) in enumerate(missing, start=1):
-        EgeInformaticsPrototype.objects.get_or_create(
-            code=code,
-            defaults={
-                "task_number": number,
-                "title": title,
-                "aliases": list(aliases),
-                "sort_order": last + offset,
-            },
-        )
+def archive_prototype_from_catalog(group, *, name="", code=""):
+    """Match an explicitly named prototype within a single EGE number."""
+    folded = _norm(name)
+    matches = [
+        row
+        for row in group
+        if folded
+        and folded
+        in _names_of((row.code, row.task_number, row.title, row.aliases))
+    ]
+    if code:
+        selected = next((row for row in group if row.code == code), None)
+        if not folded or selected in matches:
+            return selected
+        return None
+    if len(matches) == 1:
+        return matches[0]
+    return None
 
 
 def resolve_ege_prototype(
@@ -283,7 +303,6 @@ def resolve_ege_prototype(
 ):
     from content.models import EgeInformaticsPrototype
 
-    ensure_ege_prototypes()
     code = resolve_code(
         task_number,
         raw_name,
@@ -301,19 +320,22 @@ def _clean_title(raw) -> str:
     from content.task_archive import TaskArchiveError
 
     text = str(raw or "").strip()
-    if not text:
-        raise TaskArchiveError("Напишите название прототипа.")
+    if not _norm(text) or _CODE.fullmatch(text):
+        raise TaskArchiveError("Напишите название прототипа словами.")
     return text[:80]
 
 
-def _row_by_code(code):
+def _row_by_code(code, *, lock=False):
     from content.models import EgeInformaticsPrototype
     from content.task_archive import TaskArchiveError
 
     key = str(code or "").strip()
     if not key:
         raise TaskArchiveError("Выберите прототип.")
-    row = EgeInformaticsPrototype.objects.filter(code=key).first()
+    rows = EgeInformaticsPrototype.objects.filter(code=key)
+    if lock:
+        rows = rows.select_for_update()
+    row = rows.first()
     if row is None:
         raise TaskArchiveError("Прототип не найден.", status=404)
     return row
@@ -353,13 +375,30 @@ def serialize_ege_prototype(row, *, card_count=None) -> dict:
     }
 
 
+def _validate_catalog_title(number, title, *, exclude=None):
+    from django.db.models import Q
+
+    from content.models import EgeInformaticsPrototype
+    from content.task_archive import TaskArchiveError
+
+    rows = EgeInformaticsPrototype.objects.filter(
+        Q(task_number=number) | Q(title__iexact=title)
+    ).exclude(pk=exclude)
+    folded = _norm(title)
+    for row in rows:
+        names = _names_of((row.code, row.task_number, row.title, row.aliases))
+        if row.title.casefold() == title.casefold() or (
+            row.task_number == number and folded in names
+        ):
+            raise TaskArchiveError("Такое название уже есть в справочнике.")
+
+
 def create_ege_prototype(task_number, title):
     from django.db import IntegrityError
 
     from content.models import EgeInformaticsPrototype
     from content.task_archive import TaskArchiveError
 
-    ensure_ege_prototypes()
     try:
         number = int(task_number)
     except (TypeError, ValueError):
@@ -367,17 +406,17 @@ def create_ege_prototype(task_number, title):
     if number < 1 or number > 27:
         raise TaskArchiveError("Номер задания ЕГЭ — от 1 до 27.")
     name = _clean_title(title)
-    if EgeInformaticsPrototype.objects.filter(title__iexact=name).exists():
-        raise TaskArchiveError("Такое название уже есть.")
+    _validate_catalog_title(number, name)
     last = (
         EgeInformaticsPrototype.objects.filter(task_number=number)
         .order_by("-sort_order")
         .first()
     )
     order = (last.sort_order + 1) if last else number * 10
+    code = next_prototype_code(number)
     try:
         return EgeInformaticsPrototype.objects.create(
-            code=next_prototype_code(number),
+            code=code,
             task_number=number,
             title=name,
             aliases=[],
@@ -387,19 +426,16 @@ def create_ege_prototype(task_number, title):
         raise TaskArchiveError("Такое название уже есть.") from exc
 
 
+@transaction.atomic
 def rename_ege_prototype(code, title):
     from django.db import IntegrityError
 
-    from content.models import EgeInformaticsPrototype, TaskArchiveItem
+    from content.models import TaskArchiveItem
     from content.task_archive import TaskArchiveError
 
-    row = _row_by_code(code)
+    row = _row_by_code(code, lock=True)
     name = _clean_title(title)
-    clash = EgeInformaticsPrototype.objects.filter(title__iexact=name).exclude(
-        pk=row.pk
-    )
-    if clash.exists():
-        raise TaskArchiveError("Такое название уже есть.")
+    _validate_catalog_title(row.task_number, name, exclude=row.pk)
     old = row.title
     if old == name:
         return row
@@ -443,14 +479,15 @@ def move_ege_prototype(code, direction: str):
     return _row_by_code(row.code)
 
 
+@transaction.atomic
 def delete_ege_prototype(code):
     from content.task_archive import TaskArchiveError
 
-    row = _row_by_code(code)
+    row = _row_by_code(code, lock=True)
     count = row.archive_items.count()
     if count:
         raise TaskArchiveError(
-            f"У этого прототипа {count} заданий в архиве. "
-            "Сначала уберите их с полки."
+            f"У этого прототипа {count} карточек в архиве, "
+            "включая удалённые. Прототип нужен для истории."
         )
     row.delete()

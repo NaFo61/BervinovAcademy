@@ -92,7 +92,6 @@ function archiveDraft(item) {
   return {
     task_number: item.task_number ?? '1',
     prototype_code: item.prototype_code || '',
-    prototype_name: item.prototype_name || '',
     short_title: item.short_title || '',
     body: item.body || '',
     answer_key: item.answer_key || '',
@@ -321,8 +320,7 @@ function prototypesFor(catalog, taskNumber) {
 
 const EGE_NUMBERS = Array.from({ length: 27 }, (_, index) => index + 1);
 
-function PrototypeBook({ catalog, onChanged }) {
-  const [number, setNumber] = React.useState(1);
+function PrototypeBook({ catalog, number, onNumberChanged, reload }) {
   const [draft, setDraft] = React.useState('');
   const [editing, setEditing] = React.useState('');
   const [editTitle, setEditTitle] = React.useState('');
@@ -330,10 +328,11 @@ function PrototypeBook({ catalog, onChanged }) {
   const [busy, setBusy] = React.useState('');
   const rows = prototypesFor(catalog, number);
 
-  const reload = async () => {
-    const data = await window.fetchApiJson('/api/mentoring/ege-informatics-prototypes/', { auth: true });
-    onChanged(data || []);
-  };
+  React.useEffect(() => {
+    setEditing('');
+    setDraft('');
+    setError('');
+  }, [number]);
 
   const run = async (key, work) => {
     if (busy) return;
@@ -402,7 +401,7 @@ function PrototypeBook({ catalog, onChanged }) {
       <div className="max-w-sm">
         <ArchivePicker label="Номер задания" value={number}
           options={EGE_NUMBERS.map((value) => ({ value, label: `Задание ${value}` }))}
-          onChange={(next) => { setNumber(next); setEditing(''); setDraft(''); setError(''); }} />
+          onChange={onNumberChanged} />
       </div>
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       {rows.length === 0 ? (
@@ -430,9 +429,7 @@ function PrototypeBook({ catalog, onChanged }) {
                 <>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-ink">{row.title}</p>
-                    {row.card_count > 0 && (
-                      <p className="text-xs text-ink/50">В архиве: {row.card_count}</p>
-                    )}
+                    <p className="text-xs text-ink/50">В архивах курсов: {row.card_count || 0}</p>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     <button type="button" disabled={!!busy || index === 0}
@@ -450,10 +447,10 @@ function PrototypeBook({ catalog, onChanged }) {
                       className="h-9 px-2.5 rounded-lg bg-white ring-1 ring-black/[0.06] text-xs font-semibold text-violet-700">
                       Переименовать
                     </button>
-                    <button type="button" disabled={!!busy || row.card_count > 0}
+                    <button type="button" disabled={!!busy || row.has_history}
                       onClick={() => removeRow(row.code)}
                       className="h-9 px-2.5 rounded-lg bg-white ring-1 ring-black/[0.06] text-xs font-semibold text-red-700 disabled:opacity-40"
-                      title={row.card_count > 0 ? 'Сначала уберите задания с полки' : 'Удалить прототип'}>
+                      title={row.has_history ? 'Прототип связан с действующими или удалёнными карточками' : 'Удалить прототип'}>
                       Удалить
                     </button>
                   </div>
@@ -483,7 +480,7 @@ function withPrototype(draft, catalog, taskNumber) {
   return {
     ...draft,
     task_number: taskNumber,
-    prototype_code: keep ? draft.prototype_code : (options[0] ? options[0].code : draft.prototype_code),
+    prototype_code: keep ? draft.prototype_code : options[0]?.code || '',
   };
 }
 
@@ -662,7 +659,8 @@ function ArchiveCard({
               <select value={draft.prototype_code}
                 onChange={(event) => setDraft({ ...draft, prototype_code: event.target.value })}
                 className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] bg-white text-sm">
-                {prototypesFor(catalog, draft.task_number).map((row) => (
+                <option value="" disabled>Выберите прототип</option>
+              {prototypesFor(catalog, draft.task_number).map((row) => (
                   <option key={row.code} value={row.code}>{row.title}</option>
                 ))}
               </select>
@@ -843,6 +841,7 @@ function NewArchiveCard({ courseId, number, prototype, catalog, onCreated, onCan
             <select required value={draft.prototype_code}
               onChange={(event) => setDraft({ ...draft, prototype_code: event.target.value })}
               className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] bg-white text-sm">
+              <option value="" disabled>Выберите прототип</option>
               {prototypesFor(catalog, draft.task_number).map((row) => (
                 <option key={row.code} value={row.code}>{row.title}</option>
               ))}
@@ -926,6 +925,63 @@ function ArchiveImportPanel({ courseId, onImported }) {
   const [error, setError] = React.useState('');
   const inputRef = React.useRef(null);
 
+  const downloadInstructions = async () => {
+    if (busy) return;
+    setBusy('instructions');
+    setError('');
+    try {
+      const rows = await window.fetchApiJson('/api/mentoring/ege-informatics-prototypes/', { auth: true });
+      if (!Array.isArray(rows) || !rows.length) throw new Error('Справочник прототипов пуст.');
+      const catalog = EGE_NUMBERS.map((number) => {
+        const types = prototypesFor(rows, number);
+        return `### Задание ${number}\n${types.length ? types.map((item) => `- ${item.code} — ${item.title}`).join('\n') : '- Нет прототипов'}`;
+      }).join('\n\n');
+      const example = rows.find((item) => item.task_number === 4) || rows[0];
+      const sample = JSON.stringify({ pack_id: 'ege-practice-2026-001', tasks: [{
+        import_key: 'ege-practice-2026-001-01', task_number: example.task_number,
+        prototype_code: example.code, prototype_name: example.title,
+        short_title: 'Название задачи', body: '<p>Полное условие задачи.</p>',
+        answer_key: 'Ответ', solution_text: 'Решение с проверкой ответа.',
+        explanation_html: '<p>Объяснение для ученика.</p>', images: [],
+      }] }, null, 2);
+      const text = `# Инструкция для генерации заданий Bervinov Academy
+
+## Промпт для агента
+Создай задания ЕГЭ по информатике для импорта в архив Bervinov Academy.
+Номера заданий: [указать]. Прототипы: [выбрать из списка ниже]. Количество: [указать].
+Уровень и дополнительные требования: [указать].
+Для каждой карточки выбери ровно один подходящий тип из актуального списка ниже. Впиши его точный код и название, не придумывай новые типы. Если подходящего типа нет или классификация неоднозначна, уточни у преподавателя.
+Составь разнообразные, корректные и однозначные условия. Независимо проверь ответ и решение; не выдавай непроверенные результаты за проверенные. Приложи понятное пошаговое объяснение. Сохрани обозначения, числа и данные условия.
+Верни ZIP с tasks.json и необходимыми файлами, а также краткий отчёт о проверке. После загрузки преподаватель сначала нажимает «Проверить».
+
+## Формат архива
+ZIP содержит в корне tasks.json и, при необходимости, папку images/. Кодировка UTF-8. До 500 заданий за раз; JSON не больше 8 МБ, ZIP не больше 80 МБ. Отдельный JSON можно импортировать без картинок.
+Каждая карточка содержит task_number (целый номер ЕГЭ), prototype_code и prototype_name из списка, short_title, body (условие), answer_key (ответ строкой), solution_text, explanation_html и images (список имён файлов). При наличии рисунка положи PNG/JPEG/WebP в images/ и укажи имя файла в images и путь images/имя.png в HTML. Встроенный SVG может быть удалён при обработке HTML; предпочтителен PNG.
+import_key — уникальный и постоянный идентификатор карточки (1–64 символа: латинские буквы, цифры, двоеточие, дефис, подчёркивание). Для новых заданий используй новые уникальные ключи. Повторный импорт с тем же ключом обновляет карточку, а не создаёт копию; чужие ключи не используй. pack_id — идентификатор пачки. kege_number добавляй только при наличии настоящего номера КЭГЭ; не выдумывай.
+Пример показывает структуру, а не решённую задачу:
+
+\`\`\`json
+${sample}
+\`\`\`
+
+## Актуальные прототипы
+${catalog}
+`;
+      const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'инструкция-для-генерации-заданий.md';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setError(err.message || 'Не удалось получить справочник прототипов.');
+    } finally {
+      setBusy('');
+    }
+  };
+
   const pickFile = (next) => {
     const name = (next?.name || '').toLowerCase();
     if (!next || !(name.endsWith('.zip') || name.endsWith('.json'))) {
@@ -951,7 +1007,7 @@ function ArchiveImportPanel({ courseId, onImported }) {
         { method: 'POST', auth: true },
       );
       setPreview(data);
-      if (!dryRun && typeof onImported === 'function') onImported();
+      if (!dryRun && onImported) await onImported();
     } catch (err) {
       setError(err.message || 'Не удалось разобрать файл');
       setPreview(null);
@@ -963,7 +1019,14 @@ function ArchiveImportPanel({ courseId, onImported }) {
   return (
     <div className="rounded-2xl bg-white p-4 ring-1 ring-black/[0.06] space-y-3">
       <div>
-        <h3 className="font-bold">Импорт пачки</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-bold">Импорт пачки</h3>
+          <button type="button" disabled={!!busy} onClick={downloadInstructions}
+            className="h-10 px-4 rounded-xl bg-white ring-1 ring-black/[0.08] text-sm font-semibold text-violet-700 disabled:opacity-50">
+            {busy === 'instructions' ? 'Готовлю…' : 'Скачать ТЗ для генерации'}
+          </button>
+        </div>
+        <p className="mt-1 text-xs text-ink/55">Актуальные прототипы и формат ZIP для нейросети.</p>
         <p className="mt-1 text-sm text-ink/60">
           Задания попадут в архив этого курса и сами в уроки не встанут. Потом каждое можно перенести в модуль.
           Повторный импорт обновляет те же карточки, копии не плодит.
@@ -1003,11 +1066,20 @@ function ArchiveImportPanel({ courseId, onImported }) {
       {preview && (
         <div className="text-sm space-y-2">
           <p role="status" className="text-emerald-800">{preview.message}</p>
+          {preview.groups?.length > 0 && (
+            <ul aria-label="Количество заданий по прототипам" className="text-xs text-ink/70 space-y-1">
+              {preview.groups.map((group) => (
+                <li key={group.prototype_code}>
+                  {group.prototype_code} · {group.prototype_name} — {group.count}
+                </li>
+              ))}
+            </ul>
+          )}
           {preview.tasks?.length > 0 && (
             <ul className="max-h-36 overflow-auto text-xs text-ink/70 space-y-1">
               {preview.tasks.map((task) => (
                 <li key={`${task.task_number}-${task.prototype_name}-${task.short_title}`}>
-                  {task.task_number}. {task.prototype_name} — {task.short_title}
+                  {task.task_number}. {task.prototype_name} ({task.prototype_code}) — {task.short_title}
                 </li>
               ))}
             </ul>
@@ -1021,7 +1093,9 @@ function ArchiveImportPanel({ courseId, onImported }) {
 function TaskArchiveShelf({ courseId, onAssign }) {
   const [items, setItems] = React.useState([]);
   const [catalog, setCatalog] = React.useState([]);
-  const [selection, setSelection] = React.useState({ number: null, prototype: '' });
+  const [selection, setSelection] = React.useState({ number: 1, prototype: '' });
+  const [catalogError, setCatalogError] = React.useState('');
+  const catalogRequest = React.useRef(0);
   const [adding, setAdding] = React.useState(false);
   const [query, setQuery] = React.useState('');
   const [newCardId, setNewCardId] = React.useState('');
@@ -1058,13 +1132,24 @@ function TaskArchiveShelf({ courseId, onAssign }) {
 
   React.useEffect(() => { load(); }, [load]);
 
-  React.useEffect(() => {
-    let active = true;
-    window.fetchApiJson('/api/mentoring/ege-informatics-prototypes/', { auth: true })
-      .then((rows) => { if (active) setCatalog(rows || []); })
-      .catch(() => { if (active) setCatalog([]); });
-    return () => { active = false; };
+  const loadCatalog = React.useCallback(async () => {
+    const request = ++catalogRequest.current;
+    try {
+      const rows = await window.fetchApiJson('/api/mentoring/ege-informatics-prototypes/', { auth: true });
+      if (request === catalogRequest.current) {
+        setCatalog(rows);
+        setCatalogError('');
+      }
+    } catch {
+      if (request === catalogRequest.current) {
+        setCatalogError('Не удалось обновить справочник прототипов.');
+      }
+    }
   }, []);
+  React.useEffect(() => {
+    loadCatalog();
+    return () => { catalogRequest.current += 1; };
+  }, [loadCatalog]);
 
   const toggleHide = () => {
     setHideDetails((hidden) => !hidden);
@@ -1100,7 +1185,7 @@ function TaskArchiveShelf({ courseId, onAssign }) {
         { method: 'POST', auth: true, body },
       );
       setClearAsk(null);
-      await load({ silent: true });
+      await Promise.all([load({ silent: true }), loadCatalog()]);
     } catch (err) {
       setClearAsk(null);
       setClearError(err.message || 'Не удалось удалить');
@@ -1125,35 +1210,49 @@ function TaskArchiveShelf({ courseId, onAssign }) {
         : item
     )));
     setNewCardId('');
+    loadCatalog();
   };
 
   if (loading) return <p className="text-sm text-ink/50">Загрузка заданий…</p>;
   if (error) return <p className="text-sm text-red-600">{error}</p>;
 
-  const search = query.trim().toLowerCase();
-  const normalizedNumber = search.replace(/^#?0*/, '');
-  const matching = items.filter((item) => {
-    if (!search) return true;
-    if (item.kege_number === normalizedNumber) return true;
-    const title = item.prototype_title || item.prototype_name || '';
+  const number = selection.number;
+  const prototypes = prototypesFor(catalog, number);
+  const selected = prototypes.find((row) => row.code === selection.prototype) || prototypes[0];
+  const prototype = selected?.code;
+  const titleByCode = new Map(catalog.map((row) => [row.code, row.title]));
+  const matches = (item, value) => {
+    const search = value.trim().toLowerCase();
+    if (!search || item.kege_number === search.replace(/^#?0*/, '')) return true;
+    const title = titleByCode.get(item.prototype_code) || item.prototype_name;
     return [item.short_title, title, item.prototype_code]
-      .some((value) => String(value || '').toLowerCase().includes(search));
-  });
-  const numbers = [...new Set(matching.map((item) => item.task_number))].sort((a, b) => a - b);
-  const number = numbers.includes(selection.number) ? selection.number : numbers[0];
-  const numbered = matching.filter((item) => item.task_number === number);
-  const present = new Set(numbered.map((item) => item.prototype_code || item.prototype_name));
-  const prototypes = prototypesFor(catalog, number).map((row) => row.code).filter((code) => present.has(code));
-  present.forEach((code) => { if (code && !prototypes.includes(code)) prototypes.push(code); });
-  const prototype = prototypes.includes(selection.prototype) ? selection.prototype : prototypes[0];
-  const labelOf = (code) => {
-    const known = catalog.find((row) => row.code === code);
-    if (known) return known.title;
-    const item = numbered.find((row) => (row.prototype_code || row.prototype_name) === code);
-    return (item && (item.prototype_title || item.prototype_name)) || code;
+      .some((field) => String(field || '').toLowerCase().includes(search));
   };
-  const visible = numbered.filter((item) => (item.prototype_code || item.prototype_name) === prototype)
-    .sort((a, b) => a.order_index - b.order_index);
+  const shelf = items.filter((item) => item.task_number === number && item.prototype_code === prototype);
+  const visible = shelf.filter((item) => matches(item, query)).sort((a, b) => a.order_index - b.order_index);
+  const legacy = items.filter((item) => item.task_number === number
+    && !titleByCode.has(item.prototype_code) && matches(item, query));
+  const selectNumber = (next) => {
+    setSelection({ number: next, prototype: '' });
+    setNewCardId('');
+  };
+  const searchCards = (value) => {
+    setQuery(value);
+    setNewCardId('');
+    if (!value.trim() || shelf.some((item) => matches(item, value))) return;
+    const found = items.find((item) => EGE_NUMBERS.includes(item.task_number) && matches(item, value));
+    if (found) setSelection({ number: found.task_number, prototype: found.prototype_code });
+  };
+  const renderCard = (item, index) => (
+    <li key={item.public_id} className={index ? 'border-t border-black/[0.06]' : ''}>
+      <ArchiveCard item={item} courseId={courseId} catalog={catalog}
+        detailsOpen={!hideDetails || openIds.has(item.public_id)}
+        onToggleDetails={hideDetails ? () => toggleOne(item.public_id) : null}
+        onExport={() => exportZip(item.public_id)}
+        exportBusy={exporting === item.public_id}
+        isNew={item.public_id === newCardId} onSaved={replace} onAssign={onAssign} />
+    </li>
+  );
 
   return (
     <section className="max-w-4xl space-y-4" data-screen-label="Task archive">
@@ -1195,65 +1294,66 @@ function TaskArchiveShelf({ courseId, onAssign }) {
       </div>
       {exportError && <p role="alert" className="text-sm text-red-600">{exportError}</p>}
       {clearError && <p role="alert" className="text-sm text-red-600">{clearError}</p>}
-      <PrototypeBook catalog={catalog} onChanged={setCatalog} />
-      <ArchiveImportPanel courseId={courseId} onImported={() => load({ silent: true })} />
+      {catalogError && (
+        <p role="alert" className="text-sm text-red-600">
+          {catalogError} <button type="button" onClick={loadCatalog} className="underline">Повторить</button>
+        </p>
+      )}
+      <PrototypeBook catalog={catalog} number={number} onNumberChanged={selectNumber} reload={loadCatalog} />
+      <ArchiveImportPanel courseId={courseId} onImported={() => Promise.all([load({ silent: true }), loadCatalog()])} />
       {adding && <NewArchiveCard courseId={courseId} number={number} prototype={prototype} catalog={catalog}
         onCancel={() => setAdding(false)} onCreated={(saved) => {
           setAdding(false);
+          loadCatalog();
           setNewCardId(saved.public_id);
           if (hideDetails) setOpenIds(new Set([saved.public_id]));
-          setSelection({ number: saved.task_number, prototype: saved.prototype_code || saved.prototype_name });
+          setSelection({ number: saved.task_number, prototype: saved.prototype_code });
           setQuery('');
           setItems((prev) => [...prev, {
             ...saved,
             editUrl: `/api/mentoring/courses/${encodeURIComponent(courseId)}/task-archive/${encodeURIComponent(saved.public_id)}/`,
           }]);
         }} />}
-      {items.length > 0 && (
-        <div className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-black/[0.06]">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <ArchivePicker label="Номер ЕГЭ" value={number} empty="Нет заданий"
-              options={numbers.map((value) => ({ value, label: `Задание ${value}` }))}
-              onChange={(next) => { setSelection({ number: next, prototype: '' }); setNewCardId(''); }} />
-            <ArchivePicker label="Прототип" value={prototype} empty="Нет прототипов"
-              options={prototypes.map((value) => ({ value, label: labelOf(value) }))}
-              onChange={(next) => { setSelection({ number, prototype: next }); setNewCardId(''); }} />
-          </div>
-          {visible.length > 0 && prototype && (
-            <button type="button" disabled={!!clearing}
-              onClick={() => setClearAsk({
-                scope: prototype,
-                title: 'Удалить задания прототипа?',
-                body: `Пропадёт ${visible.length} заданий «${labelOf(prototype)}». Уроки в курсе останутся. Вернуть нельзя.`,
-                confirmLabel: 'Удалить',
-              })}
-              className="h-10 px-4 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm font-semibold text-red-700 disabled:opacity-50">
-              {clearing && clearing !== 'all' ? 'Удаляю…' : 'Удалить этот прототип'}
-            </button>
-          )}
-          <details onToggle={(event) => { if (!event.currentTarget.open) setQuery(''); }}>
-            <summary className="w-fit cursor-pointer text-sm font-medium text-violet-700">Поиск заданий</summary>
-            <input type="search" aria-label="Поиск заданий" value={query}
-              onChange={(event) => { setQuery(event.target.value); setNewCardId(''); }}
-              placeholder="Название, прототип или номер из КЭГЭ"
-              className="mt-2 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
-          </details>
+      <div className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-black/[0.06]">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <ArchivePicker label="Номер ЕГЭ" value={number} empty="Нет заданий"
+            options={EGE_NUMBERS.map((value) => ({ value, label: `Задание ${value}` }))}
+            onChange={selectNumber} />
+          <ArchivePicker label="Прототип" value={prototype} empty="Нет прототипов"
+            options={prototypes.map((row) => ({ value: row.code, label: row.title }))}
+            onChange={(next) => { setSelection({ number, prototype: next }); setNewCardId(''); }} />
+        </div>
+        {shelf.length > 0 && prototype && (
+          <button type="button" disabled={!!clearing}
+            onClick={() => setClearAsk({
+              scope: prototype,
+              title: 'Удалить задания прототипа?',
+              body: `Пропадёт ${shelf.length} заданий «${selected.title}». Уроки в курсе останутся. Вернуть нельзя.`,
+              confirmLabel: 'Удалить',
+            })}
+            className="h-10 px-4 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm font-semibold text-red-700 disabled:opacity-50">
+            {clearing && clearing !== 'all' ? 'Удаляю…' : 'Очистить этот прототип'}
+          </button>
+        )}
+        <details onToggle={(event) => { if (!event.currentTarget.open) setQuery(''); }}>
+          <summary className="w-fit cursor-pointer text-sm font-medium text-violet-700">Поиск заданий</summary>
+          <input type="search" aria-label="Поиск заданий" value={query}
+            onChange={(event) => searchCards(event.target.value)}
+            placeholder="Название, прототип или номер из КЭГЭ"
+            className="mt-2 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+        </details>
+      </div>
+      {visible.length > 0 ? (
+        <ol aria-label="Задания выбранного прототипа" className="rounded-2xl bg-white ring-1 ring-black/[0.06]">
+          {visible.map(renderCard)}
+        </ol>
+      ) : <p className="text-sm text-ink/60">{query.trim() ? 'Задания не найдены.' : 'В этом прототипе пока нет заданий.'}</p>}
+      {legacy.length > 0 && (
+        <div>
+          <h3 className="mb-2 text-sm font-semibold">Карточки без прототипа из справочника</h3>
+          <ol className="rounded-2xl bg-white ring-1 ring-black/[0.06]">{legacy.map(renderCard)}</ol>
         </div>
       )}
-      {visible.length ? (
-        <ol aria-label="Задания выбранного прототипа" className="rounded-2xl bg-white ring-1 ring-black/[0.06]">
-          {visible.map((item, index) => (
-            <li key={item.public_id} className={index ? 'border-t border-black/[0.06]' : ''}>
-              <ArchiveCard item={item} courseId={courseId} catalog={catalog}
-                detailsOpen={!hideDetails || openIds.has(item.public_id)}
-                onToggleDetails={hideDetails ? () => toggleOne(item.public_id) : null}
-                onExport={() => exportZip(item.public_id)}
-                exportBusy={exporting === item.public_id}
-                isNew={item.public_id === newCardId} onSaved={replace} onAssign={onAssign} />
-            </li>
-          ))}
-        </ol>
-      ) : <p className="text-sm text-ink/60">{search ? 'Задания не найдены.' : 'В архиве пока нет заданий.'}</p>}
       {window.ConfirmDialog && (
         <window.ConfirmDialog
           open={!!clearAsk}

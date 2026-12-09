@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 import hashlib
 import json
 from pathlib import Path
@@ -24,10 +25,13 @@ from fixture.content_pack import (
 
 from content.attachments import is_image_attachment
 from content.ege_prototypes import (
-    ensure_ege_prototypes,
-    resolve_ege_prototype,
+    archive_prototype_from_catalog,
 )
-from content.models import LessonAttachment, TaskArchiveItem
+from content.models import (
+    EgeInformaticsPrototype,
+    LessonAttachment,
+    TaskArchiveItem,
+)
 from content.task_archive import (
     TaskArchiveError,
     _kege_number,
@@ -38,14 +42,10 @@ from content.theory_blocks import blocks_from_html
 
 _UNIT = re.compile(r"^(\d+)\.(\d+)\s*(.*)$", re.DOTALL)
 _THEORY_PREFIX = re.compile(r"^Теория\.?\s*", re.IGNORECASE)
-_DOT_CODE = re.compile(r"(?<!\d)(\d{1,2}\.\d{1,2})(?!\d)")
-_PLAIN_CODE = re.compile(r"^\d{1,2}(?:\.\d{1,2})?$")
-_GENERIC_PROTO = frozenset({"", "импорт", "задание"})
 _MAX_TASKS = 500
 
 
 def import_archive_file(course, path: Path, *, dry_run: bool) -> dict:
-    ensure_ege_prototypes()
     path = Path(path)
     suffix = path.suffix.lower()
     if suffix == ".json":
@@ -86,27 +86,72 @@ def _import_tree(course, root: Path, *, dry_run: bool, json_file=None) -> dict:
             "За один раз можно импортировать до 500 заданий."
         )
 
-    created = 0
-    updated = 0
-    preview = []
+    # Lock catalog rows in a single order before validating the entire pack.
     with transaction.atomic():
-        for row in rows:
-            _use_catalog_name(row)
-            was_created = _upsert_row(course, file_root, row, dry_run=dry_run)
-            if was_created:
-                created += 1
-            else:
-                updated += 1
-            if len(preview) < 40:
-                preview.append(
-                    {
-                        "short_title": row["short_title"],
-                        "task_number": row["task_number"],
-                        "prototype_name": row["prototype_name"],
-                    }
-                )
-        if dry_run:
-            transaction.set_rollback(True)
+        return _import_rows(course, file_root, rows, dry_run=dry_run)
+
+
+def _import_rows(course, file_root, rows, *, dry_run):
+    groups = {}
+    prototypes = EgeInformaticsPrototype.objects.filter(
+        task_number__in={row["task_number"] for row in rows}
+    ).order_by("pk")
+    if not dry_run:
+        prototypes = prototypes.select_for_update()
+    for prototype in prototypes:
+        groups.setdefault(prototype.task_number, []).append(prototype)
+
+    keys = set()
+    for row in rows:
+        if row["import_key"] in keys:
+            raise TaskArchiveError(
+                f"«{row['short_title']}»: повторяется import_key "
+                f"«{row['import_key']}». Укажите уникальные ключи."
+            )
+        keys.add(row["import_key"])
+        _use_catalog_name(row, groups.get(row["task_number"], ()))
+
+    kege_numbers = set()
+    pending = []
+    for row in rows:
+        kege = (
+            _kege_number(row.get("kege_number")) if row["kege_set"] else None
+        )
+        if kege and kege in kege_numbers:
+            raise TaskArchiveError(f"КЭГЭ №{kege} повторяется в файле.")
+        if kege:
+            kege_numbers.add(kege)
+        pending.append(_upsert_row(course, file_root, row, dry_run=True))
+
+    if not dry_run:
+        pending = [
+            _upsert_row(course, file_root, row, dry_run=False) for row in rows
+        ]
+    created = sum(pending)
+    updated = len(pending) - created
+
+    counts = Counter(
+        (row["task_number"], row["prototype"].code, row["prototype_name"])
+        for row in rows
+    )
+    summary = [
+        {
+            "task_number": number,
+            "prototype_code": code,
+            "prototype_name": name,
+            "count": count,
+        }
+        for (number, code, name), count in sorted(counts.items())
+    ]
+    preview = [
+        {
+            "short_title": row["short_title"],
+            "task_number": row["task_number"],
+            "prototype_name": row["prototype_name"],
+            "prototype_code": row["prototype"].code,
+        }
+        for row in rows[:40]
+    ]
 
     if dry_run:
         message = f"Проверка пройдена: новых {created}, обновлений {updated}."
@@ -122,6 +167,7 @@ def _import_tree(course, root: Path, *, dry_run: bool, json_file=None) -> dict:
         "dry_run": dry_run,
         "message": message,
         "tasks": preview,
+        "groups": summary,
     }
 
 
@@ -235,9 +281,10 @@ def _from_pack_lesson(lesson: dict, index: int, pack_id: str) -> dict:
             solution = str(lesson.get("solution_template") or "")
     if str(lesson.get("task_number") or "").strip():
         number = _positive_number(lesson.get("task_number"), title)
-    if str(lesson.get("prototype_name") or "").strip():
-        prototype = str(lesson["prototype_name"]).strip()
-    proto_code = _guess_prototype_code(number, lesson)
+    proto_code = str(lesson.get("prototype_code") or "").strip()
+    prototype = str(lesson.get("prototype_name") or "").strip() or (
+        "" if proto_code else prototype
+    )
     key = _hash_key(pack_id, title)
     return _row(
         task_number=number,
@@ -267,9 +314,10 @@ def _from_task(raw, index: int, pack_id: str) -> dict:
         number = _positive_number(raw.get("task_number"), title)
     else:
         number = guessed
-    if str(raw.get("prototype_name") or "").strip():
-        prototype = str(raw["prototype_name"]).strip()
-    proto_code = _guess_prototype_code(number, raw)
+    proto_code = str(raw.get("prototype_code") or "").strip()
+    prototype = str(raw.get("prototype_name") or "").strip() or (
+        "" if proto_code else prototype
+    )
     if raw.get("short_title"):
         short = title
     body = str(raw.get("body") or raw.get("question_text") or "")
@@ -285,6 +333,8 @@ def _from_task(raw, index: int, pack_id: str) -> dict:
     if key_raw and re.fullmatch(r"[A-Za-z0-9:_-]{1,64}", key_raw):
         key = key_raw
     else:
+        if key_raw:
+            raise TaskArchiveError(f"«{title}»: недопустимый import_key.")
         key = _hash_key(pack_id, f"{index}\n{title}")
     images = [str(name) for name in (raw.get("images") or [])]
     single = raw.get("image")
@@ -307,64 +357,24 @@ def _from_task(raw, index: int, pack_id: str) -> dict:
     )
 
 
-def _use_catalog_name(row: dict) -> None:
-    prototype = resolve_ege_prototype(
-        row["task_number"],
-        row.get("prototype_name") or "",
-        lesson_title=row.get("short_title") or "",
-        prototype_code=row.get("prototype_code") or "",
-        fallback=False,
-    )
-    if prototype is None:
-        name = str(row.get("prototype_name") or "").strip()
-        code = str(row.get("prototype_code") or "").strip()
-        if name.casefold() in _GENERIC_PROTO and code:
-            row["prototype_name"] = code[:80]
+def _use_catalog_name(row: dict, group) -> None:
+    number = row["task_number"]
+    name = row["prototype_name"]
+    code = row["prototype_code"]
+    selected = archive_prototype_from_catalog(group, name=name, code=code)
+    if selected is not None:
+        row["prototype"] = selected
+        row["prototype_name"] = selected.title
         return
-    row["prototype"] = prototype
-    row["prototype_name"] = prototype.title
-    row["task_number"] = prototype.task_number
-
-
-def _guess_prototype_code(task_number, raw: dict) -> str:
-    """Код из JSON, ключа импорта или имени файла, без угадывания типа."""
-    explicit = str(raw.get("prototype_code") or "").strip()
-    if _PLAIN_CODE.fullmatch(explicit):
-        return explicit
-    blobs = [
-        raw.get("import_key"),
-        raw.get("short_title"),
-        raw.get("title"),
-        raw.get("image"),
-        " ".join(str(name) for name in (raw.get("images") or [])),
-    ]
-    for blob in blobs:
-        code = _code_in_text(task_number, blob)
-        if code:
-            return code
-    return explicit
-
-
-def _code_in_text(task_number, text) -> str:
-    blob = str(text or "")
-    dotted = _DOT_CODE.search(blob)
-    if dotted:
-        return dotted.group(1)
-    try:
-        number = int(task_number)
-    except (TypeError, ValueError):
-        return ""
-    dashed = re.search(
-        rf"(?:^|[^\d]){number}-(\d{{1,2}})(?:[^\d]|$)",
-        blob,
+    raise TaskArchiveError(
+        f"«{row['short_title']}»: неизвестный, неоднозначный или "
+        f"несовместимый прототип для задания {number}: "
+        f"код «{code or 'не указан'}», название «{name or 'не указано'}». "
+        "Укажите подходящие код и название из справочника прототипов."
     )
-    if dashed:
-        return f"{number}.{dashed.group(1)}"
-    return ""
 
 
 def _row(**fields) -> dict:
-    fields["prototype_name"] = (fields["prototype_name"] or "импорт")[:80]
     fields["short_title"] = fields["short_title"][:200]
     fields["prototype_code"] = str(fields.get("prototype_code") or "").strip()
     return fields
@@ -380,8 +390,8 @@ def _shelf_from_title(title: str) -> tuple[int, str, str]:
     plain = re.match(r"^(\d+)\s+(.*)$", text)
     if plain:
         rest = plain.group(2).strip()
-        return int(plain.group(1)), "импорт", (rest or text)[:200]
-    return 1, "импорт", text[:200]
+        return int(plain.group(1)), "", (rest or text)[:200]
+    return 1, "", text[:200]
 
 
 def _positive_number(raw, title: str) -> int:

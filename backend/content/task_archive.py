@@ -13,7 +13,7 @@ from rest_framework.exceptions import ValidationError as DrfValidationError
 from communication.models import UserNotification
 from content.attachments import serialize_attachment
 from content.ege_prototypes import (
-    ensure_ege_prototypes,
+    archive_prototype_from_catalog,
     resolve_ege_prototype,
 )
 from content.models import (
@@ -118,31 +118,22 @@ def _bind_prototype(item, payload, *, creating: bool) -> None:
     number = item.task_number
     if creating or "task_number" in payload:
         number = _task_number(payload.get("task_number"))
-    code = ""
-    if "prototype_code" in payload:
-        code = str(payload.get("prototype_code") or "").strip()
-    if code:
-        ensure_ege_prototypes()
-        row = EgeInformaticsPrototype.objects.filter(code=code).first()
-        if row is None:
-            raise TaskArchiveError("Выберите прототип из списка.")
-        if row.task_number != number:
-            raise TaskArchiveError("Этот прототип от другого номера задания.")
-    else:
-        raw = (
-            payload.get("prototype_name")
-            if "prototype_name" in payload
-            else item.prototype_name
-        )
-        row = resolve_ege_prototype(number, raw)
+    code = str(payload.get("prototype_code") or "").strip()
+    if not creating and not code and "prototype_name" not in payload:
+        code = item.prototype.code if item.prototype_id else ""
+    name = str(payload.get("prototype_name") or "").strip()
+    if not code and not name and not creating:
+        name = item.prototype_name
+    group = (
+        EgeInformaticsPrototype.objects.select_for_update()
+        .filter(task_number=number)
+        .order_by("pk")
+    )
+    row = archive_prototype_from_catalog(group, code=code, name=name)
     if row is None:
-        item.task_number = number
-        item.prototype = None
-        if creating or "prototype_name" in payload:
-            item.prototype_name = _clean_text(
-                payload.get("prototype_name"), "Прототип", 80
-            )
-        return
+        raise TaskArchiveError(
+            "Выберите существующий прототип для этого номера задания."
+        )
     item.task_number = number
     item.prototype = row
     item.prototype_name = row.title
@@ -518,6 +509,7 @@ def archive_items_for_prototype(course: Course, prototype_code: str):
     return matched
 
 
+@transaction.atomic
 def create_archive_item(course: Course, payload: dict) -> TaskArchiveItem:
     item = TaskArchiveItem(
         course=course,
@@ -535,6 +527,7 @@ def create_archive_item(course: Course, payload: dict) -> TaskArchiveItem:
     return item
 
 
+@transaction.atomic
 def update_archive_item(
     item: TaskArchiveItem, payload: dict
 ) -> TaskArchiveItem:

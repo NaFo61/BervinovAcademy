@@ -28,7 +28,6 @@ from content.editor_registry import user_can_edit_course
 from content.ege_prototypes import (
     create_ege_prototype,
     delete_ege_prototype,
-    ensure_ege_prototypes,
     move_ege_prototype,
     rename_ege_prototype,
     serialize_ege_prototype,
@@ -127,7 +126,15 @@ def _filter_archive_prototype(queryset, prototype: str):
 
 def _prototype_row(row) -> dict:
     count = getattr(row, "card_count", None)
-    return serialize_ege_prototype(row, card_count=count)
+    if count is None:
+        count = row.archive_items.filter(removed_at__isnull=True).count()
+    has_history = getattr(row, "has_history", None)
+    if has_history is None:
+        has_history = count > 0 or row.archive_items.exists()
+    return {
+        **serialize_ege_prototype(row, card_count=count),
+        "has_history": bool(has_history),
+    }
 
 
 class EgeInformaticsPrototypeListView(APIView):
@@ -136,9 +143,12 @@ class EgeInformaticsPrototypeListView(APIView):
     permission_classes = [IsAuthenticated, IsMentorOrAdmin]
 
     def get(self, request):
-        ensure_ege_prototypes()
         rows = EgeInformaticsPrototype.objects.annotate(
-            card_count=Count("archive_items")
+            card_count=Count(
+                "archive_items",
+                filter=Q(archive_items__removed_at__isnull=True),
+            ),
+            has_history=Count("archive_items"),
         )
         return Response([_prototype_row(row) for row in rows])
 
@@ -192,7 +202,6 @@ class CourseTaskArchiveView(APIView):
         denied = _guard_course(request.user, course)
         if denied:
             return denied
-        ensure_ege_prototypes()
         ensure_course_archive(course)
         items = (
             live_archive_items(course)
