@@ -126,6 +126,28 @@ def test_archive_lists_course_tasks_and_keeps_edits(course, graph_lessons):
 
 
 @pytest.mark.django_db
+def test_course_archive_does_not_guess_prototype(
+    course, module, graph_lessons
+):
+    LessonShortAnswer.objects.create(
+        module=module,
+        title="1.99 Неизвестный тип",
+        question_text="Вопрос",
+        correct_answer="1",
+    )
+    LessonShortAnswer.objects.create(
+        module=module,
+        title="Задание без номера и типа",
+        question_text="Другой вопрос",
+        correct_answer="2",
+    )
+    assert ensure_course_archive(course) == 2
+    assert set(
+        course.task_archive_items.values_list("prototype__code", flat=True)
+    ) == {"1.1", "1.2"}
+
+
+@pytest.mark.django_db
 def test_assign_two_students_and_freeze_submitted_attempt(
     course, mentor_user, graph_lessons, classmates
 ):
@@ -1174,7 +1196,7 @@ def test_mentor_edits_prototype_list_without_python(mentor_user, student_user):
     assert renamed.status_code == 200, renamed.json()
     assert renamed.json()["title"] == "Свой тип 25б"
 
-    first = start[0]["code"]
+    original_order = [row["code"] for row in start] + [code]
     moved = mentor.patch(f"{url}{code}/", {"move": "up"}, format="json")
     assert moved.status_code == 200
     after = [
@@ -1182,9 +1204,7 @@ def test_mentor_edits_prototype_list_without_python(mentor_user, student_user):
         for row in mentor.get(url).json()
         if row["task_number"] == 25
     ]
-    assert code in after
-    assert after.index(code) < len(after) - 1 or after[-1] == code
-    assert first in after
+    assert after == [*original_order[:-2], code, original_order[-2]]
 
     deleted = mentor.delete(f"{url}{code}/")
     assert deleted.status_code == 200

@@ -149,7 +149,7 @@ class EgeInformaticsPrototypeListView(APIView):
                 filter=Q(archive_items__removed_at__isnull=True),
             ),
             has_history=Count("archive_items"),
-        )
+        ).order_by("task_number", "sort_order", "code")
         return Response([_prototype_row(row) for row in rows])
 
     def post(self, request):

@@ -240,13 +240,17 @@ def _card_from_lesson(lesson, kind: str, theory_map: dict, module):
         prototype = theory_map.get(prefix) or prefix
         short = (match.group(3) or "").strip() or title
     else:
-        number = _module_number(module) or 1
+        number = _module_number(module)
+        if number is None:
+            return None
         prototype = _prototype_name(getattr(module, "title", "") or "")
         short = title or "Задание"
-    known = resolve_ege_prototype(number, prototype, lesson_title=title)
-    if known is not None:
-        number = known.task_number
-        prototype = known.title
+
+    known = resolve_ege_prototype(
+        number, prototype, lesson_title=title, fallback=False
+    )
+    if known is None:
+        return None
     if kind == "short_answer":
         body = (lesson.question_text or "").strip()
         answer_key = lesson.correct_answer or ""
@@ -261,8 +265,8 @@ def _card_from_lesson(lesson, kind: str, theory_map: dict, module):
         body = "\n\n".join(part for part in parts if part)
         answer_key = ""
     return {
-        "task_number": number,
-        "prototype_name": prototype[:80],
+        "task_number": known.task_number,
+        "prototype_name": known.title,
         "prototype": known,
         "short_title": short[:200],
         "body": body,
@@ -306,9 +310,9 @@ def _practice_rows(course: Course):
         if prefetch:
             qs = qs.prefetch_related(prefetch)
         for lesson in qs.order_by("order_index", "id"):
-            rows.append(
-                _card_from_lesson(lesson, kind, theory_map, lesson.module)
-            )
+            row = _card_from_lesson(lesson, kind, theory_map, lesson.module)
+            if row is not None:
+                rows.append(row)
     return rows
 
 
