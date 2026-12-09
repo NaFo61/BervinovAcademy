@@ -1,0 +1,177 @@
+.theory-content .solution-tree,
+.theory-content .solution-table {
+  margin: 1rem 0 1.25rem;
+  max-width: 100%;
+  border: 1px solid #dce5f1;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink, #0b1226);
+}
+
+.solution-tree {
+  --tree-known: #1d4ed8;
+  --tree-free: #64748b;
+  --tree-found: #047857;
+  --tree-edge: #526785;
+}
+
+.solution-tree figcaption {
+  padding: .8rem 1rem;
+  border-bottom: 1px solid #e8eef6;
+  font-weight: 650;
+  font-size: .88rem;
+}
+
+.solution-visual-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.solution-visual-scroll:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: -2px;
+}
+
+.solution-tree .solution-visual-scroll {
+  background: #fcfdff;
+}
+
+.solution-tree svg {
+  display: block;
+  width: 100%;
+  min-width: var(--solution-tree-min-width);
+  max-width: var(--solution-tree-width);
+  height: auto;
+  margin: .55rem auto 0;
+  font-family: Inter, system-ui, sans-serif;
+  text-anchor: middle;
+}
+
+.solution-tree text {
+  dominant-baseline: central;
+  font-variant-numeric: tabular-nums;
+}
+
+.solution-tree-link {
+  stroke: var(--tree-edge);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+
+.solution-tree-link.is-free {
+  stroke: #8596af;
+  stroke-dasharray: 4 5;
+}
+
+.solution-tree-link.is-found {
+  stroke: var(--tree-found);
+}
+
+.solution-tree-bit-bg { fill: #fcfdff; }
+
+.solution-tree-bit,
+.solution-tree-root {
+  fill: #334865;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.solution-tree-bit.is-free,
+.solution-tree-code {
+  fill: var(--tree-free);
+}
+
+.solution-tree-bit.is-found { fill: var(--tree-found); }
+.solution-tree-node circle { fill: #fff; stroke-width: 1.7; }
+.solution-tree-node.is-junction circle { stroke: var(--tree-edge); }
+
+.solution-tree-node.is-known circle {
+  fill: #eff6ff;
+  stroke: var(--tree-known);
+}
+
+.solution-tree-node.is-free circle {
+  stroke: var(--tree-free);
+  stroke-dasharray: 3 3;
+}
+
+.solution-tree-node.is-found circle {
+  fill: #dcfce7;
+  stroke: var(--tree-found);
+}
+
+.solution-tree-letter {
+  fill: var(--tree-known);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.solution-tree-code { font-size: 14px; font-weight: 600; }
+
+.solution-tree-node.is-found .solution-tree-code,
+.solution-tree-node.is-found .solution-tree-letter {
+  fill: var(--tree-found);
+}
+
+.solution-tree-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem 1rem;
+  align-items: center;
+  padding: .7rem 1rem;
+  border-top: 1px solid #e8eef6;
+  color: #475569;
+  font-size: .75rem;
+}
+
+.solution-tree-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+}
+
+.solution-tree-key span::before {
+  content: '';
+  width: .65rem;
+  height: .65rem;
+  border-radius: 50%;
+  border: 1px solid var(--tree-known);
+  background: #eff6ff;
+}
+
+.solution-tree-key .is-free::before {
+  border: 1px dashed var(--tree-free);
+  background: #fff;
+}
+
+.solution-tree-key .is-found::before {
+  border-color: var(--tree-found);
+  background: #dcfce7;
+}
+
+.theory-content .solution-table table {
+  width: 100%;
+  margin: 0;
+  table-layout: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.theory-content .solution-table :is(th, td) {
+  padding: .52rem .75rem;
+  border: 0;
+  border-bottom: 1px solid #e8eef6;
+}
+
+.theory-content .solution-table th {
+  background: #eef4fc;
+  color: #253855;
+  font-weight: 650;
+}
+
+.theory-content .solution-table tbody tr:nth-child(even) { background: #f8fafc; }
+.theory-content .solution-table tr:last-child td { border-bottom: 0; }
+
+.theory-content .solution-table .solution-table-number {
+  white-space: nowrap;
+  text-align: right;
+}

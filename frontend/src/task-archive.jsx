@@ -301,14 +301,15 @@ function ArchiveModuleLink({ item, courseId }) {
   );
 }
 
-function ArchiveBody({ text }) {
+function ArchiveBody({ text, solution = false, statement }) {
   if (!text?.trim()) return null;
   const truthQuestion = window.renderExamTruthQuestion(text);
   if (truthQuestion) return truthQuestion;
   if (/<\/?[a-z][a-z0-9]*(?:\s|>|\/)/i.test(text)) {
+    const html = solution ? window.renderTaskSolutionHtml(text, statement) : window.sanitizeHtml(text);
     return (
-      <div className="theory-content break-words overflow-x-auto"
-        dangerouslySetInnerHTML={{ __html: window.sanitizeHtml(text) }} />
+      <div className="theory-content min-w-0 break-words overflow-x-auto"
+        dangerouslySetInnerHTML={{ __html: html }} />
     );
   }
   return <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-ink/80">{text}</p>;
@@ -623,7 +624,7 @@ function ArchiveCard({
       {item.solution_text?.trim() ? (
         <div className="mt-4 rounded-xl bg-emerald-50/70 p-3" data-archive-solution>
           <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-emerald-800/70">Решение</p>
-          <ArchiveBody text={item.solution_text} />
+          <ArchiveBody text={item.solution_text} solution statement={item.body} />
         </div>
       ) : (
         <p className="mt-3 text-sm text-ink/45">Решение пока не написано.</p>
@@ -950,6 +951,7 @@ function ArchiveImportPanel({ courseId, onImported }) {
 Создай задания ЕГЭ по информатике для импорта в архив Bervinov Academy.
 Номера заданий: [указать]. Прототипы: [выбрать из списка ниже]. Количество: [указать].
 Уровень и дополнительные требования: [указать].
+Оформляй схемы, деревья и таблицы по стандарту графики Академии (docs/task-solution-graphics.md в репозитории). Для дерева Фано используй блок pre/code с первой строкой «корень» и одной вершиной на строку. Для результатов перебора используй HTML-таблицу с заголовками.
 Для каждой карточки выбери ровно один подходящий тип из актуального списка ниже. Впиши его точный код и название, не придумывай новые типы. Если подходящего типа нет или классификация неоднозначна, уточни у преподавателя.
 Составь разнообразные, корректные и однозначные условия. Независимо проверь ответ и решение; не выдавай непроверенные результаты за проверенные. Приложи понятное пошаговое объяснение. Сохрани обозначения, числа и данные условия.
 Верни ZIP с tasks.json и необходимыми файлами, а также краткий отчёт о проверке. После загрузки преподаватель сначала нажимает «Проверить».

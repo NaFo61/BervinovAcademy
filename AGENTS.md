@@ -9,4 +9,6 @@
 | deploy / Docker / CI | `deploy-agent` |
 | фича целиком | `feature-pipeline` → кратко в чат / при необходимости правка `docs/PROJECT.md` |
 
+Оформление схем, деревьев, таблиц и рисунков для карточек и решений — [стандарт графики заданий](docs/task-solution-graphics.md).
+
 Не запускай `deploy/full-restart.sh` без явного OK владельца.

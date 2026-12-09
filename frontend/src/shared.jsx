@@ -46,6 +46,11 @@ function sanitizeHtml(dirty) {
   });
 }
 
+function renderTaskSolutionHtml(text, statement) {
+  const clean = sanitizeHtml(text);
+  return window.formatTaskSolution?.(clean, statement) ?? clean;
+}
+
 function getAppBase() {
   if (typeof document === 'undefined') return '';
   const meta = document.querySelector('meta[name="app-base"]');
@@ -2450,7 +2455,7 @@ function ReferenceSolutionContent({ referenceSolution, navigate, lessonId }) {
         <div
           ref={hostRef}
           className={`theory-content text-ink/85 ${referenceSolution.video || referenceSolution.video_requires_pro ? 'mt-6' : ''}`}
-          dangerouslySetInnerHTML={{ __html: sanitizeHtml(solutionText) }}
+          dangerouslySetInnerHTML={{ __html: renderTaskSolutionHtml(solutionText) }}
         />
       )}
     </>
@@ -4024,6 +4029,7 @@ function FloatingShapes() {
 Object.assign(window, {
   Routes,
   sanitizeHtml,
+  renderTaskSolutionHtml,
   useHashRoute,
   useAppRoute,
   getApiBase,

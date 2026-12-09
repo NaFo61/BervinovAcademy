@@ -1,11 +1,12 @@
 // Список «Мне задали» на странице курса ученика.
 
-function taskBody(body) {
+function taskBody(body, { solution = false, statement } = {}) {
   const text = body || '';
   if (text.includes('<') && text.includes('>')) {
+    const html = solution ? window.renderTaskSolutionHtml(text, statement) : window.sanitizeHtml(text);
     return (
-      <div className="prose-task text-[15px] leading-relaxed text-ink/80"
-        dangerouslySetInnerHTML={{ __html: window.sanitizeHtml ? window.sanitizeHtml(text) : text }} />
+      <div className={solution ? 'theory-content min-w-0' : 'prose-task text-[15px] leading-relaxed text-ink/80'}
+        dangerouslySetInnerHTML={{ __html: html }} />
     );
   }
   return <p className="text-[15px] leading-relaxed text-ink/80 whitespace-pre-wrap">{text}</p>;
@@ -162,7 +163,7 @@ function GivenTaskView({ assignmentId, navigate }) {
         <section className="mt-5 space-y-2 rounded-xl bg-violet-50 p-4">
           <h3 className="font-bold">Разбор</h3>
           {row.reference_solution.answer && <p className="text-sm font-semibold">Ответ: {row.reference_solution.answer}</p>}
-          {row.reference_solution.text && taskBody(row.reference_solution.text)}
+          {row.reference_solution.text && taskBody(row.reference_solution.text, { solution: true, statement: row.body })}
         </section>
       )}
     </div>
