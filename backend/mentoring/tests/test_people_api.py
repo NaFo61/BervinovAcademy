@@ -125,3 +125,68 @@ class TestMentorPeopleApi:
             "/api/mentoring/students/" f"{mentor_user.public_id}/grant-pro/",
         )
         assert resp.status_code == status.HTTP_400_BAD_REQUEST
+
+    def test_mentor_deletes_student_and_board(
+        self, mentor_client, student_user
+    ):
+        from communication.models import UserBoard
+
+        UserBoard.objects.create(
+            owner=student_user,
+            snapshot_json={"kind": "academy-board", "items": []},
+            updated_by=student_user,
+        )
+        resp = mentor_client.delete(
+            "/api/mentoring/people/" f"{student_user.public_id}/",
+        )
+        assert resp.status_code == status.HTTP_200_OK
+        assert resp.data["user_public_id"] == str(student_user.public_id)
+        assert not User.objects.filter(pk=student_user.pk).exists()
+        assert not UserBoard.objects.filter(owner_id=student_user.pk).exists()
+        listed = mentor_client.get("/api/mentoring/people/")
+        ids = [item["user_public_id"] for item in listed.data["results"]]
+        assert str(student_user.public_id) not in ids
+
+    def test_student_cannot_delete_people(self, student_client, student_user):
+        resp = student_client.delete(
+            "/api/mentoring/people/" f"{student_user.public_id}/",
+        )
+        assert resp.status_code == status.HTTP_403_FORBIDDEN
+        assert User.objects.filter(pk=student_user.pk).exists()
+
+    def test_mentor_cannot_delete_self(self, mentor_client, mentor_user):
+        resp = mentor_client.delete(
+            "/api/mentoring/people/" f"{mentor_user.public_id}/",
+        )
+        assert resp.status_code == status.HTTP_403_FORBIDDEN
+        assert User.objects.filter(pk=mentor_user.pk).exists()
+
+    def test_mentor_cannot_delete_admin(self, mentor_client):
+        admin = User.objects.create_superuser(
+            email="people-admin@academy.com",
+            phone="+79001110000",
+            password="password",
+            first_name="Мирон",
+            last_name="Бервинов",
+        )
+        resp = mentor_client.delete(
+            "/api/mentoring/people/" f"{admin.public_id}/",
+        )
+        assert resp.status_code == status.HTTP_403_FORBIDDEN
+        assert User.objects.filter(pk=admin.pk).exists()
+
+    def test_admin_can_delete_picked_mentor(self, mentor_user):
+        admin = User.objects.create_superuser(
+            email="people-admin-del@academy.com",
+            phone="+79001110001",
+            password="password",
+            first_name="Мирон",
+            last_name="Бервинов",
+        )
+        client = APIClient()
+        client.force_authenticate(user=admin)
+        resp = client.delete(
+            "/api/mentoring/people/" f"{mentor_user.public_id}/",
+        )
+        assert resp.status_code == status.HTTP_200_OK
+        assert not User.objects.filter(pk=mentor_user.pk).exists()

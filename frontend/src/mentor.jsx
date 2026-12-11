@@ -182,6 +182,8 @@ function MentorPage({ navigate, hashParams }) {
   const [peopleCount, setPeopleCount] = React.useState(0);
   const [peopleLoading, setPeopleLoading] = React.useState(true);
   const [proBusy, setProBusy] = React.useState(null);
+  const [deleteAsk, setDeleteAsk] = React.useState(null);
+  const [deleteBusy, setDeleteBusy] = React.useState(null);
 
   const reloadCourses = React.useCallback(async (selectId) => {
     const data = await window.fetchApiJson('/api/mentoring/courses/', { auth: true });
@@ -222,6 +224,26 @@ function MentorPage({ navigate, hashParams }) {
     if (!token || !window.parseJwtPayload) return '';
     return window.parseJwtPayload(token)?.public_id || '';
   }, [accessState]);
+
+  const deletePerson = async (person) => {
+    if (!person?.user_public_id) return;
+    setDeleteBusy(person.user_public_id);
+    setError('');
+    try {
+      await window.fetchApiJson(
+        `/api/mentoring/people/${encodeURIComponent(person.user_public_id)}/`,
+        { method: 'DELETE', auth: true },
+      );
+      setPeople((rows) => rows.filter((row) => row.user_public_id !== person.user_public_id));
+      setPeopleCount((n) => Math.max(0, n - 1));
+      setStudents((rows) => rows.filter((row) => row.user_public_id !== person.user_public_id));
+      setDeleteAsk(null);
+    } catch (e) {
+      setError(e.message || 'Не удалось удалить');
+    } finally {
+      setDeleteBusy(null);
+    }
+  };
 
   const grantPro = async (userPublicId) => {
     if (!userPublicId) return;
@@ -823,6 +845,14 @@ function MentorPage({ navigate, hashParams }) {
                         <MentorLink onClick={() => openProfile(person.user_public_id)}>Профиль</MentorLink>
                         <MentorLink onClick={() => window.openChatWithUser(navigate, person.user_public_id)}>Написать</MentorLink>
                         <MentorLink onClick={() => startCallWith(person.user_public_id)}>Созвон</MentorLink>
+                        <button
+                          type="button"
+                          disabled={deleteBusy === person.user_public_id}
+                          onClick={() => setDeleteAsk(person)}
+                          className="text-xs font-semibold px-2 py-1 rounded-md bg-rose-50 text-rose-700 disabled:opacity-40"
+                        >
+                          {deleteBusy === person.user_public_id ? 'Удаляю…' : 'Удалить'}
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -1004,6 +1034,19 @@ function MentorPage({ navigate, hashParams }) {
           </div>
         )}
       </div>
+      {window.ConfirmDialog && (
+        <window.ConfirmDialog
+          open={!!deleteAsk}
+          title="Удалить человека?"
+          body={deleteAsk
+            ? `${studentName(deleteAsk)} пропадёт с сайта. Доска, прогресс и переписка тоже. Вернуть нельзя.`
+            : ''}
+          confirmLabel={deleteBusy ? 'Удаляю…' : 'Удалить'}
+          danger
+          onCancel={() => { if (!deleteBusy) setDeleteAsk(null); }}
+          onConfirm={() => { if (deleteAsk && !deleteBusy) deletePerson(deleteAsk); }}
+        />
+      )}
     </div>
   );
 }

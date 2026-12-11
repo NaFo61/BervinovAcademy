@@ -120,6 +120,8 @@ CHANNEL_LAYERS = {
             "hosts": [
                 config("CHANNEL_LAYERS_REDIS", default="redis://redis:6379/1"),
             ],
+            "capacity": 10_000,
+            "expiry": 60,
         },
     }
 }
@@ -301,7 +303,7 @@ WHITEBOARD_TOKEN_TTL_SECONDS = config(
     "WHITEBOARD_TOKEN_TTL_SECONDS", default=3600, cast=int
 )
 WHITEBOARD_MAX_EXPORT_BYTES = config(
-    "WHITEBOARD_MAX_EXPORT_BYTES", default=10 * 1024 * 1024, cast=int
+    "WHITEBOARD_MAX_EXPORT_BYTES", default=100 * 1024 * 1024, cast=int
 )
 LESSON_SUMMARY_MAX_AUDIO_BYTES = config(
     "LESSON_SUMMARY_MAX_AUDIO_BYTES",

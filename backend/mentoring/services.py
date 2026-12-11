@@ -170,6 +170,61 @@ def build_registered_people(actor) -> dict:
     return {"count": total, "results": results}
 
 
+class PersonDeleteError(Exception):
+    """Удаление человека отклонено. status — код ответа API."""
+
+    def __init__(self, message: str, status: int):
+        super().__init__(message)
+        self.status = status
+
+
+def delete_registered_person(*, actor, user_public_id):
+    """Удалить человека с сайта. Каскад как у Django User.delete()."""
+    from django.db.models.deletion import ProtectedError
+
+    from users.models import User
+
+    try:
+        person = User.objects.get(public_id=user_public_id)
+    except User.DoesNotExist as exc:
+        raise PersonDeleteError("Пользователь не найден.", 404) from exc
+
+    if actor.pk == person.pk:
+        raise PersonDeleteError("Нельзя удалить свой аккаунт.", 403)
+
+    actor_role = getattr(actor, "role", None)
+    person_role = getattr(person, "role", None)
+    is_admin_person = (
+        person_role == "admin"
+        or getattr(person, "is_superuser", False)
+        or getattr(person, "is_staff", False)
+    )
+    if is_admin_person and actor_role != "admin":
+        raise PersonDeleteError(
+            "Администратора может удалить только администратор.",
+            403,
+        )
+    if person_role == "mentor" and actor_role != "admin":
+        raise PersonDeleteError(
+            "Ментора может удалить только администратор.",
+            403,
+        )
+
+    label = {
+        "user_public_id": str(person.public_id),
+        "first_name": person.first_name,
+        "last_name": person.last_name,
+    }
+    try:
+        person.delete()
+    except ProtectedError as exc:
+        raise PersonDeleteError(
+            "Этого человека нельзя удалить: есть связанные данные.",
+            409,
+        ) from exc
+    return label
+
+
 def _pro_until_by_user(user_ids: list[int]) -> dict:
     """Активный Про: user_id → дата окончания."""
     from subscriptions.models import Entitlement

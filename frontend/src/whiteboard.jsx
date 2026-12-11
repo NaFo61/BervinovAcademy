@@ -6,6 +6,9 @@ const WORLD_MIN = -1000000;
 const WORLD_MAX = 1000000;
 const MIN_SCALE = 0.2;
 const MAX_SCALE = 4;
+const IMAGE_MAX = 20000;
+const TEXT_BOX_MAX = 40000;
+const MAX_STROKE_POINTS = 100000;
 const DOT = 32;
 const PEN_COLORS = [
   { value: '#0B1226', label: 'Чёрный' },
@@ -76,7 +79,7 @@ function textMode(item) {
 }
 
 function textLimit(mode) {
-  return mode === 'code' ? 4000 : 500;
+  return mode === 'code' ? 200000 : 50000;
 }
 
 function tidyText(value, mode) {
@@ -113,7 +116,7 @@ function layoutText(item, maxWidth) {
     });
     contentW = Math.min(1600, Math.max(32, Math.round(contentW + 8)));
     lineH = size * 1.45;
-    width = Math.min(4000, Math.max(preferred, contentW + pad * 2));
+    width = Math.min(TEXT_BOX_MAX, Math.max(preferred, contentW + pad * 2));
   } else {
     lines = wrapText(ctx, item.text || '', Math.max(32, preferred - pad * 2));
     lineH = size * 1.35;
@@ -121,8 +124,8 @@ function layoutText(item, maxWidth) {
     lines.forEach((line) => {
       contentW = Math.max(contentW, ctx.measureText(line || ' ').width);
     });
-    contentW = Math.min(4000, Math.max(32, Math.round(contentW + 8)));
-    width = Math.min(4000, preferred);
+    contentW = Math.min(TEXT_BOX_MAX, Math.max(32, Math.round(contentW + 8)));
+    width = Math.min(TEXT_BOX_MAX, preferred);
   }
   const result = {
     lines,
@@ -130,7 +133,7 @@ function layoutText(item, maxWidth) {
     pad,
     w: width,
     contentW,
-    h: Math.min(4000, Math.max(mode === 'code' ? 36 : 8, Math.round(lines.length * lineH + pad * 2 + 4))),
+    h: Math.min(TEXT_BOX_MAX, Math.max(mode === 'code' ? 36 : 8, Math.round(lines.length * lineH + pad * 2 + 4))),
   };
   layoutCache.set(key, result);
   if (layoutCache.size > 200) layoutCache.delete(layoutCache.keys().next().value);
@@ -633,13 +636,13 @@ function fitImportedSize(size, viewWidth, viewHeight, cameraScale) {
   if (!Number.isFinite(fit) || fit <= 0) fit = 1;
   let w = Math.max(32, Math.round(w0 * fit));
   let h = Math.max(32, Math.round(h0 * fit));
-  if (w > 2000) {
-    h = Math.max(32, Math.round(h * (2000 / w)));
-    w = 2000;
+  if (w > IMAGE_MAX) {
+    h = Math.max(32, Math.round(h * (IMAGE_MAX / w)));
+    w = IMAGE_MAX;
   }
-  if (h > 2000) {
-    w = Math.max(32, Math.round(w * (2000 / h)));
-    h = 2000;
+  if (h > IMAGE_MAX) {
+    w = Math.max(32, Math.round(w * (IMAGE_MAX / h)));
+    h = IMAGE_MAX;
   }
   return { w, h };
 }
@@ -783,14 +786,14 @@ function scaleItem(origin, ax, ay, sx, sy, movingX, movingY) {
       ...origin,
       x: clampWorld(x),
       y: clampWorld(y),
-      w: round1(Math.max(8, Math.min(2000, origin.w * useSx))),
-      h: round1(Math.max(8, Math.min(2000, origin.h * useSy))),
+      w: round1(Math.max(8, Math.min(IMAGE_MAX, origin.w * useSx))),
+      h: round1(Math.max(8, Math.min(IMAGE_MAX, origin.h * useSy))),
     };
   }
   if (origin.type === 'text') {
     const x = movingX ? ax + (origin.x - ax) * useSx : origin.x;
     const y = movingY ? ay + (origin.y - ay) * useSy : origin.y;
-    const w = round1(Math.max(32, Math.min(4000, (origin.w || 80) * useSx)));
+    const w = round1(Math.max(32, Math.min(TEXT_BOX_MAX, (origin.w || 80) * useSx)));
     const size = movingY
       ? round1(Math.max(16, Math.min(72, (origin.size || TEXT_SIZE) * useSy)))
       : (origin.size || TEXT_SIZE);
@@ -2536,7 +2539,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     const min = 2 / (cameraRef.current.scale || 1);
     if (dx * dx + dy * dy < min * min) return;
     stroke.points.push(point);
-    if (stroke.points.length >= 2500) {
+    if (stroke.points.length >= MAX_STROKE_POINTS) {
       finishStroke();
       localStrokeRef.current = {
         id: newId(),

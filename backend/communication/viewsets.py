@@ -210,7 +210,7 @@ _BOARD_ASSET_EXT = frozenset(
         ".xlsx",
     }
 )
-_BOARD_ASSET_MAX = 20 * 1024 * 1024
+_BOARD_ASSET_MAX = 100 * 1024 * 1024
 
 
 class BoardAssetUploadView(APIView):
@@ -238,7 +238,7 @@ class BoardAssetUploadView(APIView):
         size = int(getattr(upload, "size", 0) or 0)
         if size <= 0 or size > _BOARD_ASSET_MAX:
             return Response(
-                {"detail": "Файл пустой или больше 20 МБ."},
+                {"detail": "Файл пустой или больше 100 МБ."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         asset = BoardAsset.objects.create(

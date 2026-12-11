@@ -435,12 +435,25 @@ def test_code_on_the_board_keeps_its_text(student_client, student_user):
     stored = {row["id"]: row["text"] for row in board.snapshot_json["items"]}
     assert stored["codenote2"] == "for i in range(4):\n    forward(100)"
 
-    plain = _note("longnote1")
-    plain["text"] = "а" * 501
+    long_plain = _note("longnote1")
+    long_plain["text"] = "а" * 501
+    saved = _put_board(
+        student_client,
+        student_user,
+        [long_plain],
+        board.snapshot_json["revision"],
+    )
+    assert saved.status_code == status.HTTP_200_OK
+    board.refresh_from_db()
+    stored = {row["id"]: row["text"] for row in board.snapshot_json["items"]}
+    assert len(stored["longnote1"]) == 501
+
+    huge = _note("hugenote1")
+    huge["text"] = "а" * 50_001
     rejected = _put_board(
         student_client,
         student_user,
-        [plain],
+        [huge],
         board.snapshot_json["revision"],
     )
     assert rejected.status_code == status.HTTP_400_BAD_REQUEST
@@ -458,6 +471,7 @@ def test_code_on_the_board_keeps_its_text(student_client, student_user):
     assert [row["id"] for row in board.snapshot_json["items"]] == [
         "codenote1",
         "codenote2",
+        "longnote1",
     ]
 
 
@@ -793,3 +807,22 @@ def test_lesson_picture_on_the_board_keeps_a_stable_src(
     fetched = student_client.get(src)
     assert fetched.status_code == status.HTTP_200_OK
     assert b"".join(fetched.streaming_content) == png
+
+
+@override_settings(WHITEBOARD_ENABLED=True)
+def test_board_keeps_more_than_old_800_item_cap(student_client, student_user):
+    items = [_stroke(f"stroke{index:03d}") for index in range(801)]
+    saved = _put_board(student_client, student_user, items, 0)
+    assert saved.status_code == status.HTTP_200_OK
+    board = UserBoard.objects.get(owner=student_user)
+    assert len(board.snapshot_json["items"]) == 801
+
+
+@override_settings(WHITEBOARD_ENABLED=True)
+def test_long_stroke_is_not_cut_at_2500_points(student_client, student_user):
+    stroke = _stroke("longline1")
+    stroke["points"] = [[index, index % 40] for index in range(3000)]
+    saved = _put_board(student_client, student_user, [stroke], 0)
+    assert saved.status_code == status.HTTP_200_OK
+    board = UserBoard.objects.get(owner=student_user)
+    assert len(board.snapshot_json["items"][0]["points"]) == 3000

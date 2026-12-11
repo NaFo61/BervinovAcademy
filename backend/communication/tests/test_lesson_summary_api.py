@@ -153,11 +153,13 @@ class TestBoardAssetApi:
         assert resp.data["original_name"] == "scheme.png"
         assert BoardAsset.objects.filter(uploaded_by=student_user).count() == 1
 
-    def test_reject_oversized(self, student_client, settings):
-        settings.DATA_UPLOAD_MAX_MEMORY_SIZE = 30 * 1024 * 1024
+    def test_reject_oversized(self, student_client, monkeypatch):
+        from communication import viewsets as comm_views
+
+        monkeypatch.setattr(comm_views, "_BOARD_ASSET_MAX", 1024)
         big = SimpleUploadedFile(
             "big.pdf",
-            b"x" * (20 * 1024 * 1024 + 1),
+            b"x" * 2048,
             content_type="application/pdf",
         )
         resp = student_client.post(

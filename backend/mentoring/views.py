@@ -15,6 +15,7 @@ from .assistant import generate_assistant_reply
 from .models import AssistantSettings
 from .permissions import IsMentorOrAdmin
 from .services import (
+    PersonDeleteError,
     build_challenge_detail_for_mentor,
     build_code_submissions_payload,
     build_course_students,
@@ -22,6 +23,7 @@ from .services import (
     build_new_students,
     build_quiz_answers_payload,
     build_registered_people,
+    delete_registered_person,
     normalize_window_days,
 )
 
@@ -52,6 +54,22 @@ class MentorPeopleView(APIView):
 
     def get(self, request):
         return Response(build_registered_people(request.user))
+
+
+class MentorPersonDeleteView(APIView):
+    """``DELETE /api/mentoring/people/{id}/`` — убрать человека с сайта."""
+
+    permission_classes = [IsAuthenticated, IsMentorOrAdmin]
+
+    def delete(self, request, user_public_id):
+        try:
+            deleted = delete_registered_person(
+                actor=request.user,
+                user_public_id=user_public_id,
+            )
+        except PersonDeleteError as exc:
+            return Response({"detail": str(exc)}, status=exc.status)
+        return Response(deleted)
 
 
 class MentorCourseStudentsView(APIView):

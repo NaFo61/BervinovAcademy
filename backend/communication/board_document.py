@@ -14,11 +14,14 @@ from .models import BoardAsset, UserBoard
 
 KIND = "academy-board"
 VERSION = 1
-MAX_ITEMS = 800
-MAX_POINTS = 2500
-MAX_SNAPSHOT_CHARS = 4 * 1024 * 1024
+# Практический «безлимит» для урока: не режем доску на 800 фигурах.
+MAX_ITEMS = 1_000_000
+MAX_POINTS = 100_000
+MAX_SNAPSHOT_CHARS = 256 * 1024 * 1024
 WORLD_MIN = -1_000_000
 WORLD_MAX = 1_000_000
+IMAGE_MAX = 20_000
+TEXT_BOX_MAX = 40_000
 
 _ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,40}$")
 _UUID_RE = (
@@ -47,8 +50,8 @@ _COLORS = {
 }
 _FONTS = {"sans", "serif", "hand", "mono"}
 _MODES = {"text", "code"}
-_MAX_TEXT = 500
-_MAX_CODE = 4000
+_MAX_TEXT = 50_000
+_MAX_CODE = 200_000
 
 
 class BoardDocumentError(ValueError):
@@ -228,8 +231,8 @@ def validate_item(raw: Any) -> dict:
                 WORLD_MAX,
                 "Неверное место картинки.",
             ),
-            "w": _num(raw.get("w"), 8, 2000, "Неверный размер картинки."),
-            "h": _num(raw.get("h"), 8, 2000, "Неверный размер картинки."),
+            "w": _num(raw.get("w"), 8, IMAGE_MAX, "Неверный размер картинки."),
+            "h": _num(raw.get("h"), 8, IMAGE_MAX, "Неверный размер картинки."),
         }
     elif kind == "text":
         mode = _mode(raw.get("mode"))
@@ -259,8 +262,12 @@ def validate_item(raw: Any) -> dict:
                 WORLD_MAX,
                 "Неверное место текста.",
             ),
-            "w": _num(raw.get("w"), 8, 4000, "Неверный размер текста."),
-            "h": _num(raw.get("h"), 8, 4000, "Неверный размер текста."),
+            "w": _num(
+                raw.get("w"), 8, TEXT_BOX_MAX, "Неверный размер текста."
+            ),
+            "h": _num(
+                raw.get("h"), 8, TEXT_BOX_MAX, "Неверный размер текста."
+            ),
         }
     else:
         raise BoardDocumentError("Неизвестный тип фигуры.")
@@ -675,7 +682,7 @@ def _src(value: Any) -> str:
     if not src:
         raise BoardDocumentError("Неверная картинка.")
     src = durable_image_src(src)
-    if len(src) > 2000:
+    if len(src) > 16_000:
         raise BoardDocumentError("Неверная картинка.")
     if src.startswith("/") and not src.startswith("//"):
         return src
