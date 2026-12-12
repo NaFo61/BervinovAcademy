@@ -46,9 +46,13 @@ function sanitizeHtml(dirty) {
   });
 }
 
-function renderTaskSolutionHtml(text, statement) {
+function renderTaskSolutionHtml(text, statement, options) {
   const clean = sanitizeHtml(text);
-  return window.formatTaskSolution?.(clean, statement) ?? clean;
+  return window.formatTaskSolution?.(clean, statement, options) ?? clean;
+}
+
+function renderTaskBodyHtml(text, statement) {
+  return renderTaskSolutionHtml(text, statement, { tables: false, final: false });
 }
 
 function getAppBase() {
@@ -4030,6 +4034,7 @@ Object.assign(window, {
   Routes,
   sanitizeHtml,
   renderTaskSolutionHtml,
+  renderTaskBodyHtml,
   useHashRoute,
   useAppRoute,
   getApiBase,

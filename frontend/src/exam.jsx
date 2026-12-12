@@ -296,7 +296,7 @@ function ExamTheoryPanel({ lesson, marked, onMark, navigate }) {
           )}
           <div
             className="theory-content mt-6"
-            dangerouslySetInnerHTML={{ __html: window.sanitizeHtml(lesson.content || '<p>Текст теории.</p>') }}
+            dangerouslySetInnerHTML={{ __html: window.renderTaskBodyHtml(lesson.content || '<p>Текст теории.</p>') }}
           />
         </>
       )}

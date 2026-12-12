@@ -1328,7 +1328,7 @@ function TheoryLesson({ lesson, isDone, onComplete, onLogin, navigate }) {
           )}
           <div
             className="theory-content mt-6"
-            dangerouslySetInnerHTML={{ __html: window.sanitizeHtml(lesson.content || '<p>Содержимое урока ещё добавляется.</p>') }}
+            dangerouslySetInnerHTML={{ __html: window.renderTaskBodyHtml(lesson.content || '<p>Содержимое урока ещё добавляется.</p>') }}
           />
         </>
       )}
@@ -1662,7 +1662,7 @@ function ShortAnswerLesson({
   const taskCard = (statementHtml || taskText) ? (
     <div className="mt-6 p-6 bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-soft">
       {statementHtml
-        ? <div className="theory-content break-words" dangerouslySetInnerHTML={{ __html: window.dropStudentCoaching(window.sanitizeHtml(statement)) }} />
+        ? <div className="theory-content break-words" dangerouslySetInnerHTML={{ __html: window.dropStudentCoaching(window.renderTaskBodyHtml(statement)) }} />
         : (window.renderExamTruthQuestion(taskText) || <p className="text-[14px] text-ink/80 leading-relaxed">{taskText}</p>)}
     </div>
   ) : null;

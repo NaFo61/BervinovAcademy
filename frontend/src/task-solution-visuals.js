@@ -116,7 +116,7 @@
       return x;
     }
     place('');
-    return { positions, width: nextLeaf + 44 - 74, height: 44 + depth * 74 + 49 };
+    return { positions, width: nextLeaf + 44 - 74, height: 44 + depth * 74 + 56 };
   }
 
   function svgNode(parent, name, attributes, value) {
@@ -217,7 +217,9 @@
   }
 
   // The caller supplies HTML cleaned by the site's existing sanitizer.
-  window.formatTaskSolution = (safeHtml, statement) => {
+  window.formatTaskSolution = (safeHtml, statement, options) => {
+    const allowFinal = options?.final !== false;
+    const styleTables = options?.tables !== false;
     const template = document.createElement('template');
     template.innerHTML = safeHtml;
     const fragment = template.content;
@@ -225,7 +227,7 @@
       const initial = parseFanoTree(pre.textContent);
       if (!initial) continue;
       const explicitlySolved = [...initial.values()].some(node => node.kind === 'found');
-      const final = explicitlySolved ? null : buildFinalFanoTree(pre, initial, statement);
+      const final = (explicitlySolved || !allowFinal) ? null : buildFinalFanoTree(pre, initial, statement);
       const finalLayout = final && layoutFanoTree(final.nodes);
       const initialLayout = layoutFanoTree(initial);
       const sharedLayout = finalLayout && [...initial.keys()].every(code => finalLayout.positions.has(code));
@@ -236,7 +238,7 @@
         explicitlySolved ? 'Дерево кодов' : 'Дерево со свободными ветвями',
       ));
     }
-    styleSolutionTables(fragment);
+    if (styleTables) styleSolutionTables(fragment);
     return template.innerHTML;
   };
 })();

@@ -11,6 +11,8 @@ from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 
+from fano_tree import tree_svg
+
 ROOT = Path(__file__).resolve().parent
 PACK = ROOT / "ege-n4"
 READY = ROOT / "к-импорту"
@@ -142,53 +144,6 @@ def encode_length(word: str, known_map: dict[str, str], limit: int = 5) -> tuple
 def path_words(code: str) -> str:
     steps = ["вправо" if bit == "1" else "влево" for bit in code]
     return " → ".join(steps)
-
-
-def tree_svg(pairs: list[tuple[str, str]], caption: str) -> str:
-    """Дерево: влево 0, вправо 1. Известные буквы подписаны на листьях."""
-    depth = max((len(code) for _letter, code in pairs), default=1)
-    depth = max(2, min(depth, 5))
-    col_w, row_h = 54, 58
-    width = col_w * (2**depth) + 24
-    height = row_h * (depth + 1) + 36
-    nodes: dict[str, str] = {"": ""}
-    for letter, code in pairs:
-        built = ""
-        for bit in code:
-            built += bit
-            nodes.setdefault(built, "")
-        nodes[code] = letter
-    parts = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}">',
-        f'<rect width="{width}" height="{height}" fill="#ffffff"/>',
-        f'<text x="12" y="22" font-size="15" font-weight="700" fill="#1e1b4b" font-family="Segoe UI, Arial, sans-serif">{esc(caption)}</text>',
-    ]
-    pos: dict[str, tuple[float, float]] = {}
-    for level in range(depth + 1):
-        count = 2**level
-        for index in range(count):
-            node = f"{index:0{level}b}" if level else ""
-            x = 12 + (index + 0.5) * (width - 24) / count
-            y = 40 + level * row_h
-            pos[node] = (x, y)
-            if level and node[:-1] in pos:
-                px, py = pos[node[:-1]]
-                parts.append(f'<line x1="{px}" y1="{py + 12}" x2="{x}" y2="{y - 12}" stroke="#cbd5e1" stroke-width="2"/>')
-            label = nodes.get(node, "")
-            occupied = bool(label)
-            fill = "#ddd6fe" if occupied else "#ffffff"
-            parts.append(f'<circle cx="{x}" cy="{y}" r="12" fill="{fill}" stroke="#6366f1"/>')
-            if occupied:
-                parts.append(
-                    f'<text x="{x}" y="{y + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#1e1b4b" font-family="Segoe UI, Arial, sans-serif">{esc(label)}</text>'
-                )
-            elif level:
-                bit = node[-1]
-                parts.append(
-                    f'<text x="{x}" y="{y + 28}" text-anchor="middle" font-size="11" fill="#78716c" font-family="Segoe UI, Arial, sans-serif">{bit}</text>'
-                )
-    parts.append("</svg>")
-    return "\n".join(parts)
 
 
 def program_sum(known: list[str], need: int) -> str:
@@ -406,7 +361,9 @@ def build() -> tuple[list[dict], dict[str, str]]:
     sum_a = sum(len(item) for item in codes_a)
     if sum_a != 9:
         raise SystemExit(f"пример суммы дал {sum_a}, ждали 9, коды {codes_a}")
-    files["n4-a-demo.svg"] = tree_svg(demo_a, "Пример: известные буквы")
+    files["n4-a-demo.svg"] = tree_svg(
+        demo_a, "Пример: известные буквы", need=3
+    )
     questions = []
     bank_a = [
         ([("А", "0"), ("Б", "10")], 2),
@@ -422,7 +379,7 @@ def build() -> tuple[list[dict], dict[str, str]]:
         got = best_codes(known, need)
         answer = sum(len(item) for item in got)
         image = f"n4-a-q{index}.svg"
-        files[image] = tree_svg(pairs, f"Вопрос {index}")
+        files[image] = tree_svg(pairs, f"Вопрос {index}", need=need)
         known_text = ", ".join(f"{name} = {code}" for name, code in pairs)
         shown = ", ".join(got)
         questions.append(
@@ -451,7 +408,9 @@ def build() -> tuple[list[dict], dict[str, str]]:
     answer_b = shortest_one([code for _n, code in demo_b], "max")
     if answer_b != "110":
         raise SystemExit(f"пример одного кода дал {answer_b}, ждали 110")
-    files["n4-b-demo.svg"] = tree_svg(demo_b, "Куда поставить букву С")
+    files["n4-b-demo.svg"] = tree_svg(
+        demo_b, "Куда поставить букву С", need=1
+    )
     questions = []
     bank_b = [
         ([("А", "1"), ("Б", "010"), ("В", "000")], "max"),
@@ -466,7 +425,7 @@ def build() -> tuple[list[dict], dict[str, str]]:
         known = [code for _n, code in pairs]
         answer = shortest_one(known, prefer)
         image = f"n4-b-q{index}.svg"
-        files[image] = tree_svg(pairs, f"Вопрос {index}")
+        files[image] = tree_svg(pairs, f"Вопрос {index}", need=1)
         rule = "наибольшим" if prefer == "max" else "наименьшим"
         known_text = ", ".join(f"{name} = {code}" for name, code in pairs)
         questions.append(
@@ -495,9 +454,11 @@ def build() -> tuple[list[dict], dict[str, str]]:
     word = "КОЛОКОЛ"
     known_c = {"Н": "11", "З": "100"}
     total_c, assign_c = encode_length(word, known_c)
+    found_c = {letter for letter in assign_c if letter not in known_c}
     files["n4-c-demo.svg"] = tree_svg(
         [(letter, code) for letter, code in sorted(assign_c.items())],
         "Коды для слова КОЛОКОЛ",
+        found=found_c,
     )
     questions = []
     bank_c = [
@@ -512,7 +473,12 @@ def build() -> tuple[list[dict], dict[str, str]]:
     for index, (text, known_map) in enumerate(bank_c, start=1):
         total, assign = encode_length(text, known_map)
         image = f"n4-c-q{index}.svg"
-        files[image] = tree_svg(list(known_map.items()), f"Уже занято, слово {text}")
+        extra = len({ch for ch in text if ch not in known_map})
+        files[image] = tree_svg(
+            list(known_map.items()),
+            f"Уже занято, слово {text}",
+            need=extra,
+        )
         known_text = ", ".join(f"{name} = {code}" for name, code in known_map.items())
         rows = ", ".join(f"{letter}→{assign[letter]}" for letter in sorted(assign))
         questions.append(
@@ -547,7 +513,7 @@ def build() -> tuple[list[dict], dict[str, str]]:
 
     demo_d = [("А", "10"), ("Б", "11"), ("В", "01")]
     answer_d = shortest_reverse([code for _n, code in demo_d], "max")
-    files["n4-d-demo.svg"] = tree_svg(demo_d, "Обратное Фано")
+    files["n4-d-demo.svg"] = tree_svg(demo_d, "Обратное Фано", need=1)
     questions = []
     bank_d = [
         ([("А", "100"), ("Б", "110"), ("В", "010")], "max"),
@@ -562,7 +528,7 @@ def build() -> tuple[list[dict], dict[str, str]]:
         known = [code for _n, code in pairs]
         answer = shortest_reverse(known, prefer)
         image = f"n4-d-q{index}.svg"
-        files[image] = tree_svg(pairs, f"Вопрос {index}, с конца")
+        files[image] = tree_svg(pairs, f"Вопрос {index}, с конца", need=1)
         rule = "наибольшим" if prefer == "max" else "наименьшим"
         known_text = ", ".join(f"{name} = {code}" for name, code in pairs)
         questions.append(
@@ -635,8 +601,8 @@ def main() -> None:
     (PACK / "questions.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     body = "\n".join(lesson["content"] for lesson in lessons if lesson["type"] == "theory")
     page = f"<!DOCTYPE html><html lang='ru'><head><meta charset='utf-8'><title>Задание 4</title></head><body>{body}</body></html>"
-    (PACK / "theory.html").write_text(page, encoding="utf-8")
-    (PACK / "preview.html").write_text(page, encoding="utf-8")
+    (PACK / "theory.html").write_text(page + "\n", encoding="utf-8")
+    (PACK / "preview.html").write_text(page + "\n", encoding="utf-8")
     zip_path = ROOT / "ege-n4-import.zip"
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.write(PACK / "manifest.json", "manifest.json")

@@ -33,7 +33,7 @@
 }
 
 .solution-tree .solution-visual-scroll {
-  background: #fcfdff;
+  background: #fff;
 }
 
 .solution-tree svg {
@@ -67,11 +67,11 @@
   stroke: var(--tree-found);
 }
 
-.solution-tree-bit-bg { fill: #fcfdff; }
+.solution-tree-bit-bg { fill: #fff; }
 
 .solution-tree-bit,
 .solution-tree-root {
-  fill: #334865;
+  fill: var(--ink, #0b1226);
   font-size: 15px;
   font-weight: 650;
 }

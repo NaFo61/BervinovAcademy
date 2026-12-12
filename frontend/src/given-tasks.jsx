@@ -3,7 +3,9 @@
 function taskBody(body, { solution = false, statement } = {}) {
   const text = body || '';
   if (text.includes('<') && text.includes('>')) {
-    const html = solution ? window.renderTaskSolutionHtml(text, statement) : window.sanitizeHtml(text);
+    const html = solution
+      ? window.renderTaskSolutionHtml(text, statement)
+      : window.renderTaskBodyHtml(text, statement);
     return (
       <div className={solution ? 'theory-content min-w-0' : 'prose-task text-[15px] leading-relaxed text-ink/80'}
         dangerouslySetInnerHTML={{ __html: html }} />

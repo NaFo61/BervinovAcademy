@@ -70,7 +70,9 @@ function htmlHasVisibleContent(html) {
 }
 
 function readTheoryHtml(html, attachments) {
-  const clean = window.sanitizeHtml ? window.sanitizeHtml(html || '') : String(html || '');
+  const clean = window.renderTaskBodyHtml
+    ? window.renderTaskBodyHtml(html || '')
+    : (window.sanitizeHtml ? window.sanitizeHtml(html || '') : String(html || ''));
   const readable = window.dropStudentCoaching ? window.dropStudentCoaching(clean) : clean;
   if (typeof document === 'undefined') return { html: readable, images: [] };
   const template = document.createElement('template');
@@ -280,14 +282,14 @@ function TheoryBlockRead({ block }) {
     return (
       <div
         className="theory-callout theory-content"
-        dangerouslySetInnerHTML={{ __html: window.sanitizeHtml(block.html || '') }}
+        dangerouslySetInnerHTML={{ __html: window.renderTaskBodyHtml(block.html || '') }}
       />
     );
   }
   return (
     <div
       className="theory-content"
-      dangerouslySetInnerHTML={{ __html: window.sanitizeHtml(block.html || '') }}
+      dangerouslySetInnerHTML={{ __html: window.renderTaskBodyHtml(block.html || '') }}
     />
   );
 }

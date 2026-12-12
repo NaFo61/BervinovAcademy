@@ -417,7 +417,9 @@ function ArchiveBody({ text, solution = false, statement }) {
   const truthQuestion = window.renderExamTruthQuestion(text);
   if (truthQuestion) return truthQuestion;
   if (/<\/?[a-z][a-z0-9]*(?:\s|>|\/)/i.test(text)) {
-    const html = solution ? window.renderTaskSolutionHtml(text, statement) : window.sanitizeHtml(text);
+    const html = solution
+      ? window.renderTaskSolutionHtml(text, statement)
+      : window.renderTaskBodyHtml(text, statement);
     return (
       <div className="theory-content min-w-0 break-words overflow-x-auto"
         dangerouslySetInnerHTML={{ __html: html }} />
