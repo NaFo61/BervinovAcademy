@@ -586,7 +586,7 @@ function MentorPage({ navigate, hashParams }) {
           <window.MentorLessonsPanel isAdmin={isAdmin} mentors={assignableMentors} />
         ) : tab === 'archive' ? (
           selectedCourse && window.TaskArchiveShelf ? (
-            <window.TaskArchiveShelf key={selectedCourse} courseId={selectedCourse} onAssign={(itemId) => {
+            <window.TaskArchiveShelf key={selectedCourse} courseId={selectedCourse} navigate={navigate} onAssign={(itemId) => {
               setAssignmentItem(itemId);
               setTab('generate');
             }} />

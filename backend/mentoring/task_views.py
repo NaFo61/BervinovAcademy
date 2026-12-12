@@ -337,6 +337,16 @@ class CourseTaskArchiveItemView(APIView):
             status=201 if created else 200,
         )
 
+    @transaction.atomic
+    def delete(self, request, course_public_id, item_public_id):
+        item, error = _authorized_item(
+            request, course_public_id, item_public_id, lock=True
+        )
+        if error is not None:
+            return error
+        hide_archive_items(TaskArchiveItem.objects.filter(pk=item.pk))
+        return Response(status=204)
+
 
 class CourseArchiveAttachmentView(APIView):
     permission_classes = [IsAuthenticated, IsMentorOrAdmin]

@@ -1117,6 +1117,31 @@ def test_clear_prototype_keeps_other_cards_and_import_restores(
 
 
 @pytest.mark.django_db
+def test_delete_one_archive_card_keeps_the_rest(
+    course, mentor_user, student_user
+):
+    mentor = _client(mentor_user)
+    learner = _client(student_user)
+    base = f"/api/mentoring/courses/{course.public_id}/task-archive/"
+    first = _add_archive_card(mentor, base, short_title="Удалить меня")
+    kept = _add_archive_card(
+        mentor,
+        base,
+        short_title="Оставить",
+        prototype_code="1.1",
+        prototype_name="Графы: два номера",
+    )
+    denied = learner.delete(f"{base}{first['public_id']}/")
+    assert denied.status_code == 403
+    gone = mentor.delete(f"{base}{first['public_id']}/")
+    assert gone.status_code == 204
+    left = mentor.get(base).json()
+    assert [row["short_title"] for row in left] == [kept["short_title"]]
+    missing = mentor.delete(f"{base}{first['public_id']}/")
+    assert missing.status_code == 404
+
+
+@pytest.mark.django_db
 def test_archive_pages_filter_ege_groups(course, mentor_user):
     mentor = _client(mentor_user)
     url = f"/api/mentoring/courses/{course.public_id}/task-archive/"

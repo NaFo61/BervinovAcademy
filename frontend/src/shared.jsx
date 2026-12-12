@@ -1194,7 +1194,7 @@ function notifyUser(title, body) {
 
 const LESSON_BOARD_IMPORT_KEY = 'bervinov.lessonBoardImport';
 const BOARD_RETURN_KEY = 'bervinov.boardReturn';
-const BOARD_RETURN_ROUTES = new Set([Routes.LEARN, Routes.COURSE, Routes.EXAM]);
+const BOARD_RETURN_ROUTES = new Set([Routes.LEARN, Routes.COURSE, Routes.EXAM, Routes.MENTOR]);
 
 function pageQueryObject() {
   const parsed = parsePathRoute();

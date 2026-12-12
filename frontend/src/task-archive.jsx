@@ -8,29 +8,121 @@ function personLabel(row) {
   return name || row.email || 'Ученик';
 }
 
+function archiveImageRows(items) {
+  return (items || []).filter((row) => (
+    window.isLessonImageAttachment
+      ? window.isLessonImageAttachment(row)
+      : /\.(png|jpe?g|gif|webp|svg)$/i.test(row.name || row.url || '')
+  ));
+}
+
+function ArchiveFloatingPanel({
+  open, anchorRef, onClose, children, matchWidth, role, labelledBy, id, panelRef, className, onKeyDown,
+}) {
+  const innerRef = React.useRef(null);
+  const [pos, setPos] = React.useState({ top: 0, left: 0, width: 0, ready: false });
+
+  const setPanel = React.useCallback((node) => {
+    innerRef.current = node;
+    if (panelRef) panelRef.current = node;
+  }, [panelRef]);
+
+  const place = React.useCallback(() => {
+    const anchor = anchorRef.current;
+    const panel = innerRef.current;
+    if (!anchor || !panel) return;
+    const rect = anchor.getBoundingClientRect();
+    const height = panel.offsetHeight || 240;
+    const width = matchWidth ? rect.width : Math.max(panel.offsetWidth, 208);
+    const above = window.innerHeight - rect.bottom < height + 12 && rect.top > height + 12;
+    const top = above ? Math.max(8, rect.top - height - 6) : rect.bottom + 6;
+    const left = matchWidth
+      ? rect.left
+      : Math.min(Math.max(8, rect.right - width), window.innerWidth - width - 8);
+    setPos({ top, left, width: matchWidth ? rect.width : width, ready: true });
+  }, [anchorRef, matchWidth]);
+
+  React.useLayoutEffect(() => {
+    if (!open) return undefined;
+    place();
+    const frame = window.requestAnimationFrame(place);
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open, place]);
+
+  React.useEffect(() => {
+    if (!open) return undefined;
+    const onDoc = (event) => {
+      const target = event.target;
+      if (innerRef.current?.contains(target) || anchorRef.current?.contains(target)) return;
+      onClose();
+    };
+    const onKey = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    document.addEventListener('mousedown', onDoc);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open, onClose, anchorRef]);
+
+  if (!open) return null;
+  const tree = (
+    <div
+      ref={setPanel}
+      id={id}
+      role={role}
+      aria-labelledby={labelledBy}
+      style={{
+        position: 'fixed',
+        top: pos.top,
+        left: pos.left,
+        width: pos.width || undefined,
+        zIndex: 80,
+        visibility: pos.ready ? 'visible' : 'hidden',
+        pointerEvents: 'auto',
+      }}
+      className={className}
+      onKeyDown={onKeyDown}
+    >
+      {children}
+    </div>
+  );
+  return (typeof ReactDOM !== 'undefined' && ReactDOM.createPortal)
+    ? ReactDOM.createPortal(tree, document.body)
+    : tree;
+}
+
 function ArchivePicker({ label, options, value, onChange, empty = 'Выберите', disabled }) {
   const id = React.useId();
   const trigger = React.useRef(null);
   const list = React.useRef(null);
   const [open, setOpen] = React.useState(false);
-  const [above, setAbove] = React.useState(false);
   const selected = options.find((option) => option.value === value);
 
   React.useEffect(() => {
-    if (!open) return;
-    const option = list.current?.querySelector('[aria-selected="true"]') || list.current?.firstElementChild;
-    option?.focus();
+    if (!open) return undefined;
+    const frame = window.requestAnimationFrame(() => {
+      const option = list.current?.querySelector('[aria-selected="true"]')
+        || list.current?.firstElementChild;
+      option?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [open]);
-
-  const show = () => {
-    const rect = trigger.current.getBoundingClientRect();
-    setAbove(window.innerHeight - rect.bottom < 240 && rect.top > 240);
-    setOpen(true);
-  };
 
   const close = () => {
     setOpen(false);
-    trigger.current.focus();
+    trigger.current?.focus();
   };
 
   const handleKeys = (event) => {
@@ -42,10 +134,10 @@ function ArchivePicker({ label, options, value, onChange, empty = 'Выбери�
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
     if (!open) {
-      show();
+      setOpen(true);
       return;
     }
-    const rows = [...list.current.children];
+    const rows = [...(list.current?.children || [])];
     const current = rows.indexOf(document.activeElement);
     const next = {
       ArrowDown: Math.min(current + 1, rows.length - 1),
@@ -57,33 +149,40 @@ function ArchivePicker({ label, options, value, onChange, empty = 'Выбери�
   };
 
   return (
-    <div className="relative min-w-0" onKeyDown={handleKeys}
-      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
+    <div className="relative min-w-0" onKeyDown={handleKeys}>
       <span id={id + '-label'} className="mb-1.5 block text-sm font-semibold text-ink">{label}</span>
       <button ref={trigger} type="button" disabled={disabled || !options.length}
         aria-labelledby={id + '-label ' + id + '-value'} aria-haspopup="listbox" aria-expanded={open}
         aria-controls={open ? id + '-options' : undefined}
-        onClick={() => open ? setOpen(false) : show()}
+        onClick={() => setOpen((value) => !value)}
         className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-sm font-semibold hover:border-violet-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500 disabled:opacity-50">
         <span id={id + '-value'} className="min-w-0 truncate">{selected?.label || empty}</span>
         <window.I.ChevronDown className={`h-4 w-4 shrink-0 text-ink/60 ${open ? 'rotate-180' : ''}`} />
       </button>
-      {open && (
-        <div ref={list} id={id + '-options'} role="listbox" aria-labelledby={id + '-label'}
-          className={`absolute inset-x-0 z-30 max-h-64 overflow-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-soft ${above ? 'bottom-full mb-1.5' : 'top-full mt-1.5'}`}>
-          {options.map((option) => {
-            const active = option.value === value;
-            return (
-              <button key={option.value} type="button" role="option" aria-selected={active} tabIndex={-1}
-                onClick={() => { onChange(option.value); close(); }}
-                className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-violet-50 focus:bg-violet-50 focus:outline-none ${active ? 'font-semibold text-violet-800' : 'text-ink'}`}>
-                <span className="min-w-0 break-words">{option.label}</span>
-                {active && <window.I.Check className="h-4 w-4 shrink-0" />}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      <ArchiveFloatingPanel
+        open={open}
+        anchorRef={trigger}
+        onClose={close}
+        matchWidth
+        role="listbox"
+        labelledBy={id + '-label'}
+        id={id + '-options'}
+        panelRef={list}
+        onKeyDown={handleKeys}
+        className="max-h-64 overflow-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-soft"
+      >
+        {options.map((option) => {
+          const active = option.value === value;
+          return (
+            <button key={option.value} type="button" role="option" aria-selected={active} tabIndex={-1}
+              onClick={() => { onChange(option.value); close(); }}
+              className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-violet-50 focus:bg-violet-50 focus:outline-none ${active ? 'font-semibold text-violet-800' : 'text-ink'}`}>
+              <span className="min-w-0 break-words">{option.label}</span>
+              {active && <window.I.Check className="h-4 w-4 shrink-0" />}
+            </button>
+          );
+        })}
+      </ArchiveFloatingPanel>
     </div>
   );
 }
@@ -485,21 +584,32 @@ function withPrototype(draft, catalog, taskNumber) {
   };
 }
 
+function menuItemClass(danger) {
+  return `flex w-full items-center px-3 py-2 text-left text-sm font-semibold hover:bg-violet-50 ${
+    danger ? 'text-red-700 hover:bg-red-50' : 'text-ink'
+  }`;
+}
+
 function ArchiveCard({
-  item, courseId, isNew, onSaved, onAssign, onExport, exportBusy, catalog, detailsOpen, onToggleDetails,
+  item, courseId, isNew, onSaved, onAssign, onDelete, onExport, exportBusy, catalog, detailsOpen,
+  onToggleDetails, navigate,
 }) {
   const article = React.useRef(null);
+  const actionsBtn = React.useRef(null);
   const titleId = React.useId();
   const showDetails = detailsOpen !== false;
   const [near, setNear] = React.useState(false);
   const [actionsOpen, setActionsOpen] = React.useState(false);
   const [editing, setEditing] = React.useState(false);
+  const [linking, setLinking] = React.useState(false);
+  const [boardBusy, setBoardBusy] = React.useState(false);
   const [attachments, setAttachments] = React.useState(item.attachments ?? null);
   const [attachmentError, setAttachmentError] = React.useState('');
   const [draft, setDraft] = React.useState(() => archiveDraft(item));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
-  const needsAttachments = showDetails && (near || editing) && attachments === null;
+  const needsAttachments = (showDetails || actionsOpen || editing) && (near || editing || actionsOpen)
+    && attachments === null;
 
   React.useEffect(() => {
     if (!window.IntersectionObserver) {
@@ -529,10 +639,43 @@ function ArchiveCard({
     if (isNew) article.current.scrollIntoView({ block: 'center' });
   }, [isNew]);
 
+  const closeMenu = () => setActionsOpen(false);
+
   const start = () => {
+    if (!showDetails && onToggleDetails) onToggleDetails();
     setDraft(archiveDraft(item));
     setError('');
     setEditing(true);
+    setLinking(false);
+    closeMenu();
+  };
+
+  const sendToBoard = async () => {
+    closeMenu();
+    if (typeof navigate !== 'function' || !window.openTaskSheetOnBoard) return;
+    setBoardBusy(true);
+    setError('');
+    try {
+      let rows = attachments;
+      if (rows === null) {
+        const data = await window.fetchApiJson(item.editUrl, { auth: true });
+        rows = data.attachments || [];
+        setAttachments(rows);
+      }
+      const urls = archiveImageRows(rows)
+        .map((row) => window.lessonImageFileUrl ? window.lessonImageFileUrl(row) : (row.url || ''))
+        .filter(Boolean);
+      await window.openTaskSheetOnBoard(navigate, {
+        urls,
+        title: item.short_title,
+        statement: item.body,
+      });
+    } catch (err) {
+      setError(err.message || 'Не удалось открыть доску');
+      window.notifyUser?.('Доска не открылась', 'Не удалось собрать задание.');
+    } finally {
+      setBoardBusy(false);
+    }
   };
 
   const save = async () => {
@@ -560,12 +703,57 @@ function ArchiveCard({
     }
   };
 
+  const canBoard = typeof navigate === 'function'
+    && (!window.whiteboardFeatureEnabled || window.whiteboardFeatureEnabled());
+  const canLink = !item.source_kind || item.source_kind === 'short_answer';
+  const actionsMenu = (
+    <ArchiveFloatingPanel
+      open={actionsOpen}
+      anchorRef={actionsBtn}
+      onClose={closeMenu}
+      role="menu"
+      labelledBy={titleId}
+      className="min-w-[13.5rem] overflow-hidden rounded-xl bg-white py-1 shadow-glow ring-1 ring-black/[0.08]"
+    >
+      <button type="button" role="menuitem" className={menuItemClass()}
+        onClick={start}>Редактировать</button>
+      <button type="button" role="menuitem" className={menuItemClass()}
+        onClick={() => { closeMenu(); onAssign(item.public_id); }}>Назначить ДЗ</button>
+      {canLink && (
+        <button type="button" role="menuitem" className={menuItemClass()}
+          onClick={() => {
+            if (!showDetails && onToggleDetails) onToggleDetails();
+            setLinking(true);
+            closeMenu();
+          }}>Перенести в курс</button>
+      )}
+      {canBoard && (
+        <button type="button" role="menuitem" disabled={boardBusy} className={menuItemClass()}
+          onClick={sendToBoard}>{boardBusy ? 'Собираем…' : 'На доску'}</button>
+      )}
+      <button type="button" role="menuitem" className={menuItemClass()}
+        onClick={() => { closeMenu(); onExport(); }}>Выгрузить</button>
+      {onDelete && (
+        <button type="button" role="menuitem" className={menuItemClass(true)}
+          onClick={() => { closeMenu(); onDelete(); }}>Удалить</button>
+      )}
+    </ArchiveFloatingPanel>
+  );
+  const actionsButton = (
+    <button ref={actionsBtn} type="button" aria-expanded={actionsOpen} aria-haspopup="menu"
+      aria-describedby={titleId}
+      onClick={() => setActionsOpen((open) => !open)}
+      className="relative z-20 shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-ink/65 hover:bg-violet-50 hover:text-violet-700">
+      Действия
+    </button>
+  );
+
   if (!showDetails) {
     const number = item.kege_number
       ? `№ ${item.task_number} · КЭГЭ ${item.kege_number}`
       : `№ ${item.task_number}`;
     return (
-      <article ref={article} className="flex items-center gap-2 px-4 py-3 sm:px-7">
+      <article ref={article} className="relative z-0 flex items-center gap-2 px-4 py-3 sm:px-7">
         <button type="button" onClick={onToggleDetails} aria-expanded={false}
           className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left">
           <span className="min-w-0">
@@ -578,13 +766,15 @@ function ArchiveCard({
           className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-violet-700 hover:bg-violet-50 disabled:opacity-50">
           {exportBusy ? 'Готовлю…' : 'Выгрузить'}
         </button>
+        {actionsButton}
+        {actionsMenu}
       </article>
     );
   }
 
   return (
-    <article ref={article} className="px-4 py-5 sm:px-7 sm:py-6">
-      <div className="mb-3 flex items-start justify-between gap-3">
+    <article ref={article} className={`relative px-4 py-5 sm:px-7 sm:py-6 ${actionsOpen ? 'z-20' : 'z-0'}`}>
+      <div className="relative z-20 mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <h3 id={titleId} className="font-semibold text-ink break-words">{item.short_title}</h3>
           {item.kege_number && <p className="mt-1 text-xs text-ink/55">КЭГЭ №{item.kege_number}</p>}
@@ -599,54 +789,15 @@ function ArchiveCard({
           className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-violet-700 hover:bg-violet-50 disabled:opacity-50">
           {exportBusy ? 'Готовлю…' : 'Выгрузить'}
         </button>
-        <button type="button" aria-expanded={actionsOpen} aria-describedby={titleId}
-          onClick={() => setActionsOpen((open) => !open)}
-          className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-ink/65 hover:bg-violet-50 hover:text-violet-700">
-          Действия
-        </button>
+        {actionsButton}
+        {actionsMenu}
       </div>
-      {item.body?.trim()
-        ? <ArchiveBody text={item.body} />
-        : <p className="text-sm text-ink/60">Условие пока не добавлено.</p>}
-      {attachments?.length > 0 && <window.LessonAttachments items={attachments} statement={item.body} plain />}
-      {(item.explanation_blocks || []).length > 0 && window.TheoryBlocksView && (
-        <div className="mt-4" data-archive-explanation>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-ink/45">Объяснение</p>
-          <window.TheoryBlocksView lesson={{
-            title: item.short_title,
-            public_id: item.public_id,
-            blocks: item.explanation_blocks,
-            attachments: attachments || item.attachments || [],
-            content: '',
-          }} />
+      {linking && canLink && (
+        <div className="mb-4 rounded-xl bg-violet-50/70 p-3">
+          <ArchiveModuleLink item={item} courseId={courseId} />
         </div>
       )}
-      {item.solution_text?.trim() ? (
-        <div className="mt-4 rounded-xl bg-emerald-50/70 p-3" data-archive-solution>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-emerald-800/70">Решение</p>
-          <ArchiveBody text={item.solution_text} solution statement={item.body} />
-        </div>
-      ) : (
-        <p className="mt-3 text-sm text-ink/45">Решение пока не написано.</p>
-      )}
-      {attachmentError && (
-        <p role="status" className="mt-2 text-sm text-ink/65">
-          {attachmentError}{' '}
-          <button type="button" className="text-violet-700 underline" onClick={() => setAttachmentError('')}>Повторить</button>
-        </p>
-      )}
-      {actionsOpen && (
-        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-black/[0.06] pt-3">
-          <button type="button" onClick={() => onAssign(item.public_id)}
-            className="py-1 text-sm font-semibold text-violet-700">Назначить ДЗ</button>
-          {!editing && <button type="button" onClick={start}
-            className="py-1 text-sm font-semibold text-violet-700">Редактировать</button>}
-          {(!item.source_kind || item.source_kind === 'short_answer') && (
-            <ArchiveModuleLink item={item} courseId={courseId} />
-          )}
-        </div>
-      )}
-      {actionsOpen && editing && (
+      {editing && (
         <div className="mt-4 space-y-3 border-t border-black/[0.06] pt-4">
           <div className="grid sm:grid-cols-3 gap-3">
             <label className="block text-xs text-ink/55">
@@ -723,6 +874,44 @@ function ArchiveCard({
             </button>
           </div>
         </div>
+      )}
+      {!editing && (
+        <>
+          {item.body?.trim()
+            ? <ArchiveBody text={item.body} />
+            : <p className="text-sm text-ink/60">Условие пока не добавлено.</p>}
+          {attachments?.length > 0 && (
+            <window.LessonAttachments items={attachments} statement={item.body} plain
+              navigate={navigate} lessonTitle={item.short_title} />
+          )}
+          {(item.explanation_blocks || []).length > 0 && window.TheoryBlocksView && (
+            <div className="mt-4" data-archive-explanation>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-ink/45">Объяснение</p>
+              <window.TheoryBlocksView navigate={navigate} lesson={{
+                title: item.short_title,
+                public_id: item.public_id,
+                blocks: item.explanation_blocks,
+                attachments: attachments || item.attachments || [],
+                content: '',
+              }} />
+            </div>
+          )}
+          {item.solution_text?.trim() ? (
+            <div className="mt-4 rounded-xl bg-emerald-50/70 p-3" data-archive-solution>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-emerald-800/70">Решение</p>
+              <ArchiveBody text={item.solution_text} solution statement={item.body} />
+            </div>
+          ) : (
+            <p className="mt-3 text-sm text-ink/45">Решение пока не написано.</p>
+          )}
+        </>
+      )}
+      {error && !editing && <p className="mt-2 text-sm text-red-600">{error}</p>}
+      {attachmentError && (
+        <p role="status" className="mt-2 text-sm text-ink/65">
+          {attachmentError}{' '}
+          <button type="button" className="text-violet-700 underline" onClick={() => setAttachmentError('')}>Повторить</button>
+        </p>
       )}
     </article>
   );
@@ -1092,7 +1281,7 @@ ${catalog}
   );
 }
 
-function TaskArchiveShelf({ courseId, onAssign }) {
+function TaskArchiveShelf({ courseId, onAssign, navigate }) {
   const [items, setItems] = React.useState([]);
   const [catalog, setCatalog] = React.useState([]);
   const [selection, setSelection] = React.useState({ number: 1, prototype: '' });
@@ -1110,6 +1299,7 @@ function TaskArchiveShelf({ courseId, onAssign }) {
   const [clearing, setClearing] = React.useState('');
   const [clearError, setClearError] = React.useState('');
   const [clearAsk, setClearAsk] = React.useState(null);
+  const [itemAsk, setItemAsk] = React.useState(null);
 
   const load = React.useCallback(async (options) => {
     const silent = Boolean(options && options.silent);
@@ -1245,14 +1435,32 @@ function TaskArchiveShelf({ courseId, onAssign }) {
     const found = items.find((item) => EGE_NUMBERS.includes(item.task_number) && matches(item, value));
     if (found) setSelection({ number: found.task_number, prototype: found.prototype_code });
   };
+  const deleteItem = async (item) => {
+    if (clearing) return;
+    setClearing(item.public_id);
+    setClearError('');
+    try {
+      await window.fetchApiJson(item.editUrl, { method: 'DELETE', auth: true });
+      setItemAsk(null);
+      setItems((prev) => prev.filter((row) => row.public_id !== item.public_id));
+      loadCatalog();
+    } catch (err) {
+      setItemAsk(null);
+      setClearError(err.message || 'Не удалось удалить задание');
+    } finally {
+      setClearing('');
+    }
+  };
+
   const renderCard = (item, index) => (
-    <li key={item.public_id} className={index ? 'border-t border-black/[0.06]' : ''}>
-      <ArchiveCard item={item} courseId={courseId} catalog={catalog}
+    <li key={item.public_id} className={`relative ${index ? 'border-t border-black/[0.06]' : ''}`}>
+      <ArchiveCard item={item} courseId={courseId} catalog={catalog} navigate={navigate}
         detailsOpen={!hideDetails || openIds.has(item.public_id)}
         onToggleDetails={hideDetails ? () => toggleOne(item.public_id) : null}
         onExport={() => exportZip(item.public_id)}
         exportBusy={exporting === item.public_id}
-        isNew={item.public_id === newCardId} onSaved={replace} onAssign={onAssign} />
+        isNew={item.public_id === newCardId} onSaved={replace} onAssign={onAssign}
+        onDelete={() => setItemAsk(item)} />
     </li>
   );
 
@@ -1365,6 +1573,17 @@ function TaskArchiveShelf({ courseId, onAssign }) {
           danger
           onCancel={() => { if (!clearing) setClearAsk(null); }}
           onConfirm={() => { if (clearAsk && !clearing) clearArchive(clearAsk.scope); }}
+        />
+      )}
+      {window.ConfirmDialog && (
+        <window.ConfirmDialog
+          open={!!itemAsk}
+          title="Удалить задание?"
+          body={`«${itemAsk?.short_title || 'Задание'}» пропадёт с полки. Уроки в курсе останутся. Вернуть нельзя.`}
+          confirmLabel="Удалить"
+          danger
+          onCancel={() => { if (!clearing) setItemAsk(null); }}
+          onConfirm={() => { if (itemAsk && !clearing) deleteItem(itemAsk); }}
         />
       )}
     </section>
