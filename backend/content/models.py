@@ -1185,7 +1185,6 @@ class EgeInformaticsPrototype(models.Model):
     )
     title = models.CharField(
         max_length=80,
-        unique=True,
         verbose_name=_("Название"),
     )
     aliases = models.JSONField(
@@ -1202,6 +1201,12 @@ class EgeInformaticsPrototype(models.Model):
         verbose_name = _("Прототип ЕГЭ по информатике")
         verbose_name_plural = _("Прототипы ЕГЭ по информатике")
         ordering = ("sort_order", "code")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("task_number", "title"),
+                name="content_ege_proto_number_title_uniq",
+            )
+        ]
 
     def __str__(self):
         return self.title

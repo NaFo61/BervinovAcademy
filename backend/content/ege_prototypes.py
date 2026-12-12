@@ -375,22 +375,22 @@ def serialize_ege_prototype(row, *, card_count=None) -> dict:
     }
 
 
-def _validate_catalog_title(number, title, *, exclude=None):
-    from django.db.models import Q
+def _validate_live_title(number, title, *, exclude=None):
+    """Одинаковые живые названия на одном номере ЕГЭ нельзя.
 
+    Старые подписи, код и шаблон каталога не считаются занятыми.
+    На другом номере то же имя можно.
+    """
     from content.models import EgeInformaticsPrototype
     from content.task_archive import TaskArchiveError
 
-    rows = EgeInformaticsPrototype.objects.filter(
-        Q(task_number=number) | Q(title__iexact=title)
-    ).exclude(pk=exclude)
+    rows = EgeInformaticsPrototype.objects.filter(task_number=number)
+    if exclude is not None:
+        rows = rows.exclude(pk=exclude)
     folded = _norm(title)
     for row in rows:
-        names = _names_of((row.code, row.task_number, row.title, row.aliases))
-        if row.title.casefold() == title.casefold() or (
-            row.task_number == number and folded in names
-        ):
-            raise TaskArchiveError("Такое название уже есть в справочнике.")
+        if _norm(row.title) == folded:
+            raise TaskArchiveError("Такое название уже есть у этого задания.")
 
 
 def create_ege_prototype(task_number, title):
@@ -406,7 +406,7 @@ def create_ege_prototype(task_number, title):
     if number < 1 or number > 27:
         raise TaskArchiveError("Номер задания ЕГЭ — от 1 до 27.")
     name = _clean_title(title)
-    _validate_catalog_title(number, name)
+    _validate_live_title(number, name)
     last = (
         EgeInformaticsPrototype.objects.filter(task_number=number)
         .order_by("-sort_order")
@@ -423,7 +423,9 @@ def create_ege_prototype(task_number, title):
             sort_order=order,
         )
     except IntegrityError as exc:
-        raise TaskArchiveError("Такое название уже есть.") from exc
+        raise TaskArchiveError(
+            "Такое название уже есть у этого задания."
+        ) from exc
 
 
 @transaction.atomic
@@ -435,7 +437,7 @@ def rename_ege_prototype(code, title):
 
     row = _row_by_code(code, lock=True)
     name = _clean_title(title)
-    _validate_catalog_title(row.task_number, name, exclude=row.pk)
+    _validate_live_title(row.task_number, name, exclude=row.pk)
     old = row.title
     if old == name:
         return row
@@ -447,7 +449,9 @@ def rename_ege_prototype(code, title):
     try:
         row.save(update_fields=["title", "aliases"])
     except IntegrityError as exc:
-        raise TaskArchiveError("Такое название уже есть.") from exc
+        raise TaskArchiveError(
+            "Такое название уже есть у этого задания."
+        ) from exc
     TaskArchiveItem.objects.filter(prototype=row).update(prototype_name=name)
     return row
 

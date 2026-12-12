@@ -430,6 +430,18 @@ function prototypesFor(catalog, taskNumber) {
   return (catalog || []).filter((row) => row.task_number === Number(taskNumber));
 }
 
+function liveTitleKey(value) {
+  return String(value || '').trim().toLowerCase().replace(/ё/g, 'е');
+}
+
+function hasLiveTitle(rows, title, exceptCode) {
+  const key = liveTitleKey(title);
+  if (!key) return false;
+  return rows.some((row) => (
+    row.code !== exceptCode && liveTitleKey(row.title) === key
+  ));
+}
+
 const EGE_NUMBERS = Array.from({ length: 27 }, (_, index) => index + 1);
 
 function prototypeRemoveCopy(row) {
@@ -480,6 +492,10 @@ function PrototypeBook({ catalog, number, onNumberChanged, reload }) {
       setError('Напишите название прототипа.');
       return;
     }
+    if (hasLiveTitle(rows, title)) {
+      setError('Такое название уже есть у этого задания.');
+      return;
+    }
     run('add', async () => {
       await window.fetchApiJson('/api/mentoring/ege-informatics-prototypes/', {
         method: 'POST',
@@ -494,6 +510,10 @@ function PrototypeBook({ catalog, number, onNumberChanged, reload }) {
     const title = editTitle.trim();
     if (!title) {
       setError('Напишите название прототипа.');
+      return;
+    }
+    if (hasLiveTitle(rows, title, code)) {
+      setError('Такое название уже есть у этого задания.');
       return;
     }
     run(code, async () => {
@@ -524,7 +544,7 @@ function PrototypeBook({ catalog, number, onNumberChanged, reload }) {
         <h3 className="text-base font-extrabold tracking-tight">Прототипы по номерам ЕГЭ</h3>
         <p className="mt-1 text-sm text-ink/55">
           Здесь видно, на какие типы делится каждое задание. Можно переименовать, добавить
-          или поменять местами. Править код не нужно.
+          или поменять местами. Старые подписи и шаблон не мешают. Править код не нужно.
         </p>
       </div>
       <div className="max-w-sm">

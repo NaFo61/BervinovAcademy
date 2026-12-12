@@ -1242,6 +1242,51 @@ def test_mentor_edits_prototype_list_without_python(mentor_user, student_user):
 
 
 @pytest.mark.django_db
+def test_rename_prototype_allows_aliases_and_other_numbers(mentor_user):
+    mentor = _client(mentor_user)
+    url = "/api/mentoring/ege-informatics-prototypes/"
+    created = mentor.post(
+        url, {"task_number": 1, "title": "Свой тип 1"}, format="json"
+    )
+    assert created.status_code == 201, created.json()
+    code = created.json()["code"]
+
+    as_alias = mentor.patch(f"{url}{code}/", {"title": "граф"}, format="json")
+    assert as_alias.status_code == 200, as_alias.json()
+    assert as_alias.json()["title"] == "граф"
+
+    as_old = mentor.patch(
+        f"{url}{code}/", {"title": "два номера"}, format="json"
+    )
+    assert as_old.status_code == 200, as_old.json()
+
+    other_number = mentor.patch(
+        f"{url}{code}/",
+        {"title": "Таблица истинности"},
+        format="json",
+    )
+    assert other_number.status_code == 200, other_number.json()
+    assert other_number.json()["title"] == "Таблица истинности"
+
+    duplicate = mentor.patch(
+        f"{url}{code}/",
+        {"title": "Графы: два номера"},
+        format="json",
+    )
+    assert duplicate.status_code == 400
+    assert duplicate.json()["detail"] == (
+        "Такое название уже есть у этого задания."
+    )
+    folded = mentor.patch(
+        f"{url}{code}/",
+        {"title": "графы: два номера"},
+        format="json",
+    )
+    assert folded.status_code == 400
+    assert "уже есть у этого задания" in folded.json()["detail"]
+
+
+@pytest.mark.django_db
 def test_delete_prototype_hides_live_cards(course, mentor_user):
     mentor = _client(mentor_user)
     base = f"/api/mentoring/courses/{course.public_id}/task-archive/"
@@ -1449,7 +1494,14 @@ def test_catalog_keeps_deleted_defaults_deleted(mentor_user):
     assert "4.4" not in {row["code"] for row in client.get(url).json()}
     conflict = client.post(
         url,
-        {"task_number": 4, "title": "Кратчайшее кодовое слово"},
+        {"task_number": 4, "title": "Код Фано: один код"},
         format="json",
     )
     assert conflict.status_code == 400
+    assert "уже есть у этого задания" in conflict.json()["detail"]
+    alias = client.post(
+        url,
+        {"task_number": 4, "title": "Кратчайшее кодовое слово"},
+        format="json",
+    )
+    assert alias.status_code == 201, alias.json()
