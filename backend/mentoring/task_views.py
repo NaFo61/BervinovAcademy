@@ -27,9 +27,11 @@ from content.attachments import (
 )
 from content.editor_registry import user_can_edit_course
 from content.ege_prototypes import (
+    clear_ege_prototypes,
     create_ege_prototype,
     delete_ege_prototype,
     move_ege_prototype,
+    place_ege_prototype,
     rename_ege_prototype,
     serialize_ege_prototype,
 )
@@ -166,6 +168,22 @@ class EgeInformaticsPrototypeListView(APIView):
         return Response(_prototype_row(row), status=201)
 
 
+class EgeInformaticsPrototypeClearView(APIView):
+    """Убрать все прототипы выбранного номера ЕГЭ."""
+
+    permission_classes = [IsAuthenticated, IsMentorOrAdmin]
+
+    def post(self, request):
+        confirm = str(request.data.get("confirm", "")).lower()
+        if confirm not in ("1", "true", "yes", "on"):
+            return Response({"detail": "Подтвердите удаление."}, status=400)
+        try:
+            payload = clear_ege_prototypes(request.data.get("task_number"))
+        except TaskArchiveError as exc:
+            return Response({"detail": exc.message}, status=exc.status)
+        return Response(payload)
+
+
 class EgeInformaticsPrototypeDetailView(APIView):
     """Переименовать, сдвинуть или убрать один прототип."""
 
@@ -175,11 +193,13 @@ class EgeInformaticsPrototypeDetailView(APIView):
         try:
             if "title" in request.data:
                 row = rename_ege_prototype(code, request.data.get("title"))
+            elif "index" in request.data:
+                row = place_ege_prototype(code, request.data.get("index"))
             elif str(request.data.get("move") or "") in ("up", "down"):
                 row = move_ege_prototype(code, request.data.get("move"))
             else:
                 raise TaskArchiveError(
-                    "Укажите новое название или сдвиг вверх/вниз."
+                    "Укажите новое название, место или сдвиг."
                 )
         except TaskArchiveError as exc:
             return Response({"detail": exc.message}, status=exc.status)

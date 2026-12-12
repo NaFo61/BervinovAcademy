@@ -456,6 +456,13 @@ def rename_ege_prototype(code, title):
     return row
 
 
+def _rewrite_prototype_order(siblings):
+    for order, item in enumerate(siblings, start=1):
+        if item.sort_order != order:
+            item.sort_order = order
+            item.save(update_fields=["sort_order"])
+
+
 def move_ege_prototype(code, direction: str):
     from content.models import EgeInformaticsPrototype
     from content.task_archive import TaskArchiveError
@@ -476,10 +483,35 @@ def move_ege_prototype(code, direction: str):
             siblings[other_index],
             siblings[index],
         )
-    for order, item in enumerate(siblings, start=1):
-        if item.sort_order != order:
-            item.sort_order = order
-            item.save(update_fields=["sort_order"])
+    _rewrite_prototype_order(siblings)
+    return _row_by_code(row.code)
+
+
+@transaction.atomic
+def place_ege_prototype(code, index):
+    """Поставить прототип на место index среди типов того же номера."""
+    from content.models import EgeInformaticsPrototype
+    from content.task_archive import TaskArchiveError
+
+    row = _row_by_code(code, lock=True)
+    try:
+        target = int(index)
+    except (TypeError, ValueError):
+        raise TaskArchiveError("Укажите место в списке.") from None
+    siblings = list(
+        EgeInformaticsPrototype.objects.select_for_update()
+        .filter(task_number=row.task_number)
+        .order_by("sort_order", "code")
+    )
+    current = next(
+        idx for idx, item in enumerate(siblings) if item.pk == row.pk
+    )
+    if target < 0 or target >= len(siblings):
+        raise TaskArchiveError("Так далеко в списке нет места.")
+    if current != target:
+        item = siblings.pop(current)
+        siblings.insert(target, item)
+        _rewrite_prototype_order(siblings)
     return _row_by_code(row.code)
 
 
@@ -496,3 +528,35 @@ def delete_ege_prototype(code):
     title = row.title
     row.delete()
     return {"ok": True, "hidden_cards": hidden, "title": title}
+
+
+@transaction.atomic
+def clear_ege_prototypes(task_number):
+    """Убрать все прототипы выбранного номера ЕГЭ."""
+    from content.models import EgeInformaticsPrototype, TaskArchiveItem
+    from content.task_archive import TaskArchiveError, hide_archive_items
+
+    try:
+        number = int(task_number)
+    except (TypeError, ValueError):
+        raise TaskArchiveError("Номер задания начинается с 1.") from None
+    if number < 1 or number > 27:
+        raise TaskArchiveError("Номер задания ЕГЭ — от 1 до 27.")
+    rows = list(
+        EgeInformaticsPrototype.objects.select_for_update()
+        .filter(task_number=number)
+        .order_by("sort_order", "code")
+    )
+    if not rows:
+        raise TaskArchiveError("У этого номера нет прототипов.")
+    ids = [row.pk for row in rows]
+    linked = TaskArchiveItem.objects.filter(prototype_id__in=ids)
+    hidden = hide_archive_items(linked)
+    TaskArchiveItem.objects.filter(prototype_id__in=ids).update(prototype=None)
+    EgeInformaticsPrototype.objects.filter(pk__in=ids).delete()
+    return {
+        "ok": True,
+        "deleted": len(rows),
+        "hidden_cards": hidden,
+        "task_number": number,
+    }

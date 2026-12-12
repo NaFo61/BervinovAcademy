@@ -455,6 +455,58 @@ function prototypeRemoveCopy(row) {
   return `«${row.title}» пропадёт из списка. Заданий на нём нет.`;
 }
 
+function prototypeClearCopy(number, rows) {
+  const types = rows.length;
+  const cards = rows.reduce((sum, row) => sum + (Number(row.card_count) || 0), 0);
+  if (cards > 0) {
+    return `У задания ${number} сейчас ${types} прототипов. Они пропадут из списка. С полки уйдёт ${cards} заданий. Уроки в курсе останутся. Вернуть нельзя.`;
+  }
+  return `У задания ${number} сейчас ${types} прототипов. Список станет пустым. Заданий на полке нет. Вернуть нельзя.`;
+}
+
+function OrderGrip({ disabled, label, onPointerDown }) {
+  return (
+    <span
+      role="button"
+      aria-disabled={disabled ? 'true' : 'false'}
+      aria-label={label}
+      title="Перетащите, чтобы изменить порядок"
+      onPointerDown={(event) => {
+        if (disabled) return;
+        if (event.button != null && event.button !== 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        try { event.currentTarget.setPointerCapture(event.pointerId); } catch (_err) { /* старые браузеры */ }
+        onPointerDown(event);
+      }}
+      className={`order-grip shrink-0 ${disabled ? 'is-disabled' : ''}`}
+    >
+      <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true">
+        <circle cx="2" cy="2.5" r="1.15" fill="currentColor" />
+        <circle cx="8" cy="2.5" r="1.15" fill="currentColor" />
+        <circle cx="2" cy="8" r="1.15" fill="currentColor" />
+        <circle cx="8" cy="8" r="1.15" fill="currentColor" />
+        <circle cx="2" cy="13.5" r="1.15" fill="currentColor" />
+        <circle cx="8" cy="13.5" r="1.15" fill="currentColor" />
+      </svg>
+    </span>
+  );
+}
+
+function orderIndexUnderPointer(rowKey, clientY, fallback) {
+  const esc = window.CSS && window.CSS.escape ? window.CSS.escape(String(rowKey)) : String(rowKey);
+  const nodes = document.querySelectorAll(`[data-order-row="${esc}"]`);
+  if (!nodes.length) return fallback;
+  let over = Number(nodes[0].dataset.orderIndex);
+  for (let i = 0; i < nodes.length; i += 1) {
+    const rect = nodes[i].getBoundingClientRect();
+    const idx = Number(nodes[i].dataset.orderIndex);
+    if (clientY < rect.top + rect.height / 2) return idx;
+    over = idx;
+  }
+  return over;
+}
+
 function PrototypeBook({ catalog, number, onNumberChanged, reload }) {
   const [draft, setDraft] = React.useState('');
   const [editing, setEditing] = React.useState('');
@@ -462,14 +514,24 @@ function PrototypeBook({ catalog, number, onNumberChanged, reload }) {
   const [error, setError] = React.useState('');
   const [busy, setBusy] = React.useState('');
   const [removeAsk, setRemoveAsk] = React.useState(null);
+  const [clearAsk, setClearAsk] = React.useState(false);
+  const [dragMark, setDragMark] = React.useState(null);
+  const dragListeners = React.useRef(null);
   const rows = prototypesFor(catalog, number);
+  const listKey = `prototypes-${number}`;
 
   React.useEffect(() => {
     setEditing('');
     setDraft('');
     setError('');
     setRemoveAsk(null);
+    setClearAsk(false);
+    setDragMark(null);
   }, [number]);
+
+  React.useEffect(() => () => {
+    if (dragListeners.current) dragListeners.current();
+  }, []);
 
   const run = async (key, work) => {
     if (busy) return;
@@ -480,6 +542,7 @@ function PrototypeBook({ catalog, number, onNumberChanged, reload }) {
       await reload();
     } catch (err) {
       setRemoveAsk(null);
+      setClearAsk(false);
       setError(err.message || 'Не удалось изменить прототип');
     } finally {
       setBusy('');
@@ -525,10 +588,41 @@ function PrototypeBook({ catalog, number, onNumberChanged, reload }) {
     });
   };
 
-  const moveRow = (code, move) => run(`${code}-${move}`, () => window.fetchApiJson(
-    `/api/mentoring/ege-informatics-prototypes/${encodeURIComponent(code)}/`,
-    { method: 'PATCH', auth: true, body: { move } },
-  ));
+  const placeRow = (from, to) => {
+    if (from === to || !rows[from] || rows[to] == null) return;
+    const moved = rows[from];
+    run(`${moved.code}-place`, () => window.fetchApiJson(
+      `/api/mentoring/ege-informatics-prototypes/${encodeURIComponent(moved.code)}/`,
+      { method: 'PATCH', auth: true, body: { index: to } },
+    ));
+  };
+
+  const beginDrag = (from) => {
+    if (busy || rows.length < 2) return;
+    if (dragListeners.current) dragListeners.current();
+    const overRef = { current: from };
+    const detach = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+    };
+    const move = (ev) => {
+      const over = orderIndexUnderPointer(listKey, ev.clientY, from);
+      overRef.current = over;
+      setDragMark({ row: listKey, index: over, from });
+    };
+    const end = () => {
+      detach();
+      dragListeners.current = null;
+      setDragMark(null);
+      if (overRef.current !== from) placeRow(from, overRef.current);
+    };
+    dragListeners.current = detach;
+    setDragMark({ row: listKey, index: from, from });
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  };
 
   const removeRow = (code) => run(`del-${code}`, async () => {
     await window.fetchApiJson(
@@ -538,27 +632,53 @@ function PrototypeBook({ catalog, number, onNumberChanged, reload }) {
     setRemoveAsk(null);
   });
 
+  const clearRows = () => run('clear', async () => {
+    await window.fetchApiJson('/api/mentoring/ege-informatics-prototypes/clear/', {
+      method: 'POST',
+      auth: true,
+      body: { confirm: true, task_number: number },
+    });
+    setClearAsk(false);
+  });
+
   return (
     <div className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-black/[0.06]" data-screen-label="EGE prototypes">
       <div>
         <h3 className="text-base font-extrabold tracking-tight">Прототипы по номерам ЕГЭ</h3>
         <p className="mt-1 text-sm text-ink/55">
           Здесь видно, на какие типы делится каждое задание. Можно переименовать, добавить
-          или поменять местами. Старые подписи и шаблон не мешают. Править код не нужно.
+          или перетащить, как уроки в курсе. Старые подписи и шаблон не мешают.
         </p>
       </div>
-      <div className="max-w-sm">
-        <ArchivePicker label="Номер задания" value={number}
-          options={EGE_NUMBERS.map((value) => ({ value, label: `Задание ${value}` }))}
-          onChange={onNumberChanged} />
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="max-w-sm min-w-[12rem] flex-1">
+          <ArchivePicker label="Номер задания" value={number}
+            options={EGE_NUMBERS.map((value) => ({ value, label: `Задание ${value}` }))}
+            onChange={onNumberChanged} />
+        </div>
+        <button type="button" disabled={!!busy || rows.length === 0}
+          onClick={() => { setClearAsk(true); setError(''); }}
+          className="h-10 px-4 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm font-semibold text-red-700 disabled:opacity-50"
+          title="Убрать все прототипы этого номера">
+          {busy === 'clear' ? 'Очищаю…' : 'Очистить все прототипы'}
+        </button>
       </div>
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       {rows.length === 0 ? (
         <p className="text-sm text-ink/60">У этого номера пока нет прототипов. Добавьте первый.</p>
       ) : (
         <ol className="divide-y divide-black/[0.06] rounded-xl ring-1 ring-black/[0.06]">
-          {rows.map((row, index) => (
-            <li key={row.code} className="flex flex-wrap items-center gap-2 px-3 py-2.5">
+          {rows.map((row, index) => {
+            const marked = dragMark && dragMark.row === listKey;
+            const over = marked && dragMark.index === index && dragMark.from !== index;
+            const dragging = marked && dragMark.from === index;
+            return (
+            <li key={row.code}
+              data-order-row={listKey}
+              data-order-index={index}
+              className={`flex flex-wrap items-center gap-2 px-3 py-2.5 ${over ? 'order-row-over' : ''} ${dragging ? 'opacity-60' : ''}`}>
+              <OrderGrip disabled={!!busy || rows.length < 2} label="Переместить прототип"
+                onPointerDown={() => beginDrag(index)} />
               <span className="w-6 text-xs font-semibold text-ink/45">{index + 1}</span>
               {editing === row.code ? (
                 <form className="flex min-w-0 flex-1 flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); saveTitle(row.code); }}>
@@ -581,16 +701,6 @@ function PrototypeBook({ catalog, number, onNumberChanged, reload }) {
                     <p className="text-xs text-ink/50">В архивах курсов: {row.card_count || 0}</p>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    <button type="button" disabled={!!busy || index === 0}
-                      onClick={() => moveRow(row.code, 'up')}
-                      className="h-9 px-2.5 rounded-lg bg-white ring-1 ring-black/[0.06] text-xs font-semibold disabled:opacity-40">
-                      Выше
-                    </button>
-                    <button type="button" disabled={!!busy || index === rows.length - 1}
-                      onClick={() => moveRow(row.code, 'down')}
-                      className="h-9 px-2.5 rounded-lg bg-white ring-1 ring-black/[0.06] text-xs font-semibold disabled:opacity-40">
-                      Ниже
-                    </button>
                     <button type="button" disabled={!!busy}
                       onClick={() => { setEditing(row.code); setEditTitle(row.title); setError(''); }}
                       className="h-9 px-2.5 rounded-lg bg-white ring-1 ring-black/[0.06] text-xs font-semibold text-violet-700">
@@ -606,7 +716,8 @@ function PrototypeBook({ catalog, number, onNumberChanged, reload }) {
                 </>
               )}
             </li>
-          ))}
+            );
+          })}
         </ol>
       )}
       <form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); addRow(); }}>
@@ -628,6 +739,17 @@ function PrototypeBook({ catalog, number, onNumberChanged, reload }) {
           danger
           onCancel={() => { if (!busy) setRemoveAsk(null); }}
           onConfirm={() => { if (removeAsk && !busy) removeRow(removeAsk.code); }}
+        />
+      )}
+      {window.ConfirmDialog && (
+        <window.ConfirmDialog
+          open={!!clearAsk}
+          title="Очистить все прототипы?"
+          body={clearAsk ? prototypeClearCopy(number, rows) : ''}
+          confirmLabel={busy === 'clear' ? 'Очищаю…' : 'Очистить'}
+          danger
+          onCancel={() => { if (!busy) setClearAsk(false); }}
+          onConfirm={() => { if (clearAsk && !busy) clearRows(); }}
         />
       )}
     </div>

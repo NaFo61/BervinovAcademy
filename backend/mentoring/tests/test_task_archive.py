@@ -1505,3 +1505,104 @@ def test_catalog_keeps_deleted_defaults_deleted(mentor_user):
         format="json",
     )
     assert alias.status_code == 201, alias.json()
+
+
+@pytest.mark.django_db
+def test_place_prototype_by_index(mentor_user, student_user):
+    mentor = _client(mentor_user)
+    learner = _client(student_user)
+    url = "/api/mentoring/ege-informatics-prototypes/"
+    created = mentor.post(
+        url,
+        {"task_number": 25, "title": "Свой тип для порядка"},
+        format="json",
+    )
+    assert created.status_code == 201, created.json()
+    code = created.json()["code"]
+    denied = learner.patch(f"{url}{code}/", {"index": 0}, format="json")
+    assert denied.status_code == 403
+
+    moved = mentor.patch(f"{url}{code}/", {"index": 0}, format="json")
+    assert moved.status_code == 200, moved.json()
+    after = [
+        row["code"]
+        for row in mentor.get(url).json()
+        if row["task_number"] == 25
+    ]
+    assert after[0] == code
+    assert after[-1] != code
+
+    same = mentor.patch(f"{url}{code}/", {"index": 0}, format="json")
+    assert same.status_code == 200
+    far = mentor.patch(f"{url}{code}/", {"index": 99}, format="json")
+    assert far.status_code == 400
+    assert "нет места" in far.json()["detail"]
+    bad = mentor.patch(f"{url}{code}/", {"index": "нет"}, format="json")
+    assert bad.status_code == 400
+
+
+@pytest.mark.django_db
+def test_clear_prototypes_for_task_number(course, mentor_user, student_user):
+    mentor = _client(mentor_user)
+    learner = _client(student_user)
+    url = "/api/mentoring/ege-informatics-prototypes/"
+    clear_url = f"{url}clear/"
+    extra = mentor.post(
+        url, {"task_number": 26, "title": "Свой тип 26"}, format="json"
+    )
+    assert extra.status_code == 201, extra.json()
+    base = f"/api/mentoring/courses/{course.public_id}/task-archive/"
+    card = _add_archive_card(
+        mentor,
+        base,
+        task_number=26,
+        prototype_code=extra.json()["code"],
+        prototype_name="Свой тип 26",
+        short_title="Карточка 26",
+    )
+    kept = _add_archive_card(
+        mentor,
+        base,
+        short_title="Оставить",
+        prototype_code="1.1",
+        prototype_name="Графы: два номера",
+    )
+    before = {row["code"] for row in mentor.get(url).json()}
+    assert extra.json()["code"] in before
+    assert "26" in before
+
+    denied = learner.post(
+        clear_url, {"confirm": True, "task_number": 26}, format="json"
+    )
+    assert denied.status_code == 403
+    missing = mentor.post(clear_url, {"task_number": 26}, format="json")
+    assert missing.status_code == 400
+    assert "Подтвердите" in missing.json()["detail"]
+
+    cleared = mentor.post(
+        clear_url, {"confirm": True, "task_number": 26}, format="json"
+    )
+    assert cleared.status_code == 200, cleared.json()
+    assert cleared.json()["deleted"] >= 2
+    assert cleared.json()["hidden_cards"] == 1
+    assert cleared.json()["task_number"] == 26
+    left = {row["code"] for row in mentor.get(url).json()}
+    assert extra.json()["code"] not in left
+    assert "26" not in left
+    assert not any(row["task_number"] == 26 for row in mentor.get(url).json())
+    assert "1.1" in left
+    shelf = mentor.get(base).json()
+    assert [row["short_title"] for row in shelf] == [kept["short_title"]]
+    leftover = TaskArchiveItem.objects.get(public_id=card["public_id"])
+    assert leftover.prototype_id is None
+    assert leftover.removed_at is not None
+
+    again = mentor.post(
+        clear_url, {"confirm": True, "task_number": 26}, format="json"
+    )
+    assert again.status_code == 400
+    assert "нет прототипов" in again.json()["detail"]
+    empty_number = mentor.post(
+        clear_url, {"confirm": True, "task_number": 0}, format="json"
+    )
+    assert empty_number.status_code == 400
