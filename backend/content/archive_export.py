@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import io
 import json
 from pathlib import Path
 import re
+import tempfile
 from urllib.parse import urlparse
 import uuid
 import zipfile
@@ -13,10 +13,10 @@ import zipfile
 from django.utils.html import escape
 
 from content.attachments import IMAGE_EXTENSIONS, is_image_attachment
+from content.models import TaskArchiveItem
 from content.task_archive import (
     TaskArchiveError,
     archive_attachments,
-    ensure_course_archive,
     live_archive_items,
 )
 
@@ -24,9 +24,12 @@ _KEY = re.compile(r"^[A-Za-z0-9:_-]{1,64}$")
 _SAFE_NAME = re.compile(r"[^\w.\-]+", re.UNICODE)
 
 
-def build_archive_zip(course, item_public_id=None) -> tuple[bytes, str]:
-    ensure_course_archive(course)
-    items = live_archive_items(course).select_related("prototype")
+def build_archive_zip(course, item_public_id=None):
+    items = (
+        live_archive_items(course)
+        .select_related("prototype")
+        .prefetch_related("attachments")
+    )
     if item_public_id:
         parsed = _parse_uuid(item_public_id)
         if parsed is None:
@@ -37,26 +40,28 @@ def build_archive_zip(course, item_public_id=None) -> tuple[bytes, str]:
         raise TaskArchiveError("Задание не найдено.", status=404)
     if not rows:
         raise TaskArchiveError("В архиве пока нет заданий.")
+    _fill_import_keys(rows)
 
     used_names: set[str] = set()
     tasks = []
-    files: list[tuple[str, bytes]] = []
-    for item in rows:
-        task, blobs = _task_payload(item, used_names)
-        tasks.append(task)
-        files.extend(blobs)
-
-    buffer = io.BytesIO()
+    handle = tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024)
     with zipfile.ZipFile(
-        buffer, "w", compression=zipfile.ZIP_DEFLATED
+        handle,
+        "w",
+        compression=zipfile.ZIP_DEFLATED,
+        allowZip64=True,
     ) as bundle:
+        for item in rows:
+            task, blobs = _task_payload(item, used_names)
+            tasks.append(task)
+            for name, blob in blobs:
+                bundle.writestr(f"images/{name}", blob)
         bundle.writestr(
             "tasks.json",
             json.dumps({"tasks": tasks}, ensure_ascii=False, indent=2),
         )
-        for name, blob in files:
-            bundle.writestr(f"images/{name}", blob)
-    return buffer.getvalue(), _download_name(rows)
+    handle.seek(0)
+    return handle, _download_name(rows)
 
 
 def _parse_uuid(value):
@@ -134,14 +139,25 @@ def _prototype_title(item) -> str:
     return item.prototype_name or ""
 
 
+def _fill_import_keys(rows) -> None:
+    missing = []
+    for item in rows:
+        current = (item.import_key or "").strip()
+        if _KEY.fullmatch(current):
+            continue
+        item.import_key = f"card-{item.public_id.hex}"
+        missing.append(item)
+    if missing:
+        TaskArchiveItem.objects.bulk_update(
+            missing, ["import_key"], batch_size=200
+        )
+
+
 def _stable_key(item) -> str:
     current = (item.import_key or "").strip()
     if _KEY.fullmatch(current):
         return current
-    key = f"card-{item.public_id.hex}"
-    item.import_key = key
-    item.save(update_fields=["import_key"])
-    return key
+    return f"card-{item.public_id.hex}"
 
 
 def _read_file(attachment):

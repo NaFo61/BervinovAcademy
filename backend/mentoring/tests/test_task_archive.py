@@ -905,6 +905,9 @@ def test_export_zip_round_trip_keeps_text_solution_and_photo(
     exported = mentor.get(base + "export/")
     assert exported.status_code == 200
     assert exported["Content-Type"].startswith("application/zip")
+    assert "attachment" in exported["Content-Disposition"]
+    assert "archive-tasks.zip" in exported["Content-Disposition"]
+    assert "filename*=UTF-8''" in exported["Content-Disposition"]
     payload = _zip_bytes(exported)
     bundle = zipfile.ZipFile(BytesIO(payload))
     names = bundle.namelist()

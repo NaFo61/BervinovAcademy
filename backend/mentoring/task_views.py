@@ -1,8 +1,9 @@
 """Архив заданий и список «Мне задали»."""
 
-from io import BytesIO
+import logging
 from pathlib import Path
 import tempfile
+from urllib.parse import quote
 
 from django.core.exceptions import ValidationError
 from django.core.paginator import EmptyPage, Paginator
@@ -58,6 +59,8 @@ from content.task_archive import (
 )
 from content.theory_blocks import prune_image_block_list
 from mentoring.permissions import IsMentorOrAdmin
+
+logger = logging.getLogger(__name__)
 
 
 def _course_or_response(public_id):
@@ -443,15 +446,30 @@ class CourseTaskArchiveExportView(APIView):
             return denied
         item_id = str(request.query_params.get("item") or "").strip()
         try:
-            payload, filename = build_archive_zip(course, item_id or None)
+            handle, filename = build_archive_zip(course, item_id or None)
         except TaskArchiveError as exc:
             return Response({"detail": exc.message}, status=exc.status)
-        return FileResponse(
-            BytesIO(payload),
+        except Exception:
+            logger.exception("task archive export failed")
+            return Response(
+                {
+                    "detail": "Не удалось собрать архив. "
+                    "Попробуйте выгрузить одно задание."
+                },
+                status=500,
+            )
+        ascii_name = "task.zip" if item_id else "archive-tasks.zip"
+        response = FileResponse(
+            handle,
             as_attachment=True,
-            filename=filename,
+            filename=ascii_name,
             content_type="application/zip",
         )
+        response["Content-Disposition"] = (
+            f'attachment; filename="{ascii_name}"; '
+            f"filename*=UTF-8''{quote(filename)}"
+        )
+        return response
 
 
 class CourseTaskArchiveImportView(APIView):

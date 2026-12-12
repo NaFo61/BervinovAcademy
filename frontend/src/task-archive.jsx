@@ -248,6 +248,11 @@ async function downloadArchiveZip(path, fallbackName) {
   }
   if (!response.ok) {
     let message = 'Не удалось выгрузить архив.';
+    if (response.status === 502 || response.status === 504) {
+      message = 'Сервер не успел собрать архив. Попробуйте ещё раз или выгрузите одно задание.';
+    } else if (response.status === 413) {
+      message = 'Архив слишком большой. Выгрузите задания по одному.';
+    }
     try {
       const data = await response.json();
       message = (window.formatDrfError && window.formatDrfError(data)) || data.detail || message;
@@ -255,9 +260,16 @@ async function downloadArchiveZip(path, fallbackName) {
     throw new Error(message);
   }
   const blob = await response.blob();
+  const kind = (response.headers.get('Content-Type') || blob.type || '').toLowerCase();
+  if (kind.includes('text/html')) {
+    throw new Error('Сервер не успел собрать архив. Попробуйте ещё раз или выгрузите одно задание.');
+  }
   const header = response.headers.get('Content-Disposition') || '';
   const match = /filename\*=UTF-8''([^;]+)|filename="([^"]+)"/i.exec(header);
-  const name = match ? decodeURIComponent((match[1] || match[2] || '').trim()) : fallbackName;
+  let name = fallbackName;
+  try {
+    if (match) name = decodeURIComponent((match[1] || match[2] || '').trim()) || fallbackName;
+  } catch (_) { /* keep fallback */ }
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
