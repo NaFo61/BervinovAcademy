@@ -187,10 +187,10 @@ class EgeInformaticsPrototypeDetailView(APIView):
 
     def delete(self, request, code):
         try:
-            delete_ege_prototype(code)
+            payload = delete_ege_prototype(code)
         except TaskArchiveError as exc:
             return Response({"detail": exc.message}, status=exc.status)
-        return Response({"ok": True})
+        return Response(payload)
 
 
 class CourseTaskArchiveView(APIView):

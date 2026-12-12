@@ -365,7 +365,7 @@ def next_prototype_code(task_number) -> str:
 
 def serialize_ege_prototype(row, *, card_count=None) -> dict:
     if card_count is None:
-        card_count = row.archive_items.count()
+        card_count = row.archive_items.filter(removed_at__isnull=True).count()
     return {
         "code": row.code,
         "task_number": row.task_number,
@@ -481,13 +481,14 @@ def move_ege_prototype(code, direction: str):
 
 @transaction.atomic
 def delete_ege_prototype(code):
-    from content.task_archive import TaskArchiveError
+    from content.models import TaskArchiveItem
+    from content.task_archive import hide_archive_items
 
     row = _row_by_code(code, lock=True)
-    count = row.archive_items.count()
-    if count:
-        raise TaskArchiveError(
-            f"У этого прототипа {count} карточек в архиве, "
-            "включая удалённые. Прототип нужен для истории."
-        )
+    linked = TaskArchiveItem.objects.filter(prototype=row)
+    hidden = hide_archive_items(linked)
+    # PROTECT on TaskArchiveItem.prototype: unlink first, keep the name.
+    TaskArchiveItem.objects.filter(prototype=row).update(prototype=None)
+    title = row.title
     row.delete()
+    return {"ok": True, "hidden_cards": hidden, "title": title}

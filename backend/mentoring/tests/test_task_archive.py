@@ -15,6 +15,7 @@ from content.models import (
     EgeInformaticsPrototype,
     LessonShortAnswer,
     LessonTheory,
+    TaskArchiveItem,
 )
 from content.task_archive import (
     DEFAULT_ARCHIVE_PAGE_SIZE,
@@ -1241,17 +1242,68 @@ def test_mentor_edits_prototype_list_without_python(mentor_user, student_user):
 
 
 @pytest.mark.django_db
-def test_cannot_delete_prototype_with_archive_cards(course, mentor_user):
+def test_delete_prototype_hides_live_cards(course, mentor_user):
     mentor = _client(mentor_user)
     base = f"/api/mentoring/courses/{course.public_id}/task-archive/"
     card = _add_archive_card(
         mentor, base, short_title="Зеркало", prototype_name="зеркалка"
     )
-    blocked = mentor.delete(
+    kept = _add_archive_card(
+        mentor,
+        base,
+        short_title="Обычное",
+        prototype_code="1.1",
+        prototype_name="Графы: два номера",
+    )
+    gone = mentor.delete(
         f"/api/mentoring/ege-informatics-prototypes/{card['prototype_code']}/"
     )
-    assert blocked.status_code == 400
-    assert "архиве" in blocked.json()["detail"]
+    assert gone.status_code == 200, gone.json()
+    assert gone.json()["hidden_cards"] == 1
+    left = mentor.get(base).json()
+    assert [row["short_title"] for row in left] == [kept["short_title"]]
+    listed = mentor.get("/api/mentoring/ege-informatics-prototypes/")
+    catalog = {row["code"] for row in listed.json()}
+    assert card["prototype_code"] not in catalog
+    leftover = TaskArchiveItem.objects.get(public_id=card["public_id"])
+    assert leftover.prototype_id is None
+    assert leftover.removed_at is not None
+
+
+@pytest.mark.django_db
+def test_delete_empty_prototype_with_removed_cards(course, mentor_user):
+    mentor = _client(mentor_user)
+    proto_url = "/api/mentoring/ege-informatics-prototypes/"
+    created = mentor.post(
+        proto_url,
+        {"task_number": 25, "title": "Пустой для удаления"},
+        format="json",
+    )
+    assert created.status_code == 201, created.json()
+    code = created.json()["code"]
+    base = f"/api/mentoring/courses/{course.public_id}/task-archive/"
+    card = _add_archive_card(
+        mentor,
+        base,
+        task_number=25,
+        prototype_code=code,
+        prototype_name="Пустой для удаления",
+        short_title="Временно",
+    )
+    hidden = mentor.delete(f"{base}{card['public_id']}/")
+    assert hidden.status_code == 204
+    catalog = mentor.get(proto_url).json()
+    row = next(item for item in catalog if item["code"] == code)
+    assert row["card_count"] == 0
+    assert row["has_history"] is True
+    deleted = mentor.delete(f"{proto_url}{code}/")
+    assert deleted.status_code == 200, deleted.json()
+    assert deleted.json()["hidden_cards"] == 0
+    left = {item["code"] for item in mentor.get(proto_url).json()}
+    assert code not in left
+    leftover = TaskArchiveItem.objects.get(public_id=card["public_id"])
+    assert leftover.prototype_id is None
+    assert leftover.removed_at is not None
 
 
 @pytest.mark.django_db

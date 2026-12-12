@@ -432,18 +432,31 @@ function prototypesFor(catalog, taskNumber) {
 
 const EGE_NUMBERS = Array.from({ length: 27 }, (_, index) => index + 1);
 
+function prototypeRemoveCopy(row) {
+  const count = Number(row.card_count) || 0;
+  if (count > 0) {
+    return `На «${row.title}» сейчас ${count} заданий в архиве. Они пропадут с полки. Уроки в курсе останутся. Вернуть нельзя.`;
+  }
+  if (row.has_history) {
+    return `На «${row.title}» сейчас нет заданий на полке. Старые убранные карточки останутся в истории без этого типа.`;
+  }
+  return `«${row.title}» пропадёт из списка. Заданий на нём нет.`;
+}
+
 function PrototypeBook({ catalog, number, onNumberChanged, reload }) {
   const [draft, setDraft] = React.useState('');
   const [editing, setEditing] = React.useState('');
   const [editTitle, setEditTitle] = React.useState('');
   const [error, setError] = React.useState('');
   const [busy, setBusy] = React.useState('');
+  const [removeAsk, setRemoveAsk] = React.useState(null);
   const rows = prototypesFor(catalog, number);
 
   React.useEffect(() => {
     setEditing('');
     setDraft('');
     setError('');
+    setRemoveAsk(null);
   }, [number]);
 
   const run = async (key, work) => {
@@ -454,7 +467,8 @@ function PrototypeBook({ catalog, number, onNumberChanged, reload }) {
       await work();
       await reload();
     } catch (err) {
-      setError(err.message || 'Не удалось сохранить прототип');
+      setRemoveAsk(null);
+      setError(err.message || 'Не удалось изменить прототип');
     } finally {
       setBusy('');
     }
@@ -496,10 +510,13 @@ function PrototypeBook({ catalog, number, onNumberChanged, reload }) {
     { method: 'PATCH', auth: true, body: { move } },
   ));
 
-  const removeRow = (code) => run(`del-${code}`, () => window.fetchApiJson(
-    `/api/mentoring/ege-informatics-prototypes/${encodeURIComponent(code)}/`,
-    { method: 'DELETE', auth: true },
-  ));
+  const removeRow = (code) => run(`del-${code}`, async () => {
+    await window.fetchApiJson(
+      `/api/mentoring/ege-informatics-prototypes/${encodeURIComponent(code)}/`,
+      { method: 'DELETE', auth: true },
+    );
+    setRemoveAsk(null);
+  });
 
   return (
     <div className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-black/[0.06]" data-screen-label="EGE prototypes">
@@ -559,10 +576,10 @@ function PrototypeBook({ catalog, number, onNumberChanged, reload }) {
                       className="h-9 px-2.5 rounded-lg bg-white ring-1 ring-black/[0.06] text-xs font-semibold text-violet-700">
                       Переименовать
                     </button>
-                    <button type="button" disabled={!!busy || row.has_history}
-                      onClick={() => removeRow(row.code)}
-                      className="h-9 px-2.5 rounded-lg bg-white ring-1 ring-black/[0.06] text-xs font-semibold text-red-700 disabled:opacity-40"
-                      title={row.has_history ? 'Прототип связан с действующими или удалёнными карточками' : 'Удалить прототип'}>
+                    <button type="button" disabled={!!busy}
+                      onClick={() => setRemoveAsk(row)}
+                      className="h-9 px-2.5 rounded-lg bg-white ring-1 ring-black/[0.06] text-xs font-semibold text-red-700 disabled:opacity-50"
+                      title="Удалить прототип">
                       Удалить
                     </button>
                   </div>
@@ -582,6 +599,17 @@ function PrototypeBook({ catalog, number, onNumberChanged, reload }) {
           {busy === 'add' ? 'Добавляю…' : 'Добавить прототип'}
         </button>
       </form>
+      {window.ConfirmDialog && (
+        <window.ConfirmDialog
+          open={!!removeAsk}
+          title="Удалить прототип?"
+          body={removeAsk ? prototypeRemoveCopy(removeAsk) : ''}
+          confirmLabel={busy.startsWith('del-') ? 'Удаляю…' : 'Удалить'}
+          danger
+          onCancel={() => { if (!busy) setRemoveAsk(null); }}
+          onConfirm={() => { if (removeAsk && !busy) removeRow(removeAsk.code); }}
+        />
+      )}
     </div>
   );
 }
@@ -1521,7 +1549,8 @@ function TaskArchiveShelf({ courseId, onAssign, navigate }) {
           {catalogError} <button type="button" onClick={loadCatalog} className="underline">Повторить</button>
         </p>
       )}
-      <PrototypeBook catalog={catalog} number={number} onNumberChanged={selectNumber} reload={loadCatalog} />
+      <PrototypeBook catalog={catalog} number={number} onNumberChanged={selectNumber}
+        reload={() => Promise.all([load({ silent: true }), loadCatalog()])} />
       <ArchiveImportPanel courseId={courseId} onImported={() => Promise.all([load({ silent: true }), loadCatalog()])} />
       {adding && <NewArchiveCard courseId={courseId} number={number} prototype={prototype} catalog={catalog}
         onCancel={() => setAdding(false)} onCreated={(saved) => {
