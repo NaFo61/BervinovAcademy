@@ -38,6 +38,7 @@ def test_compact_academy_tree_for_task_four():
 
     circles = svg.count("<circle")
     assert 8 <= circles <= 24
+    assert svg.endswith("\n")
 
 
 def test_occupied_leaf_has_no_children():
@@ -58,3 +59,4 @@ def test_found_letters_use_green():
     )
     assert "#047857" in svg
     assert "Найденный код" in svg
+    assert svg.endswith("\n")

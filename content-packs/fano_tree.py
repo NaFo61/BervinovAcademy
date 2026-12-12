@@ -248,4 +248,4 @@ def tree_svg(
             )
             lx += 12 + 8 + len(title) * 7.2
     parts.append("</svg>")
-    return "\n".join(parts)
+    return "\n".join(parts) + "\n"

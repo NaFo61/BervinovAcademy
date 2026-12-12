@@ -584,6 +584,8 @@ def main() -> None:
     for old in img.glob("n4-*.svg"):
         old.unlink()
     for name, text in files.items():
+        if not text.endswith("\n"):
+            text += "\n"
         (img / name).write_text(text, encoding="utf-8")
     manifest = {
         "pack_id": "ege-n4-questions",
