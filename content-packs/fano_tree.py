@@ -117,6 +117,31 @@ def _layout(nodes: dict[str, dict]) -> tuple[dict[str, tuple[float, float]], int
     return positions, width, height, depth
 
 
+def tree_text(
+    pairs: list[tuple[str, str]],
+    *,
+    need: int | None = None,
+    found: set[str] | frozenset[str] | None = None,
+) -> str:
+    """Текстовое дерево для solution_text: первая строка «корень»."""
+    nodes = tree_nodes(pairs, need=need, found=found)
+    lines = ["корень"]
+    for code in sorted(nodes, key=lambda item: (len(item), item)):
+        if not code:
+            continue
+        node = nodes[code]
+        kind = node["kind"]
+        if kind == "junction":
+            lines.append(code)
+        elif kind == "free":
+            lines.append(f"{code}  свободная ветвь")
+        elif kind == "found":
+            lines.append(f"{code}  найденная буква {node['symbol']}")
+        else:
+            lines.append(f"{code}  буква {node['symbol']}")
+    return "\n".join(lines)
+
+
 def tree_svg(
     pairs: list[tuple[str, str]],
     caption: str = "",

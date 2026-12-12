@@ -1,0 +1,455 @@
+{
+  "pack_id": "ege-n4-three-prototypes",
+  "tasks": [
+    {
+      "import_key": "ege-n4-3p-41-01",
+      "task_number": 4,
+      "prototype_code": "4.1",
+      "prototype_name": "Обычные",
+      "short_title": "Обычные 01. Сумма длин новых кодов",
+      "body": "<p>Для кодирования букв используют неравномерный двоичный код, удовлетворяющий <strong>условию Фано</strong>: ни одно кодовое слово не является началом другого.</p><p>Уже известны коды: А = <code>0</code>, Б = <code>10</code>. Нужно закодировать ещё 2 буквы так, чтобы сумма длин <em>новых</em> кодовых слов была наименьшей.</p><p><img src=\"images/n4-ord-01.png\" alt=\"Дерево известных кодов\"></p><p>В ответе укажите эту минимальную сумму. Только число.</p>",
+      "answer_key": "6",
+      "solution_text": "<p>Известные коды закрывают свои ветки. Короткие свободные коды для новых букв, например: В = 110, Г = 111.</p><pre><code>корень\n0  буква А\n1\n10  буква Б\n11\n110  найденная буква В\n111  найденная буква Г</code></pre><table><thead><tr><th>Буква</th><th>Код</th><th>Откуда</th></tr></thead><tbody><tr><td>А</td><td><code>0</code></td><td>известная</td></tr><tr><td>Б</td><td><code>10</code></td><td>известная</td></tr><tr><td>В</td><td><code>110</code></td><td>новая</td></tr><tr><td>Г</td><td><code>111</code></td><td>новая</td></tr></tbody></table><p>Сумма длин новых кодов: 3 + 3 = <strong>6</strong>.</p><p><strong>Ответ</strong>: <code>6</code></p>",
+      "explanation_html": "<p>Известные коды закрывают свои ветки. Короткие свободные коды для новых букв, например: В = 110, Г = 111.</p><pre><code>корень\n0  буква А\n1\n10  буква Б\n11\n110  найденная буква В\n111  найденная буква Г</code></pre><table><thead><tr><th>Буква</th><th>Код</th><th>Откуда</th></tr></thead><tbody><tr><td>А</td><td><code>0</code></td><td>известная</td></tr><tr><td>Б</td><td><code>10</code></td><td>известная</td></tr><tr><td>В</td><td><code>110</code></td><td>новая</td></tr><tr><td>Г</td><td><code>111</code></td><td>новая</td></tr></tbody></table><p>Сумма длин новых кодов: 3 + 3 = <strong>6</strong>.</p><p><strong>Ответ</strong>: <code>6</code></p>",
+      "images": [
+        "n4-ord-01.png"
+      ],
+      "order_index": 1
+    },
+    {
+      "import_key": "ege-n4-3p-41-02",
+      "task_number": 4,
+      "prototype_code": "4.1",
+      "prototype_name": "Обычные",
+      "short_title": "Обычные 02. Сумма длин новых кодов",
+      "body": "<p>Для кодирования букв используют неравномерный двоичный код, удовлетворяющий <strong>условию Фано</strong>: ни одно кодовое слово не является началом другого.</p><p>Уже известны коды: А = <code>11</code>, Б = <code>011</code>, В = <code>010</code>. Нужно закодировать ещё 2 буквы так, чтобы сумма длин <em>новых</em> кодовых слов была наименьшей.</p><p><img src=\"images/n4-ord-02.png\" alt=\"Дерево известных кодов\"></p><p>В ответе укажите эту минимальную сумму. Только число.</p>",
+      "answer_key": "4",
+      "solution_text": "<p>Известные коды закрывают свои ветки. Короткие свободные коды для новых букв, например: Г = 00, Д = 10.</p><pre><code>корень\n0\n1\n00  найденная буква Г\n01\n10  найденная буква Д\n11  буква А\n010  буква В\n011  буква Б</code></pre><table><thead><tr><th>Буква</th><th>Код</th><th>Откуда</th></tr></thead><tbody><tr><td>А</td><td><code>11</code></td><td>известная</td></tr><tr><td>Б</td><td><code>011</code></td><td>известная</td></tr><tr><td>В</td><td><code>010</code></td><td>известная</td></tr><tr><td>Г</td><td><code>00</code></td><td>новая</td></tr><tr><td>Д</td><td><code>10</code></td><td>новая</td></tr></tbody></table><p>Сумма длин новых кодов: 2 + 2 = <strong>4</strong>.</p><p><strong>Ответ</strong>: <code>4</code></p>",
+      "explanation_html": "<p>Известные коды закрывают свои ветки. Короткие свободные коды для новых букв, например: Г = 00, Д = 10.</p><pre><code>корень\n0\n1\n00  найденная буква Г\n01\n10  найденная буква Д\n11  буква А\n010  буква В\n011  буква Б</code></pre><table><thead><tr><th>Буква</th><th>Код</th><th>Откуда</th></tr></thead><tbody><tr><td>А</td><td><code>11</code></td><td>известная</td></tr><tr><td>Б</td><td><code>011</code></td><td>известная</td></tr><tr><td>В</td><td><code>010</code></td><td>известная</td></tr><tr><td>Г</td><td><code>00</code></td><td>новая</td></tr><tr><td>Д</td><td><code>10</code></td><td>новая</td></tr></tbody></table><p>Сумма длин новых кодов: 2 + 2 = <strong>4</strong>.</p><p><strong>Ответ</strong>: <code>4</code></p>",
+      "images": [
+        "n4-ord-02.png"
+      ],
+      "order_index": 2
+    },
+    {
+      "import_key": "ege-n4-3p-41-03",
+      "task_number": 4,
+      "prototype_code": "4.1",
+      "prototype_name": "Обычные",
+      "short_title": "Обычные 03. Сумма длин новых кодов",
+      "body": "<p>Для кодирования букв используют неравномерный двоичный код, удовлетворяющий <strong>условию Фано</strong>: ни одно кодовое слово не является началом другого.</p><p>Уже известны коды: А = <code>00</code>, Б = <code>010</code>, В = <code>011</code>. Нужно закодировать ещё 3 буквы так, чтобы сумма длин <em>новых</em> кодовых слов была наименьшей.</p><p><img src=\"images/n4-ord-03.png\" alt=\"Дерево известных кодов\"></p><p>В ответе укажите эту минимальную сумму. Только число.</p>",
+      "answer_key": "8",
+      "solution_text": "<p>Известные коды закрывают свои ветки. Короткие свободные коды для новых букв, например: Г = 10, Д = 110, Е = 111.</p><pre><code>корень\n0\n1\n00  буква А\n01\n10  найденная буква Г\n11\n010  буква Б\n011  буква В\n110  найденная буква Д\n111  найденная буква Е</code></pre><table><thead><tr><th>Буква</th><th>Код</th><th>Откуда</th></tr></thead><tbody><tr><td>А</td><td><code>00</code></td><td>известная</td></tr><tr><td>Б</td><td><code>010</code></td><td>известная</td></tr><tr><td>В</td><td><code>011</code></td><td>известная</td></tr><tr><td>Г</td><td><code>10</code></td><td>новая</td></tr><tr><td>Д</td><td><code>110</code></td><td>новая</td></tr><tr><td>Е</td><td><code>111</code></td><td>новая</td></tr></tbody></table><p>Сумма длин новых кодов: 2 + 3 + 3 = <strong>8</strong>.</p><p><strong>Ответ</strong>: <code>8</code></p>",
+      "explanation_html": "<p>Известные коды закрывают свои ветки. Короткие свободные коды для новых букв, например: Г = 10, Д = 110, Е = 111.</p><pre><code>корень\n0\n1\n00  буква А\n01\n10  найденная буква Г\n11\n010  буква Б\n011  буква В\n110  найденная буква Д\n111  найденная буква Е</code></pre><table><thead><tr><th>Буква</th><th>Код</th><th>Откуда</th></tr></thead><tbody><tr><td>А</td><td><code>00</code></td><td>известная</td></tr><tr><td>Б</td><td><code>010</code></td><td>известная</td></tr><tr><td>В</td><td><code>011</code></td><td>известная</td></tr><tr><td>Г</td><td><code>10</code></td><td>новая</td></tr><tr><td>Д</td><td><code>110</code></td><td>новая</td></tr><tr><td>Е</td><td><code>111</code></td><td>новая</td></tr></tbody></table><p>Сумма длин новых кодов: 2 + 3 + 3 = <strong>8</strong>.</p><p><strong>Ответ</strong>: <code>8</code></p>",
+      "images": [
+        "n4-ord-03.png"
+      ],
+      "order_index": 3
+    },
+    {
+      "import_key": "ege-n4-3p-41-04",
+      "task_number": 4,
+      "prototype_code": "4.1",
+      "prototype_name": "Обычные",
+      "short_title": "Обычные 04. Сумма длин новых кодов",
+      "body": "<p>Для кодирования букв используют неравномерный двоичный код, удовлетворяющий <strong>условию Фано</strong>: ни одно кодовое слово не является началом другого.</p><p>Уже известны коды: А = <code>1</code>, Б = <code>000</code>. Нужно закодировать ещё 3 буквы так, чтобы сумма длин <em>новых</em> кодовых слов была наименьшей.</p><p><img src=\"images/n4-ord-04.png\" alt=\"Дерево известных кодов\"></p><p>В ответе укажите эту минимальную сумму. Только число.</p>",
+      "answer_key": "9",
+      "solution_text": "<p>Известные коды закрывают свои ветки. Короткие свободные коды для новых букв, например: В = 001, Г = 010, Д = 011.</p><pre><code>корень\n0\n1  буква А\n00\n01\n000  буква Б\n001  найденная буква В\n010  найденная буква Г\n011  найденная буква Д</code></pre><table><thead><tr><th>Буква</th><th>Код</th><th>Откуда</th></tr></thead><tbody><tr><td>А</td><td><code>1</code></td><td>известная</td></tr><tr><td>Б</td><td><code>000</code></td><td>известная</td></tr><tr><td>В</td><td><code>001</code></td><td>новая</td></tr><tr><td>Г</td><td><code>010</code></td><td>новая</td></tr><tr><td>Д</td><td><code>011</code></td><td>новая</td></tr></tbody></table><p>Сумма длин новых кодов: 3 + 3 + 3 = <strong>9</strong>.</p><p><strong>Ответ</strong>: <code>9</code></p>",
+      "explanation_html": "<p>Известные коды закрывают свои ветки. Короткие свободные коды для новых букв, например: В = 001, Г = 010, Д = 011.</p><pre><code>корень\n0\n1  буква А\n00\n01\n000  буква Б\n001  найденная буква В\n010  найденная буква Г\n011  найденная буква Д</code></pre><table><thead><tr><th>Буква</th><th>Код</th><th>Откуда</th></tr></thead><tbody><tr><td>А</td><td><code>1</code></td><td>известная</td></tr><tr><td>Б</td><td><code>000</code></td><td>известная</td></tr><tr><td>В</td><td><code>001</code></td><td>новая</td></tr><tr><td>Г</td><td><code>010</code></td><td>новая</td></tr><tr><td>Д</td><td><code>011</code></td><td>новая</td></tr></tbody></table><p>Сумма длин новых кодов: 3 + 3 + 3 = <strong>9</strong>.</p><p><strong>Ответ</strong>: <code>9</code></p>",
+      "images": [
+        "n4-ord-04.png"
+      ],
+      "order_index": 4
+    },
+    {
+      "import_key": "ege-n4-3p-41-05",
+      "task_number": 4,
+      "prototype_code": "4.1",
+      "prototype_name": "Обычные",
+      "short_title": "Обычные 05. Сумма длин новых кодов",
+      "body": "<p>Для кодирования букв используют неравномерный двоичный код, удовлетворяющий <strong>условию Фано</strong>: ни одно кодовое слово не является началом другого.</p><p>Уже известны коды: А = <code>111</code>, Б = <code>110</code>, В = <code>10</code>. Нужно закодировать ещё 2 буквы так, чтобы сумма длин <em>новых</em> кодовых слов была наименьшей.</p><p><img src=\"images/n4-ord-05.png\" alt=\"Дерево известных кодов\"></p><p>В ответе укажите эту минимальную сумму. Только число.</p>",
+      "answer_key": "4",
+      "solution_text": "<p>Известные коды закрывают свои ветки. Короткие свободные коды для новых букв, например: Г = 00, Д = 01.</p><pre><code>корень\n0\n1\n00  найденная буква Г\n01  найденная буква Д\n10  буква В\n11\n110  буква Б\n111  буква А</code></pre><table><thead><tr><th>Буква</th><th>Код</th><th>Откуда</th></tr></thead><tbody><tr><td>А</td><td><code>111</code></td><td>известная</td></tr><tr><td>Б</td><td><code>110</code></td><td>известная</td></tr><tr><td>В</td><td><code>10</code></td><td>известная</td></tr><tr><td>Г</td><td><code>00</code></td><td>новая</td></tr><tr><td>Д</td><td><code>01</code></td><td>новая</td></tr></tbody></table><p>Сумма длин новых кодов: 2 + 2 = <strong>4</strong>.</p><p><strong>Ответ</strong>: <code>4</code></p>",
+      "explanation_html": "<p>Известные коды закрывают свои ветки. Короткие свободные коды для новых букв, например: Г = 00, Д = 01.</p><pre><code>корень\n0\n1\n00  найденная буква Г\n01  найденная буква Д\n10  буква В\n11\n110  буква Б\n111  буква А</code></pre><table><thead><tr><th>Буква</th><th>Код</th><th>Откуда</th></tr></thead><tbody><tr><td>А</td><td><code>111</code></td><td>известная</td></tr><tr><td>Б</td><td><code>110</code></td><td>известная</td></tr><tr><td>В</td><td><code>10</code></td><td>известная</td></tr><tr><td>Г</td><td><code>00</code></td><td>новая</td></tr><tr><td>Д</td><td><code>01</code></td><td>новая</td></tr></tbody></table><p>Сумма длин новых кодов: 2 + 2 = <strong>4</strong>.</p><p><strong>Ответ</strong>: <code>4</code></p>",
+      "images": [
+        "n4-ord-05.png"
+      ],
+      "order_index": 5
+    },
+    {
+      "import_key": "ege-n4-3p-41-06",
+      "task_number": 4,
+      "prototype_code": "4.1",
+      "prototype_name": "Обычные",
+      "short_title": "Обычные 06. Сумма длин новых кодов",
+      "body": "<p>Для кодирования букв используют неравномерный двоичный код, удовлетворяющий <strong>условию Фано</strong>: ни одно кодовое слово не является началом другого.</p><p>Уже известны коды: А = <code>01</code>, Б = <code>100</code>, В = <code>101</code>, Г = <code>111</code>. Нужно закодировать ещё 2 буквы так, чтобы сумма длин <em>новых</em> кодовых слов была наименьшей.</p><p><img src=\"images/n4-ord-06.png\" alt=\"Дерево известных кодов\"></p><p>В ответе укажите эту минимальную сумму. Только число.</p>",
+      "answer_key": "5",
+      "solution_text": "<p>Известные коды закрывают свои ветки. Короткие свободные коды для новых букв, например: Д = 00, Е = 110.</p><pre><code>корень\n0\n1\n00  найденная буква Д\n01  буква А\n10\n11\n100  буква Б\n101  буква В\n110  найденная буква Е\n111  буква Г</code></pre><table><thead><tr><th>Буква</th><th>Код</th><th>Откуда</th></tr></thead><tbody><tr><td>А</td><td><code>01</code></td><td>известная</td></tr><tr><td>Б</td><td><code>100</code></td><td>известная</td></tr><tr><td>В</td><td><code>101</code></td><td>известная</td></tr><tr><td>Г</td><td><code>111</code></td><td>известная</td></tr><tr><td>Д</td><td><code>00</code></td><td>новая</td></tr><tr><td>Е</td><td><code>110</code></td><td>новая</td></tr></tbody></table><p>Сумма длин новых кодов: 2 + 3 = <strong>5</strong>.</p><p><strong>Ответ</strong>: <code>5</code></p>",
+      "explanation_html": "<p>Известные коды закрывают свои ветки. Короткие свободные коды для новых букв, например: Д = 00, Е = 110.</p><pre><code>корень\n0\n1\n00  найденная буква Д\n01  буква А\n10\n11\n100  буква Б\n101  буква В\n110  найденная буква Е\n111  буква Г</code></pre><table><thead><tr><th>Буква</th><th>Код</th><th>Откуда</th></tr></thead><tbody><tr><td>А</td><td><code>01</code></td><td>известная</td></tr><tr><td>Б</td><td><code>100</code></td><td>известная</td></tr><tr><td>В</td><td><code>101</code></td><td>известная</td></tr><tr><td>Г</td><td><code>111</code></td><td>известная</td></tr><tr><td>Д</td><td><code>00</code></td><td>новая</td></tr><tr><td>Е</td><td><code>110</code></td><td>новая</td></tr></tbody></table><p>Сумма длин новых кодов: 2 + 3 = <strong>5</strong>.</p><p><strong>Ответ</strong>: <code>5</code></p>",
+      "images": [
+        "n4-ord-06.png"
+      ],
+      "order_index": 6
+    },
+    {
+      "import_key": "ege-n4-3p-41-07",
+      "task_number": 4,
+      "prototype_code": "4.1",
+      "prototype_name": "Обычные",
+      "short_title": "Обычные 07. Код новой буквы",
+      "body": "<p>Буквы кодируют двоичным кодом, который удовлетворяет условию Фано.</p><p>Известны коды: А = <code>1</code>, Б = <code>010</code>, В = <code>000</code>. Найдите самый короткий код для новой буквы Г. Если таких кодов несколько, выберите код с наибольшим числовым значением (как обычное двоичное число).</p><p><img src=\"images/n4-ord-07.png\" alt=\"Дерево известных кодов\"></p><p>В ответе только нули и единицы.</p>",
+      "answer_key": "011",
+      "solution_text": "<p>Самое короткое свободное место — <code>011</code>.</p><pre><code>корень\n0\n1  буква А\n00\n01\n000  буква В\n001  свободная ветвь\n010  буква Б\n011  найденная буква Г</code></pre><table><thead><tr><th>Буква</th><th>Код</th><th>Откуда</th></tr></thead><tbody><tr><td>А</td><td><code>1</code></td><td>известная</td></tr><tr><td>Б</td><td><code>010</code></td><td>известная</td></tr><tr><td>В</td><td><code>000</code></td><td>известная</td></tr><tr><td>Г</td><td><code>011</code></td><td>новая</td></tr></tbody></table><p><strong>Ответ</strong>: <code>011</code></p>",
+      "explanation_html": "<p>Самое короткое свободное место — <code>011</code>.</p><pre><code>корень\n0\n1  буква А\n00\n01\n000  буква В\n001  свободная ветвь\n010  буква Б\n011  найденная буква Г</code></pre><table><thead><tr><th>Буква</th><th>Код</th><th>Откуда</th></tr></thead><tbody><tr><td>А</td><td><code>1</code></td><td>известная</td></tr><tr><td>Б</td><td><code>010</code></td><td>известная</td></tr><tr><td>В</td><td><code>000</code></td><td>известная</td></tr><tr><td>Г</td><td><code>011</code></td><td>новая</td></tr></tbody></table><p><strong>Ответ</strong>: <code>011</code></p>",
+      "images": [
+        "n4-ord-07.png"
+      ],
+      "order_index": 7
+    },
+    {
+      "import_key": "ege-n4-3p-41-08",
+      "task_number": 4,
+      "prototype_code": "4.1",
+      "prototype_name": "Обычные",
+      "short_title": "Обычные 08. Код новой буквы",
+      "body": "<p>Буквы кодируют двоичным кодом, который удовлетворяет условию Фано.</p><p>Известны коды: А = <code>0</code>, Б = <code>111</code>. Найдите самый короткий код для новой буквы В. Если таких кодов несколько, выберите код с наибольшим числовым значением (как обычное двоичное число).</p><p><img src=\"images/n4-ord-08.png\" alt=\"Дерево известных кодов\"></p><p>В ответе только нули и единицы.</p>",
+      "answer_key": "10",
+      "solution_text": "<p>Самое короткое свободное место — <code>10</code>.</p><pre><code>корень\n0  буква А\n1\n10  найденная буква В\n11\n110  свободная ветвь\n111  буква Б</code></pre><table><thead><tr><th>Буква</th><th>Код</th><th>Откуда</th></tr></thead><tbody><tr><td>А</td><td><code>0</code></td><td>известная</td></tr><tr><td>Б</td><td><code>111</code></td><td>известная</td></tr><tr><td>В</td><td><code>10</code></td><td>новая</td></tr></tbody></table><p><strong>Ответ</strong>: <code>10</code></p>",
+      "explanation_html": "<p>Самое короткое свободное место — <code>10</code>.</p><pre><code>корень\n0  буква А\n1\n10  найденная буква В\n11\n110  свободная ветвь\n111  буква Б</code></pre><table><thead><tr><th>Буква</th><th>Код</th><th>Откуда</th></tr></thead><tbody><tr><td>А</td><td><code>0</code></td><td>известная</td></tr><tr><td>Б</td><td><code>111</code></td><td>известная</td></tr><tr><td>В</td><td><code>10</code></td><td>новая</td></tr></tbody></table><p><strong>Ответ</strong>: <code>10</code></p>",
+      "images": [
+        "n4-ord-08.png"
+      ],
+      "order_index": 8
+    },
+    {
+      "import_key": "ege-n4-3p-41-09",
+      "task_number": 4,
+      "prototype_code": "4.1",
+      "prototype_name": "Обычные",
+      "short_title": "Обычные 09. Код новой буквы",
+      "body": "<p>Буквы кодируют двоичным кодом, который удовлетворяет условию Фано.</p><p>Известны коды: А = <code>10</code>, Б = <code>110</code>, В = <code>111</code>. Найдите самый короткий код для новой буквы Г. Если таких кодов несколько, выберите код с наименьшим числовым значением (как обычное двоичное число).</p><p><img src=\"images/n4-ord-09.png\" alt=\"Дерево известных кодов\"></p><p>В ответе только нули и единицы.</p>",
+      "answer_key": "0",
+      "solution_text": "<p>Самое короткое свободное место — <code>0</code>.</p><pre><code>корень\n0  найденная буква Г\n1\n10  буква А\n11\n110  буква Б\n111  буква В</code></pre><table><thead><tr><th>Буква</th><th>Код</th><th>Откуда</th></tr></thead><tbody><tr><td>А</td><td><code>10</code></td><td>известная</td></tr><tr><td>Б</td><td><code>110</code></td><td>известная</td></tr><tr><td>В</td><td><code>111</code></td><td>известная</td></tr><tr><td>Г</td><td><code>0</code></td><td>новая</td></tr></tbody></table><p><strong>Ответ</strong>: <code>0</code></p>",
+      "explanation_html": "<p>Самое короткое свободное место — <code>0</code>.</p><pre><code>корень\n0  найденная буква Г\n1\n10  буква А\n11\n110  буква Б\n111  буква В</code></pre><table><thead><tr><th>Буква</th><th>Код</th><th>Откуда</th></tr></thead><tbody><tr><td>А</td><td><code>10</code></td><td>известная</td></tr><tr><td>Б</td><td><code>110</code></td><td>известная</td></tr><tr><td>В</td><td><code>111</code></td><td>известная</td></tr><tr><td>Г</td><td><code>0</code></td><td>новая</td></tr></tbody></table><p><strong>Ответ</strong>: <code>0</code></p>",
+      "images": [
+        "n4-ord-09.png"
+      ],
+      "order_index": 9
+    },
+    {
+      "import_key": "ege-n4-3p-41-10",
+      "task_number": 4,
+      "prototype_code": "4.1",
+      "prototype_name": "Обычные",
+      "short_title": "Обычные 10. Код новой буквы",
+      "body": "<p>Буквы кодируют двоичным кодом, который удовлетворяет условию Фано.</p><p>Известны коды: А = <code>111</code>, Б = <code>110</code>, В = <code>01</code>. Найдите самый короткий код для новой буквы Г. Если таких кодов несколько, выберите код с наименьшим числовым значением (как обычное двоичное число).</p><p><img src=\"images/n4-ord-10.png\" alt=\"Дерево известных кодов\"></p><p>В ответе только нули и единицы.</p>",
+      "answer_key": "00",
+      "solution_text": "<p>Самое короткое свободное место — <code>00</code>.</p><pre><code>корень\n0\n1\n00  найденная буква Г\n01  буква В\n10  свободная ветвь\n11\n110  буква Б\n111  буква А</code></pre><table><thead><tr><th>Буква</th><th>Код</th><th>Откуда</th></tr></thead><tbody><tr><td>А</td><td><code>111</code></td><td>известная</td></tr><tr><td>Б</td><td><code>110</code></td><td>известная</td></tr><tr><td>В</td><td><code>01</code></td><td>известная</td></tr><tr><td>Г</td><td><code>00</code></td><td>новая</td></tr></tbody></table><p><strong>Ответ</strong>: <code>00</code></p>",
+      "explanation_html": "<p>Самое короткое свободное место — <code>00</code>.</p><pre><code>корень\n0\n1\n00  найденная буква Г\n01  буква В\n10  свободная ветвь\n11\n110  буква Б\n111  буква А</code></pre><table><thead><tr><th>Буква</th><th>Код</th><th>Откуда</th></tr></thead><tbody><tr><td>А</td><td><code>111</code></td><td>известная</td></tr><tr><td>Б</td><td><code>110</code></td><td>известная</td></tr><tr><td>В</td><td><code>01</code></td><td>известная</td></tr><tr><td>Г</td><td><code>00</code></td><td>новая</td></tr></tbody></table><p><strong>Ответ</strong>: <code>00</code></p>",
+      "images": [
+        "n4-ord-10.png"
+      ],
+      "order_index": 10
+    },
+    {
+      "import_key": "ege-n4-3p-43-01",
+      "task_number": 4,
+      "prototype_code": "4.3",
+      "prototype_name": "Слово",
+      "short_title": "Слово 01. Длина «МАМА»",
+      "body": "<p>Слово «МАМА» кодируют неравномерным двоичным кодом, удовлетворяющим условию Фано.</p><p>Уже известны коды: Б = <code>11</code>.</p><p><img src=\"images/n4-word-01.png\" alt=\"Дерево занятых кодов\"></p><p>Остальные буквы этого слова закодируйте условием Фано так, чтобы на всё слово ушло как можно меньше двоичных знаков. В ответе укажите эту длину. Только число.</p>",
+      "answer_key": "6",
+      "solution_text": "<p>Частой букве — короткий свободный код.</p><pre><code>корень\n0  найденная буква А\n1\n10  найденная буква М\n11  буква Б</code></pre><table><thead><tr><th>Буква</th><th>Сколько раз</th><th>Код</th></tr></thead><tbody><tr><td>М</td><td>2</td><td><code>10</code></td></tr><tr><td>А</td><td>2</td><td><code>0</code></td></tr></tbody></table><p>Длина закодированного слова: каждая буква добавляет длину своего кода столько раз, сколько встретилась. Получается <strong>6</strong>.</p><p><strong>Ответ</strong>: <code>6</code></p>",
+      "explanation_html": "<p>Частой букве — короткий свободный код.</p><pre><code>корень\n0  найденная буква А\n1\n10  найденная буква М\n11  буква Б</code></pre><table><thead><tr><th>Буква</th><th>Сколько раз</th><th>Код</th></tr></thead><tbody><tr><td>М</td><td>2</td><td><code>10</code></td></tr><tr><td>А</td><td>2</td><td><code>0</code></td></tr></tbody></table><p>Длина закодированного слова: каждая буква добавляет длину своего кода столько раз, сколько встретилась. Получается <strong>6</strong>.</p><p><strong>Ответ</strong>: <code>6</code></p>",
+      "images": [
+        "n4-word-01.png"
+      ],
+      "order_index": 1
+    },
+    {
+      "import_key": "ege-n4-3p-43-02",
+      "task_number": 4,
+      "prototype_code": "4.3",
+      "prototype_name": "Слово",
+      "short_title": "Слово 02. Длина «ТОПОТ»",
+      "body": "<p>Слово «ТОПОТ» кодируют неравномерным двоичным кодом, удовлетворяющим условию Фано.</p><p>Уже известны коды: А = <code>00</code>.</p><p><img src=\"images/n4-word-02.png\" alt=\"Дерево занятых кодов\"></p><p>Остальные буквы этого слова закодируйте условием Фано так, чтобы на всё слово ушло как можно меньше двоичных знаков. В ответе укажите эту длину. Только число.</p>",
+      "answer_key": "10",
+      "solution_text": "<p>Частой букве — короткий свободный код.</p><pre><code>корень\n0\n1\n00  буква А\n01  найденная буква О\n10  найденная буква Т\n11  найденная буква П</code></pre><table><thead><tr><th>Буква</th><th>Сколько раз</th><th>Код</th></tr></thead><tbody><tr><td>Т</td><td>2</td><td><code>10</code></td></tr><tr><td>О</td><td>2</td><td><code>01</code></td></tr><tr><td>П</td><td>1</td><td><code>11</code></td></tr></tbody></table><p>Длина закодированного слова: каждая буква добавляет длину своего кода столько раз, сколько встретилась. Получается <strong>10</strong>.</p><p><strong>Ответ</strong>: <code>10</code></p>",
+      "explanation_html": "<p>Частой букве — короткий свободный код.</p><pre><code>корень\n0\n1\n00  буква А\n01  найденная буква О\n10  найденная буква Т\n11  найденная буква П</code></pre><table><thead><tr><th>Буква</th><th>Сколько раз</th><th>Код</th></tr></thead><tbody><tr><td>Т</td><td>2</td><td><code>10</code></td></tr><tr><td>О</td><td>2</td><td><code>01</code></td></tr><tr><td>П</td><td>1</td><td><code>11</code></td></tr></tbody></table><p>Длина закодированного слова: каждая буква добавляет длину своего кода столько раз, сколько встретилась. Получается <strong>10</strong>.</p><p><strong>Ответ</strong>: <code>10</code></p>",
+      "images": [
+        "n4-word-02.png"
+      ],
+      "order_index": 2
+    },
+    {
+      "import_key": "ege-n4-3p-43-03",
+      "task_number": 4,
+      "prototype_code": "4.3",
+      "prototype_name": "Слово",
+      "short_title": "Слово 03. Длина «КАКАО»",
+      "body": "<p>Слово «КАКАО» кодируют неравномерным двоичным кодом, удовлетворяющим условию Фано.</p><p>Уже известны коды: Н = <code>11</code>.</p><p><img src=\"images/n4-word-03.png\" alt=\"Дерево занятых кодов\"></p><p>Остальные буквы этого слова закодируйте условием Фано так, чтобы на всё слово ушло как можно меньше двоичных знаков. В ответе укажите эту длину. Только число.</p>",
+      "answer_key": "10",
+      "solution_text": "<p>Частой букве — короткий свободный код.</p><pre><code>корень\n0\n1\n00  найденная буква А\n01  найденная буква К\n10  найденная буква О\n11  буква Н</code></pre><table><thead><tr><th>Буква</th><th>Сколько раз</th><th>Код</th></tr></thead><tbody><tr><td>К</td><td>2</td><td><code>01</code></td></tr><tr><td>А</td><td>2</td><td><code>00</code></td></tr><tr><td>О</td><td>1</td><td><code>10</code></td></tr></tbody></table><p>Длина закодированного слова: каждая буква добавляет длину своего кода столько раз, сколько встретилась. Получается <strong>10</strong>.</p><p><strong>Ответ</strong>: <code>10</code></p>",
+      "explanation_html": "<p>Частой букве — короткий свободный код.</p><pre><code>корень\n0\n1\n00  найденная буква А\n01  найденная буква К\n10  найденная буква О\n11  буква Н</code></pre><table><thead><tr><th>Буква</th><th>Сколько раз</th><th>Код</th></tr></thead><tbody><tr><td>К</td><td>2</td><td><code>01</code></td></tr><tr><td>А</td><td>2</td><td><code>00</code></td></tr><tr><td>О</td><td>1</td><td><code>10</code></td></tr></tbody></table><p>Длина закодированного слова: каждая буква добавляет длину своего кода столько раз, сколько встретилась. Получается <strong>10</strong>.</p><p><strong>Ответ</strong>: <code>10</code></p>",
+      "images": [
+        "n4-word-03.png"
+      ],
+      "order_index": 3
+    },
+    {
+      "import_key": "ege-n4-3p-43-04",
+      "task_number": 4,
+      "prototype_code": "4.3",
+      "prototype_name": "Слово",
+      "short_title": "Слово 04. Длина «БАРАБАН»",
+      "body": "<p>Слово «БАРАБАН» кодируют неравномерным двоичным кодом, удовлетворяющим условию Фано.</p><p>Уже известны коды: Н = <code>000</code>.</p><p><img src=\"images/n4-word-04.png\" alt=\"Дерево занятых кодов\"></p><p>Остальные буквы этого слова закодируйте условием Фано так, чтобы на всё слово ушло как можно меньше двоичных знаков. В ответе укажите эту длину. Только число.</p>",
+      "answer_key": "13",
+      "solution_text": "<p>Частой букве — короткий свободный код.</p><pre><code>корень\n0\n1  найденная буква А\n00\n01  найденная буква Б\n000  буква Н\n001  найденная буква Р</code></pre><table><thead><tr><th>Буква</th><th>Сколько раз</th><th>Код</th></tr></thead><tbody><tr><td>А</td><td>3</td><td><code>1</code></td></tr><tr><td>Б</td><td>2</td><td><code>01</code></td></tr><tr><td>Р</td><td>1</td><td><code>001</code></td></tr><tr><td>Н</td><td>1</td><td><code>000</code></td></tr></tbody></table><p>Длина закодированного слова: каждая буква добавляет длину своего кода столько раз, сколько встретилась. Получается <strong>13</strong>.</p><p><strong>Ответ</strong>: <code>13</code></p>",
+      "explanation_html": "<p>Частой букве — короткий свободный код.</p><pre><code>корень\n0\n1  найденная буква А\n00\n01  найденная буква Б\n000  буква Н\n001  найденная буква Р</code></pre><table><thead><tr><th>Буква</th><th>Сколько раз</th><th>Код</th></tr></thead><tbody><tr><td>А</td><td>3</td><td><code>1</code></td></tr><tr><td>Б</td><td>2</td><td><code>01</code></td></tr><tr><td>Р</td><td>1</td><td><code>001</code></td></tr><tr><td>Н</td><td>1</td><td><code>000</code></td></tr></tbody></table><p>Длина закодированного слова: каждая буква добавляет длину своего кода столько раз, сколько встретилась. Получается <strong>13</strong>.</p><p><strong>Ответ</strong>: <code>13</code></p>",
+      "images": [
+        "n4-word-04.png"
+      ],
+      "order_index": 4
+    },
+    {
+      "import_key": "ege-n4-3p-43-05",
+      "task_number": 4,
+      "prototype_code": "4.3",
+      "prototype_name": "Слово",
+      "short_title": "Слово 05. Длина «МОЛОКО»",
+      "body": "<p>Слово «МОЛОКО» кодируют неравномерным двоичным кодом, удовлетворяющим условию Фано.</p><p>Уже известны коды: К = <code>10</code>.</p><p><img src=\"images/n4-word-05.png\" alt=\"Дерево занятых кодов\"></p><p>Остальные буквы этого слова закодируйте условием Фано так, чтобы на всё слово ушло как можно меньше двоичных знаков. В ответе укажите эту длину. Только число.</p>",
+      "answer_key": "11",
+      "solution_text": "<p>Частой букве — короткий свободный код.</p><pre><code>корень\n0  найденная буква О\n1\n10  буква К\n11\n110  найденная буква Л\n111  найденная буква М</code></pre><table><thead><tr><th>Буква</th><th>Сколько раз</th><th>Код</th></tr></thead><tbody><tr><td>О</td><td>3</td><td><code>0</code></td></tr><tr><td>М</td><td>1</td><td><code>111</code></td></tr><tr><td>Л</td><td>1</td><td><code>110</code></td></tr><tr><td>К</td><td>1</td><td><code>10</code></td></tr></tbody></table><p>Длина закодированного слова: каждая буква добавляет длину своего кода столько раз, сколько встретилась. Получается <strong>11</strong>.</p><p><strong>Ответ</strong>: <code>11</code></p>",
+      "explanation_html": "<p>Частой букве — короткий свободный код.</p><pre><code>корень\n0  найденная буква О\n1\n10  буква К\n11\n110  найденная буква Л\n111  найденная буква М</code></pre><table><thead><tr><th>Буква</th><th>Сколько раз</th><th>Код</th></tr></thead><tbody><tr><td>О</td><td>3</td><td><code>0</code></td></tr><tr><td>М</td><td>1</td><td><code>111</code></td></tr><tr><td>Л</td><td>1</td><td><code>110</code></td></tr><tr><td>К</td><td>1</td><td><code>10</code></td></tr></tbody></table><p>Длина закодированного слова: каждая буква добавляет длину своего кода столько раз, сколько встретилась. Получается <strong>11</strong>.</p><p><strong>Ответ</strong>: <code>11</code></p>",
+      "images": [
+        "n4-word-05.png"
+      ],
+      "order_index": 5
+    },
+    {
+      "import_key": "ege-n4-3p-43-06",
+      "task_number": 4,
+      "prototype_code": "4.3",
+      "prototype_name": "Слово",
+      "short_title": "Слово 06. Длина «АНАНАС»",
+      "body": "<p>Слово «АНАНАС» кодируют неравномерным двоичным кодом, удовлетворяющим условию Фано.</p><p>Уже известны коды: К = <code>111</code>.</p><p><img src=\"images/n4-word-06.png\" alt=\"Дерево занятых кодов\"></p><p>Остальные буквы этого слова закодируйте условием Фано так, чтобы на всё слово ушло как можно меньше двоичных знаков. В ответе укажите эту длину. Только число.</p>",
+      "answer_key": "10",
+      "solution_text": "<p>Частой букве — короткий свободный код.</p><pre><code>корень\n0  найденная буква А\n1\n10  найденная буква Н\n11\n110  найденная буква С\n111  буква К</code></pre><table><thead><tr><th>Буква</th><th>Сколько раз</th><th>Код</th></tr></thead><tbody><tr><td>А</td><td>3</td><td><code>0</code></td></tr><tr><td>Н</td><td>2</td><td><code>10</code></td></tr><tr><td>С</td><td>1</td><td><code>110</code></td></tr></tbody></table><p>Длина закодированного слова: каждая буква добавляет длину своего кода столько раз, сколько встретилась. Получается <strong>10</strong>.</p><p><strong>Ответ</strong>: <code>10</code></p>",
+      "explanation_html": "<p>Частой букве — короткий свободный код.</p><pre><code>корень\n0  найденная буква А\n1\n10  найденная буква Н\n11\n110  найденная буква С\n111  буква К</code></pre><table><thead><tr><th>Буква</th><th>Сколько раз</th><th>Код</th></tr></thead><tbody><tr><td>А</td><td>3</td><td><code>0</code></td></tr><tr><td>Н</td><td>2</td><td><code>10</code></td></tr><tr><td>С</td><td>1</td><td><code>110</code></td></tr></tbody></table><p>Длина закодированного слова: каждая буква добавляет длину своего кода столько раз, сколько встретилась. Получается <strong>10</strong>.</p><p><strong>Ответ</strong>: <code>10</code></p>",
+      "images": [
+        "n4-word-06.png"
+      ],
+      "order_index": 6
+    },
+    {
+      "import_key": "ege-n4-3p-43-07",
+      "task_number": 4,
+      "prototype_code": "4.3",
+      "prototype_name": "Слово",
+      "short_title": "Слово 07. Длина «ПОПОЛ»",
+      "body": "<p>Слово «ПОПОЛ» кодируют неравномерным двоичным кодом, удовлетворяющим условию Фано.</p><p>Уже известны коды: М = <code>01</code>.</p><p><img src=\"images/n4-word-07.png\" alt=\"Дерево занятых кодов\"></p><p>Остальные буквы этого слова закодируйте условием Фано так, чтобы на всё слово ушло как можно меньше двоичных знаков. В ответе укажите эту длину. Только число.</p>",
+      "answer_key": "10",
+      "solution_text": "<p>Частой букве — короткий свободный код.</p><pre><code>корень\n0\n1\n00  найденная буква О\n01  буква М\n10  найденная буква П\n11  найденная буква Л</code></pre><table><thead><tr><th>Буква</th><th>Сколько раз</th><th>Код</th></tr></thead><tbody><tr><td>П</td><td>2</td><td><code>10</code></td></tr><tr><td>О</td><td>2</td><td><code>00</code></td></tr><tr><td>Л</td><td>1</td><td><code>11</code></td></tr></tbody></table><p>Длина закодированного слова: каждая буква добавляет длину своего кода столько раз, сколько встретилась. Получается <strong>10</strong>.</p><p><strong>Ответ</strong>: <code>10</code></p>",
+      "explanation_html": "<p>Частой букве — короткий свободный код.</p><pre><code>корень\n0\n1\n00  найденная буква О\n01  буква М\n10  найденная буква П\n11  найденная буква Л</code></pre><table><thead><tr><th>Буква</th><th>Сколько раз</th><th>Код</th></tr></thead><tbody><tr><td>П</td><td>2</td><td><code>10</code></td></tr><tr><td>О</td><td>2</td><td><code>00</code></td></tr><tr><td>Л</td><td>1</td><td><code>11</code></td></tr></tbody></table><p>Длина закодированного слова: каждая буква добавляет длину своего кода столько раз, сколько встретилась. Получается <strong>10</strong>.</p><p><strong>Ответ</strong>: <code>10</code></p>",
+      "images": [
+        "n4-word-07.png"
+      ],
+      "order_index": 7
+    },
+    {
+      "import_key": "ege-n4-3p-43-08",
+      "task_number": 4,
+      "prototype_code": "4.3",
+      "prototype_name": "Слово",
+      "short_title": "Слово 08. Длина «КОЛОКОЛ»",
+      "body": "<p>Слово «КОЛОКОЛ» кодируют неравномерным двоичным кодом, удовлетворяющим условию Фано.</p><p>Уже известны коды: Н = <code>11</code>, З = <code>100</code>.</p><p><img src=\"images/n4-word-08.png\" alt=\"Дерево занятых кодов\"></p><p>Остальные буквы этого слова закодируйте условием Фано так, чтобы на всё слово ушло как можно меньше двоичных знаков. В ответе укажите эту длину. Только число.</p>",
+      "answer_key": "16",
+      "solution_text": "<p>Частой букве — короткий свободный код.</p><pre><code>корень\n0\n1\n00  найденная буква О\n01  найденная буква К\n10\n11  буква Н\n100  буква З\n101  найденная буква Л</code></pre><table><thead><tr><th>Буква</th><th>Сколько раз</th><th>Код</th></tr></thead><tbody><tr><td>О</td><td>3</td><td><code>00</code></td></tr><tr><td>К</td><td>2</td><td><code>01</code></td></tr><tr><td>Л</td><td>2</td><td><code>101</code></td></tr></tbody></table><p>Длина закодированного слова: каждая буква добавляет длину своего кода столько раз, сколько встретилась. Получается <strong>16</strong>.</p><p><strong>Ответ</strong>: <code>16</code></p>",
+      "explanation_html": "<p>Частой букве — короткий свободный код.</p><pre><code>корень\n0\n1\n00  найденная буква О\n01  найденная буква К\n10\n11  буква Н\n100  буква З\n101  найденная буква Л</code></pre><table><thead><tr><th>Буква</th><th>Сколько раз</th><th>Код</th></tr></thead><tbody><tr><td>О</td><td>3</td><td><code>00</code></td></tr><tr><td>К</td><td>2</td><td><code>01</code></td></tr><tr><td>Л</td><td>2</td><td><code>101</code></td></tr></tbody></table><p>Длина закодированного слова: каждая буква добавляет длину своего кода столько раз, сколько встретилась. Получается <strong>16</strong>.</p><p><strong>Ответ</strong>: <code>16</code></p>",
+      "images": [
+        "n4-word-08.png"
+      ],
+      "order_index": 8
+    },
+    {
+      "import_key": "ege-n4-3p-43-09",
+      "task_number": 4,
+      "prototype_code": "4.3",
+      "prototype_name": "Слово",
+      "short_title": "Слово 09. Набор кодов «ЛАПА»",
+      "body": "<p>Слово «ЛАПА» кодируют неравномерным двоичным кодом, удовлетворяющим условию Фано.</p><p>Уже известны коды: К = <code>11</code>.</p><p><img src=\"images/n4-word-09.png\" alt=\"Дерево занятых кодов\"></p><p>Остальные буквы этого слова закодируйте условием Фано так, чтобы набор кодов букв слова был как можно короче (сумма длин различных кодов минимальна). В ответе эта сумма. Только число.</p>",
+      "answer_key": "7",
+      "solution_text": "<p>Частой букве — короткий свободный код.</p><pre><code>корень\n0  найденная буква А\n1\n10\n11  буква К\n100  найденная буква Л\n101  найденная буква П</code></pre><table><thead><tr><th>Буква</th><th>Сколько раз</th><th>Код</th></tr></thead><tbody><tr><td>А</td><td>2</td><td><code>0</code></td></tr><tr><td>Л</td><td>1</td><td><code>100</code></td></tr><tr><td>П</td><td>1</td><td><code>101</code></td></tr></tbody></table><p>Сумма длин различных кодов букв слова <strong>7</strong>. Для сравнения: длина самого слова при этом наборе равна 8.</p><p><strong>Ответ</strong>: <code>7</code></p>",
+      "explanation_html": "<p>Частой букве — короткий свободный код.</p><pre><code>корень\n0  найденная буква А\n1\n10\n11  буква К\n100  найденная буква Л\n101  найденная буква П</code></pre><table><thead><tr><th>Буква</th><th>Сколько раз</th><th>Код</th></tr></thead><tbody><tr><td>А</td><td>2</td><td><code>0</code></td></tr><tr><td>Л</td><td>1</td><td><code>100</code></td></tr><tr><td>П</td><td>1</td><td><code>101</code></td></tr></tbody></table><p>Сумма длин различных кодов букв слова <strong>7</strong>. Для сравнения: длина самого слова при этом наборе равна 8.</p><p><strong>Ответ</strong>: <code>7</code></p>",
+      "images": [
+        "n4-word-09.png"
+      ],
+      "order_index": 9
+    },
+    {
+      "import_key": "ege-n4-3p-43-10",
+      "task_number": 4,
+      "prototype_code": "4.3",
+      "prototype_name": "Слово",
+      "short_title": "Слово 10. Набор кодов «ТРАВА»",
+      "body": "<p>Слово «ТРАВА» кодируют неравномерным двоичным кодом, удовлетворяющим условию Фано.</p><p>Уже известны коды: А = <code>0</code>.</p><p><img src=\"images/n4-word-10.png\" alt=\"Дерево занятых кодов\"></p><p>Остальные буквы этого слова закодируйте условием Фано так, чтобы набор кодов букв слова был как можно короче (сумма длин различных кодов минимальна). В ответе эта сумма. Только число.</p>",
+      "answer_key": "9",
+      "solution_text": "<p>Частой букве — короткий свободный код.</p><pre><code>корень\n0  буква А\n1\n10  найденная буква В\n11\n110  найденная буква Р\n111  найденная буква Т</code></pre><table><thead><tr><th>Буква</th><th>Сколько раз</th><th>Код</th></tr></thead><tbody><tr><td>А</td><td>2</td><td><code>0</code></td></tr><tr><td>Т</td><td>1</td><td><code>111</code></td></tr><tr><td>Р</td><td>1</td><td><code>110</code></td></tr><tr><td>В</td><td>1</td><td><code>10</code></td></tr></tbody></table><p>Сумма длин различных кодов букв слова <strong>9</strong>. Для сравнения: длина самого слова при этом наборе равна 10.</p><p><strong>Ответ</strong>: <code>9</code></p>",
+      "explanation_html": "<p>Частой букве — короткий свободный код.</p><pre><code>корень\n0  буква А\n1\n10  найденная буква В\n11\n110  найденная буква Р\n111  найденная буква Т</code></pre><table><thead><tr><th>Буква</th><th>Сколько раз</th><th>Код</th></tr></thead><tbody><tr><td>А</td><td>2</td><td><code>0</code></td></tr><tr><td>Т</td><td>1</td><td><code>111</code></td></tr><tr><td>Р</td><td>1</td><td><code>110</code></td></tr><tr><td>В</td><td>1</td><td><code>10</code></td></tr></tbody></table><p>Сумма длин различных кодов букв слова <strong>9</strong>. Для сравнения: длина самого слова при этом наборе равна 10.</p><p><strong>Ответ</strong>: <code>9</code></p>",
+      "images": [
+        "n4-word-10.png"
+      ],
+      "order_index": 10
+    },
+    {
+      "import_key": "ege-n4-3p-44-01",
+      "task_number": 4,
+      "prototype_code": "4.4",
+      "prototype_name": "Авторские",
+      "short_title": "Авторские 01. Обратное Фано, наибольшее число",
+      "body": "<p>Ни одно кодовое слово не является <strong>окончанием</strong> другого. Сообщение читают с конца.</p><p>Известны: А = <code>100</code>, Б = <code>110</code>, В = <code>010</code>. Самый короткий код новой буквы Г; если таких несколько — с наибольшим числом. Только нули и единицы.</p><p><img src=\"images/n4-auth-01.png\" alt=\"Дерево кодов\"></p>",
+      "answer_key": "1",
+      "solution_text": "<p>Переверните известные коды, решите обычное Фано и переверните ответ. Получается <code>1</code>.</p><pre><code>корень\n0\n1  найденная буква Г\n00\n01\n000  свободная ветвь\n001  буква А\n010  буква В\n011  буква Б</code></pre><p><strong>Ответ</strong>: <code>1</code></p>",
+      "explanation_html": "<p>Переверните известные коды, решите обычное Фано и переверните ответ. Получается <code>1</code>.</p><pre><code>корень\n0\n1  найденная буква Г\n00\n01\n000  свободная ветвь\n001  буква А\n010  буква В\n011  буква Б</code></pre><p><strong>Ответ</strong>: <code>1</code></p>",
+      "images": [
+        "n4-auth-01.png"
+      ],
+      "order_index": 1
+    },
+    {
+      "import_key": "ege-n4-3p-44-02",
+      "task_number": 4,
+      "prototype_code": "4.4",
+      "prototype_name": "Авторские",
+      "short_title": "Авторские 02. Обратное Фано, наименьшее число",
+      "body": "<p>Обратное условие Фано: ни один код не окончание другого.</p><p>Известны: А = <code>00</code>, Б = <code>11</code>. Самый короткий код новой буквы В; при равенстве длин — с наименьшим числом. Только нули и единицы.</p><p><img src=\"images/n4-auth-02.png\" alt=\"Дерево кодов\"></p>",
+      "answer_key": "01",
+      "solution_text": "<p>После переворота подходит <code>01</code>.</p><pre><code>корень\n0\n1\n00  буква А\n01  свободная ветвь\n10  найденная буква В\n11  буква Б</code></pre><p><strong>Ответ</strong>: <code>01</code></p>",
+      "explanation_html": "<p>После переворота подходит <code>01</code>.</p><pre><code>корень\n0\n1\n00  буква А\n01  свободная ветвь\n10  найденная буква В\n11  буква Б</code></pre><p><strong>Ответ</strong>: <code>01</code></p>",
+      "images": [
+        "n4-auth-02.png"
+      ],
+      "order_index": 2
+    },
+    {
+      "import_key": "ege-n4-3p-44-03",
+      "task_number": 4,
+      "prototype_code": "4.4",
+      "prototype_name": "Авторские",
+      "short_title": "Авторские 03. Обратное Фано, короткий код",
+      "body": "<p>Код читают справа налево: ни одно слово не окончание другого.</p><p>Известны: А = <code>101</code>, Б = <code>011</code>. Самый короткий код новой буквы; при равенстве — наибольшее число. Только нули и единицы.</p><p><img src=\"images/n4-auth-03.png\" alt=\"Дерево кодов\"></p>",
+      "answer_key": "0",
+      "solution_text": "<p>Ответ <code>0</code>.</p><pre><code>корень\n0  найденная буква В\n1\n10\n11\n100  свободная ветвь\n101  буква А\n110  буква Б\n111  свободная ветвь</code></pre><p><strong>Ответ</strong>: <code>0</code></p>",
+      "explanation_html": "<p>Ответ <code>0</code>.</p><pre><code>корень\n0  найденная буква В\n1\n10\n11\n100  свободная ветвь\n101  буква А\n110  буква Б\n111  свободная ветвь</code></pre><p><strong>Ответ</strong>: <code>0</code></p>",
+      "images": [
+        "n4-auth-03.png"
+      ],
+      "order_index": 3
+    },
+    {
+      "import_key": "ege-n4-3p-44-04",
+      "task_number": 4,
+      "prototype_code": "4.4",
+      "prototype_name": "Авторские",
+      "short_title": "Авторские 04. Обратное Фано, сумма двух кодов",
+      "body": "<p>Ни один код не является окончанием другого.</p><p>Известны: А = <code>100</code>, Б = <code>010</code>. Нужны ещё два кода. Какова минимальная сумма их длин? Только число.</p><p><img src=\"images/n4-auth-04.png\" alt=\"Дерево кодов\"></p>",
+      "answer_key": "4",
+      "solution_text": "<p>Переверните коды и ищите обычную минимальную сумму. Новые коды, например: 01, 11. Сумма <strong>4</strong>.</p><pre><code>корень\n0\n1\n00\n01\n10  найденная буква В\n11  найденная буква Г\n000  свободная ветвь\n001  буква А\n010  буква Б\n011  свободная ветвь</code></pre><p><strong>Ответ</strong>: <code>4</code></p>",
+      "explanation_html": "<p>Переверните коды и ищите обычную минимальную сумму. Новые коды, например: 01, 11. Сумма <strong>4</strong>.</p><pre><code>корень\n0\n1\n00\n01\n10  найденная буква В\n11  найденная буква Г\n000  свободная ветвь\n001  буква А\n010  буква Б\n011  свободная ветвь</code></pre><p><strong>Ответ</strong>: <code>4</code></p>",
+      "images": [
+        "n4-auth-04.png"
+      ],
+      "order_index": 4
+    },
+    {
+      "import_key": "ege-n4-3p-44-05",
+      "task_number": 4,
+      "prototype_code": "4.4",
+      "prototype_name": "Авторские",
+      "short_title": "Авторские 05. Декодировать сообщение",
+      "body": "<p>Буквы закодированы условием Фано.</p><p>Коды: А = <code>0</code>, Б = <code>10</code>, В = <code>11</code>. По каналу передали <code>10011</code>. Восстановите сообщение — только буквы, без пробелов.</p><p><img src=\"images/n4-auth-05.png\" alt=\"Дерево кодов\"></p>",
+      "answer_key": "БАВ",
+      "solution_text": "<p>Читаем слева направо уникальными префиксами: 10 → Б, 0 → А, 11 → В. Сообщение <strong>БАВ</strong>.</p><pre><code>корень\n0  буква А\n1\n10  буква Б\n11  буква В</code></pre><p><strong>Ответ</strong>: <code>БАВ</code></p>",
+      "explanation_html": "<p>Читаем слева направо уникальными префиксами: 10 → Б, 0 → А, 11 → В. Сообщение <strong>БАВ</strong>.</p><pre><code>корень\n0  буква А\n1\n10  буква Б\n11  буква В</code></pre><p><strong>Ответ</strong>: <code>БАВ</code></p>",
+      "images": [
+        "n4-auth-05.png"
+      ],
+      "order_index": 5
+    },
+    {
+      "import_key": "ege-n4-3p-44-06",
+      "task_number": 4,
+      "prototype_code": "4.4",
+      "prototype_name": "Авторские",
+      "short_title": "Авторские 06. Какой код ломает Фано",
+      "body": "<p>Уже стоят коды: А = <code>00</code>, Б = <code>01</code>, В = <code>10</code>. Какое из слов <code>11</code>, <code>100</code>, <code>111</code> <strong>нельзя</strong> добавить, потому что условие Фано сломается? В ответе это слово из нулей и единиц.</p><p><img src=\"images/n4-auth-06.png\" alt=\"Дерево кодов\"></p>",
+      "answer_key": "100",
+      "solution_text": "<p>Код <code>100</code> начинается с кода В (<code>10</code>). Слова <code>11</code> и <code>111</code> свободны.</p><pre><code>корень\n0\n1\n00  буква А\n01  буква Б\n10  буква В\n11  свободная ветвь</code></pre><p><strong>Ответ</strong>: <code>100</code></p>",
+      "explanation_html": "<p>Код <code>100</code> начинается с кода В (<code>10</code>). Слова <code>11</code> и <code>111</code> свободны.</p><pre><code>корень\n0\n1\n00  буква А\n01  буква Б\n10  буква В\n11  свободная ветвь</code></pre><p><strong>Ответ</strong>: <code>100</code></p>",
+      "images": [
+        "n4-auth-06.png"
+      ],
+      "order_index": 6
+    },
+    {
+      "import_key": "ege-n4-3p-44-07",
+      "task_number": 4,
+      "prototype_code": "4.4",
+      "prototype_name": "Авторские",
+      "short_title": "Авторские 07. Сколько ещё букв длины не больше 3",
+      "body": "<p>Коды удовлетворяют условию Фано. Известны: А = <code>00</code>, Б = <code>01</code>, В = <code>11</code>.</p><p>Сколько ещё букв можно закодировать словами длины <strong>не больше 3</strong>? Только число.</p><p><img src=\"images/n4-auth-07.png\" alt=\"Дерево кодов\"></p>",
+      "answer_key": "2",
+      "solution_text": "<p>Максимум получают, сажая все новые буквы на глубину 3 в ещё свободные листья. Свободны ветки от <code>10</code> (два листа) — итого <strong>2</strong>.</p><pre><code>корень\n0\n1\n00  буква А\n01  буква Б\n10\n11  буква В\n100\n101  свободная ветвь\n1000  свободная ветвь\n1001  свободная ветвь</code></pre><p><strong>Ответ</strong>: <code>2</code></p>",
+      "explanation_html": "<p>Максимум получают, сажая все новые буквы на глубину 3 в ещё свободные листья. Свободны ветки от <code>10</code> (два листа) — итого <strong>2</strong>.</p><pre><code>корень\n0\n1\n00  буква А\n01  буква Б\n10\n11  буква В\n100\n101  свободная ветвь\n1000  свободная ветвь\n1001  свободная ветвь</code></pre><p><strong>Ответ</strong>: <code>2</code></p>",
+      "images": [
+        "n4-auth-07.png"
+      ],
+      "order_index": 7
+    },
+    {
+      "import_key": "ege-n4-3p-44-08",
+      "task_number": 4,
+      "prototype_code": "4.4",
+      "prototype_name": "Авторские",
+      "short_title": "Авторские 08. Код по пути на дереве",
+      "body": "<p>На дереве уже расставлены все буквы. Влево — 0, вправо — 1.</p><p>Какой код у буквы Б? Только нули и единицы.</p><p><img src=\"images/n4-auth-08.png\" alt=\"Дерево кодов\"></p>",
+      "answer_key": "010",
+      "solution_text": "<p>Буква Б: путь влево → вправо → влево. Код <code>010</code>.</p><pre><code>корень\n0\n1\n00  буква А\n01\n10  буква Г\n11  буква Д\n010  буква Б\n011  буква В</code></pre><table><thead><tr><th>Буква</th><th>Код</th></tr></thead><tbody><tr><td>А</td><td><code>00</code></td></tr><tr><td>Б</td><td><code>010</code></td></tr><tr><td>В</td><td><code>011</code></td></tr><tr><td>Г</td><td><code>10</code></td></tr><tr><td>Д</td><td><code>11</code></td></tr></tbody></table><p><strong>Ответ</strong>: <code>010</code></p>",
+      "explanation_html": "<p>Буква Б: путь влево → вправо → влево. Код <code>010</code>.</p><pre><code>корень\n0\n1\n00  буква А\n01\n10  буква Г\n11  буква Д\n010  буква Б\n011  буква В</code></pre><table><thead><tr><th>Буква</th><th>Код</th></tr></thead><tbody><tr><td>А</td><td><code>00</code></td></tr><tr><td>Б</td><td><code>010</code></td></tr><tr><td>В</td><td><code>011</code></td></tr><tr><td>Г</td><td><code>10</code></td></tr><tr><td>Д</td><td><code>11</code></td></tr></tbody></table><p><strong>Ответ</strong>: <code>010</code></p>",
+      "images": [
+        "n4-auth-08.png"
+      ],
+      "order_index": 8
+    },
+    {
+      "import_key": "ege-n4-3p-44-09",
+      "task_number": 4,
+      "prototype_code": "4.4",
+      "prototype_name": "Авторские",
+      "short_title": "Авторские 09. Сколько букв в посылке",
+      "body": "<p>Коды: К = <code>11</code>, О = <code>0</code>, Л = <code>10</code>. Передали последовательность <code>11010010</code>. Сколько букв в исходном сообщении? Только число.</p><p><img src=\"images/n4-auth-09.png\" alt=\"Дерево кодов\"></p>",
+      "answer_key": "5",
+      "solution_text": "<p>Разбор: <code>КОЛОЛ</code> — это 5 букв.</p><pre><code>корень\n0  буква О\n1\n10  буква Л\n11  буква К</code></pre><p><strong>Ответ</strong>: <code>5</code></p>",
+      "explanation_html": "<p>Разбор: <code>КОЛОЛ</code> — это 5 букв.</p><pre><code>корень\n0  буква О\n1\n10  буква Л\n11  буква К</code></pre><p><strong>Ответ</strong>: <code>5</code></p>",
+      "images": [
+        "n4-auth-09.png"
+      ],
+      "order_index": 9
+    },
+    {
+      "import_key": "ege-n4-3p-44-10",
+      "task_number": 4,
+      "prototype_code": "4.4",
+      "prototype_name": "Авторские",
+      "short_title": "Авторские 10. Обратное Фано ещё раз",
+      "body": "<p>Ни один код не окончание другого.</p><p>Известны: А = <code>111</code>, Б = <code>001</code>, В = <code>10</code>. Самый короткий код новой буквы Г; при равенстве — с наименьшим числом. Только нули и единицы.</p><p><img src=\"images/n4-auth-10.png\" alt=\"Дерево кодов\"></p>",
+      "answer_key": "00",
+      "solution_text": "<p>После переворота ответ <code>00</code>.</p><pre><code>корень\n0\n1\n00  найденная буква Г\n01  буква В\n10\n11\n100  буква Б\n101  свободная ветвь\n110  свободная ветвь\n111  буква А</code></pre><p><strong>Ответ</strong>: <code>00</code></p>",
+      "explanation_html": "<p>После переворота ответ <code>00</code>.</p><pre><code>корень\n0\n1\n00  найденная буква Г\n01  буква В\n10\n11\n100  буква Б\n101  свободная ветвь\n110  свободная ветвь\n111  буква А</code></pre><p><strong>Ответ</strong>: <code>00</code></p>",
+      "images": [
+        "n4-auth-10.png"
+      ],
+      "order_index": 10
+    }
+  ]
+}

@@ -60,3 +60,29 @@ def test_found_letters_use_green():
     assert "#047857" in svg
     assert "Найденный код" in svg
     assert svg.endswith("\n")
+
+
+def test_tree_text_matches_site_parser():
+    fano = load_fano_tree()
+    text = fano.tree_text([("А", "11"), ("Б", "00")], need=1)
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    assert lines[0] == "корень"
+    nodes = {}
+    for line in lines[1:]:
+        code = line.split()[0]
+        if line.endswith("свободная ветвь"):
+            nodes[code] = "free"
+        elif "буква" in line:
+            nodes[code] = "letter"
+        else:
+            nodes[code] = "junction"
+    assert nodes["00"] == "letter"
+    assert nodes["11"] == "letter"
+    assert "free" in nodes.values()
+    for code, kind in nodes.items():
+        if code:
+            parent = code[:-1]
+            assert parent == "" or parent in nodes
+        if kind == "junction":
+            assert code + "0" in nodes
+            assert code + "1" in nodes

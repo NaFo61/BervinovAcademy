@@ -8,6 +8,12 @@ def test_known_alias_still_maps():
     assert resolve_code(1, "Обычное задание") == "1.1"
     assert resolve_code(1, "граф") == "1.1"
     assert resolve_code(4, "фано") == "4.1"
+    assert resolve_code(4, "Обычные") == "4.1"
+    assert resolve_code(4, "Слово") == "4.3"
+    assert resolve_code(4, "Авторские") == "4.4"
+    assert resolve_code(4, "Код Фано: сумма длин") == "4.1"
+    assert resolve_code(4, "Код Фано: длина слова") == "4.3"
+    assert resolve_code(4, "Код Фано: обратное условие") == "4.4"
 
 
 def test_code_in_title_maps():
