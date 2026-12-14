@@ -701,6 +701,56 @@ sys.stdin = StringIO(${JSON.stringify(stdin)})
   };
 }
 
+function usePaneDivider({ label, vertical, storageKey, min, max, initial, percent = false }) {
+  const drag = React.useRef(null);
+  const clamp = n => Math.min(max, Math.max(min, Math.round(n)));
+  const [position, setPosition] = React.useState(() => {
+    try { return clamp(Number(localStorage.getItem(storageKey)) || initial); }
+    catch { return initial; }
+  });
+  const update = n => setPosition(clamp(n));
+  React.useEffect(() => {
+    const timer = setTimeout(() => {
+      try { localStorage.setItem(storageKey, String(position)); } catch { /* optional */ }
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [position, storageKey]);
+  const axis = vertical ? 'clientX' : 'clientY';
+  return [position, (
+    <div role="separator" tabIndex={0} aria-label={label}
+      aria-orientation={vertical ? 'vertical' : 'horizontal'}
+      aria-valuemin={min} aria-valuemax={max} aria-valuenow={position}
+      title={label + ' · Двойной щелчок для сброса'}
+      className={`flex shrink-0 touch-none select-none items-center justify-center bg-slate-100 hover:bg-violet-100 focus-visible:ring-2 focus-visible:ring-violet-500 ${vertical ? 'w-3 cursor-col-resize' : 'h-3 cursor-row-resize'}`}
+      onPointerDown={e => {
+        if (e.button !== 0) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        const parent = e.currentTarget.parentElement;
+        drag.current = { start: e[axis], value: position, factor: percent ? 100 / (vertical ? parent.clientWidth : parent.clientHeight) : 1 };
+      }}
+      onPointerMove={e => {
+        const d = drag.current;
+        if (d && e.currentTarget.hasPointerCapture(e.pointerId)) {
+          setPosition(clamp(d.value + (e[axis] - d.start) * d.factor));
+        }
+      }}
+      onLostPointerCapture={() => { drag.current = null; }}
+      onDoubleClick={() => update(initial)}
+      onKeyDown={e => {
+        const step = percent ? 2 : 20;
+        const keys = { Home: min, End: max, [vertical ? 'ArrowLeft' : 'ArrowUp']: position - step,
+          [vertical ? 'ArrowRight' : 'ArrowDown']: position + step };
+        if (!Object.hasOwn(keys, e.key)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        update(keys[e.key]);
+      }}>
+      <span className={`rounded-full bg-slate-400 ${vertical ? 'h-10 w-1' : 'h-1 w-10'}`} />
+    </div>
+  )];
+}
+window.usePaneDivider = usePaneDivider;
+
 function PlaygroundPage({ navigate, embedded = false, active = true, source }) {
   const boot = React.useMemo(() => (
     window.readPlaygroundBoot?.() || { code: '', stdin: '', files: [], taskId: '', restored: false }
@@ -753,14 +803,18 @@ function PlaygroundPage({ navigate, embedded = false, active = true, source }) {
   const [status, setStatus] = React.useState('');
   const [running, setRunning] = React.useState(false);
   const [editorH, setEditorH] = React.useState(320);
+  const [panelHeight, heightDivider] = usePaneDivider({
+    label: 'Высота редактора', storageKey: 'academy.python.height', min: 120, max: 900, initial: 250,
+  });
 
   React.useEffect(() => {
+    if (embedded) return;
     const mq = window.matchMedia('(min-width: 1024px)');
     const apply = () => setEditorH(mq.matches ? 420 : 260);
     apply();
     mq.addEventListener('change', apply);
     return () => mq.removeEventListener('change', apply);
-  }, []);
+  }, [embedded]);
 
   React.useEffect(() => {
     // warm load in background
@@ -893,10 +947,12 @@ function PlaygroundPage({ navigate, embedded = false, active = true, source }) {
           <window.PythonCodeEditor
             value={code}
             onChange={(next) => setCode(next)}
-            height={embedded ? 250 : editorH}
+            height={embedded ? panelHeight : editorH}
+            showHeader={!embedded}
             filename="main.py"
             readOnly={running}
           />
+          {embedded && heightDivider}
 
           <div className="flex flex-col gap-4 min-h-0">
             <div className="rounded-2xl overflow-hidden ring-1 ring-black/[0.06] bg-white flex flex-col min-h-[160px]">

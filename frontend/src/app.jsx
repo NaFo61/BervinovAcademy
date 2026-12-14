@@ -62,13 +62,12 @@ function App() {
   }[route] || NotFoundPage || LandingPage;
 
   const pageProps = { navigate, hashParams, route };
-  // Шапка всегда видна — в т.ч. во время звонка (каталог, профиль…).
   const fullViewportPage = isCallRoute || isWhiteboardRoute;
 
   return (
     <div className={`${fullViewportPage ? 'h-screen overflow-hidden' : 'min-h-screen'} flex flex-col`}>
       {AppNoticeHost ? <AppNoticeHost /> : null}
-      <TopNav route={route} navigate={navigate}/>
+      {!isWhiteboardRoute && <TopNav route={route} navigate={navigate}/>}
       <RecoveryBanner navigate={navigate}/>
       <main className={`flex-1 min-h-0 ${fullViewportPage ? 'overflow-hidden' : ''}`}>
         <Page {...pageProps}/>

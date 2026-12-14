@@ -861,6 +861,17 @@ function loadImageSize(src) {
 function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId = '' }) {
   const token = window.getAccessToken();
   const [pythonOpen, setPythonOpen] = React.useState(() => hashParams?.get('python') === '1' ? true : null);
+  const [wide, setWide] = React.useState(() => window.matchMedia('(min-width: 768px)').matches);
+  React.useEffect(() => {
+    const media = window.matchMedia('(min-width: 768px)');
+    const change = () => setWide(media.matches);
+    media.addEventListener('change', change);
+    return () => media.removeEventListener('change', change);
+  }, []);
+  const [share, divider] = window.usePaneDivider({
+    label: wide ? 'Ширина Python' : 'Высота Python', vertical: wide, percent: true,
+    storageKey: 'academy.board.pythonShare', min: 25, max: 70, initial: 45,
+  });
   const [pythonSource, setPythonSource] = React.useState(null);
   // null until first open, then keep the editor mounted while collapsed.
   const showPython = (code) => {
@@ -872,6 +883,8 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
   const metricsRef = React.useRef(null);
   const docRef = React.useRef(emptyBoard());
   const wsRef = React.useRef(null);
+  // The socket echoes commits in order. Only the last echo confirms the current text.
+  const textInFlight = React.useRef(new Map());
   const clientIdRef = React.useRef(newId());
   const pendingRef = React.useRef({ upserts: new Map(), removes: new Set() });
   const remoteLiveRef = React.useRef({});
@@ -955,6 +968,11 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     if (!socketOpen()) return false;
     try {
       wsRef.current.send(JSON.stringify(body));
+      if (body.event === 'commit' && body.payload.item.type === 'text') {
+        const id = body.payload.item.id;
+        const counts = textInFlight.current;
+        counts.set(id, (counts.get(id) || 0) + 1);
+      }
       return true;
     } catch (_) {
       return false;
@@ -1076,6 +1094,13 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
 
   const upsertFromServer = React.useCallback((item, revision, fromMe) => {
     delete remoteLiveRef.current[item.id];
+    if (fromMe && item.type === 'text') {
+      const counts = textInFlight.current;
+      const remaining = (counts.get(item.id) || 1) - 1;
+      if (remaining) counts.set(item.id, remaining);
+      else counts.delete(item.id);
+      if (remaining || pendingRef.current.removes.has(item.id)) return;
+    }
     if (fromMe) pendingRef.current.upserts.delete(item.id);
     else pendingRef.current.removes.delete(item.id);
     const doc = docRef.current;
@@ -1768,11 +1793,13 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       if (!access) return;
       const url = `${window.getWsBase()}/ws/whiteboard/${encodeURIComponent(ownerIdRef.current)}/?token=${encodeURIComponent(access)}`;
       const ws = new WebSocket(url);
+      textInFlight.current.clear();
       wsRef.current = ws;
       ws.onopen = () => {
         if (!cancelled && !placingRef.current) setStatus('На связи');
       };
       ws.onmessage = (event) => {
+        if (cancelled || wsRef.current !== ws) return;
         let message;
         try { message = JSON.parse(event.data); } catch (_) { return; }
         const payload = message.payload || {};
@@ -2681,7 +2708,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
 
   return (
     <div className={`${embedded ? 'absolute inset-0' : 'h-full'} min-h-0 bg-[#F6F8FC] flex flex-col`} data-board-embed={embedded ? '1' : '0'}>
-      {!embedded && <div className="shrink-0 h-14 px-3 sm:px-5 flex items-center gap-3 border-b border-black/[0.08] bg-white">
+      {!embedded && <div className="shrink-0 h-8 px-2 flex items-center gap-2 border-b border-black/[0.08] bg-white">
         <button
           type="button"
           data-board-back={backNav?.route ? '1' : '0'}
@@ -2692,20 +2719,20 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
           }}
           title={backNav?.title ? `К уроку: ${backNav.title}` : 'К уроку'}
           className={backNav?.route
-            ? 'h-10 px-4 rounded-xl bg-violet-600 text-sm font-semibold text-white hover:bg-violet-700 shrink-0'
-            : 'h-9 px-3 rounded-lg text-sm font-medium text-ink/70 hover:bg-black/[0.04] shrink-0'}
+            ? 'h-7 px-2 rounded-lg bg-violet-50 text-xs font-medium text-violet-700 hover:bg-violet-100 shrink-0'
+            : 'h-7 px-2 rounded-lg text-xs font-medium text-ink/70 hover:bg-black/[0.04] shrink-0'}
         >
           {backNav?.route ? 'К уроку' : (!isOwn ? '← К ученикам' : '← Назад')}
         </button>
         <div className="min-w-0 flex-1">
-          <div className="text-base font-semibold text-ink truncate">
+          <div className="text-xs font-medium text-ink/60 truncate">
             {isOwn ? 'Моя доска' : `Доска: ${ownerName || 'ученик'}`}
           </div>
         </div>
       </div>}
       <div className="relative flex-1 min-h-0 overflow-hidden flex flex-col md:flex-row">
-        <div className={pythonOpen
-          ? 'shrink-0 h-1/2 md:h-full md:w-[45%] overflow-auto border-b md:border-r bg-white'
+        <div style={pythonOpen ? { flexBasis: share + '%' } : undefined} className={pythonOpen
+          ? 'shrink-0 min-w-0 min-h-0 overflow-auto bg-white'
           : 'contents'}>
           {(conditionHtml || sideImages.length > 0) && (
             <aside className={pythonOpen ? 'p-3 border-b max-h-40 overflow-auto' : "shrink-0 md:w-[42%] max-h-[38vh] md:max-h-none md:h-full overflow-auto bg-white border-b md:border-b-0 md:border-r border-black/[0.08] p-3"} aria-label={conditionHtml ? 'Условие задания' : 'Схема задания'}>
@@ -2729,7 +2756,8 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
             {pythonOpen !== null && <window.PlaygroundPage embedded active={pythonOpen} source={pythonSource} />}
           </div>
         </div>
-        <div className="relative flex-1 min-h-0 overflow-hidden">
+        {pythonOpen && divider}
+        <div className="relative flex-1 min-h-0 min-w-0 overflow-hidden">
           {error && (
             <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 px-6 text-center bg-[#F6F8FC]">
               <div className="text-sm text-rose-600">{error}</div>
