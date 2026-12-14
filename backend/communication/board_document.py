@@ -246,7 +246,7 @@ def validate_item(raw: Any) -> dict:
             "font": _font(raw.get("font")),
             "size": _num(
                 raw.get("size"),
-                16,
+                8,
                 72,
                 "Неверный размер текста.",
             ),

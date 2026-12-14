@@ -35,7 +35,8 @@ function ensurePyodide() {
           await loadScriptWithTimeout(`${indexURL}pyodide.js`, PYODIDE_LOAD_TIMEOUT_MS);
         }
         const pyodide = await Promise.race([
-          window.loadPyodide({ indexURL }),
+          // Keep Python's js module separate from the site's window and fetch.
+          window.loadPyodide({ indexURL, jsglobals: Object.create(null) }),
           new Promise((_, reject) => {
             setTimeout(() => reject(new Error('Таймаут инициализации Pyodide')), PYODIDE_LOAD_TIMEOUT_MS);
           }),
@@ -700,7 +701,7 @@ sys.stdin = StringIO(${JSON.stringify(stdin)})
   };
 }
 
-function PlaygroundPage() {
+function PlaygroundPage({ navigate, embedded = false, active = true, source }) {
   const boot = React.useMemo(() => (
     window.readPlaygroundBoot?.() || { code: '', stdin: '', files: [], taskId: '', restored: false }
   ), []);
@@ -792,11 +793,17 @@ function PlaygroundPage() {
     }
   };
 
+  React.useEffect(() => {
+    if (source) setCode(source.code);
+  }, [source]);
+
   const runRef = React.useRef(run);
   runRef.current = run;
 
   React.useEffect(() => {
+    if (!active) return;
     const onKey = (e) => {
+      if (embedded && !e.target.closest?.('[data-python-panel]')) return;
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
         runRef.current();
@@ -804,19 +811,23 @@ function PlaygroundPage() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [active, embedded]);
 
   return (
-    <div className="min-h-[calc(100vh-4rem)]">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
-          <div>
+    <div className={embedded ? 'min-w-0' : 'min-h-[calc(100vh-4rem)]'}>
+      <div className={embedded ? 'p-3' : 'max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10'}>
+        <div className={embedded ? 'flex justify-between items-center mb-3' : 'flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6'}>
+          {embedded ? <strong>Python</strong> : <div>
             <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-sky-700 mb-2">Песочница</div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
               Python<span className="grad-text">‑интерпретатор</span>
             </h1>
-          </div>
+          </div>}
           <div className="flex items-center gap-2">
+            {!embedded && window.getAccessToken() && window.whiteboardFeatureEnabled() && (
+              <button type="button" className="h-11 px-3 rounded-xl text-sm font-bold bg-violet-50 text-violet-700"
+                onClick={() => navigate(window.Routes.WHITEBOARD, { python: '1' })}>С доской</button>
+            )}
             <button
               type="button"
               onClick={run}
@@ -878,11 +889,11 @@ function PlaygroundPage() {
           )}
         </div>
 
-        <div className="grid lg:grid-cols-[1.4fr_1fr] gap-4">
+        <div className={embedded ? 'flex flex-col gap-3' : 'grid lg:grid-cols-[1.4fr_1fr] gap-4'}>
           <window.PythonCodeEditor
             value={code}
             onChange={(next) => setCode(next)}
-            height={editorH}
+            height={embedded ? 250 : editorH}
             filename="main.py"
             readOnly={running}
           />

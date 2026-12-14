@@ -37,6 +37,7 @@ const FONTS = [
   { value: 'mono', label: 'Машинный', css: '"JetBrains Mono", "Noto Sans Mono", "Liberation Mono", ui-monospace, Consolas, monospace' },
 ];
 const TEXT_SIZE = 28;
+const clampFontSize = size => Math.max(8, Math.min(72, size));
 const TEXT_WRAP = 320;
 const layoutCache = new Map();
 
@@ -795,7 +796,7 @@ function scaleItem(origin, ax, ay, sx, sy, movingX, movingY) {
     const y = movingY ? ay + (origin.y - ay) * useSy : origin.y;
     const w = round1(Math.max(32, Math.min(TEXT_BOX_MAX, (origin.w || 80) * useSx)));
     const size = movingY
-      ? round1(Math.max(16, Math.min(72, (origin.size || TEXT_SIZE) * useSy)))
+      ? round1(clampFontSize((origin.size || TEXT_SIZE) * useSy))
       : (origin.size || TEXT_SIZE);
     const next = { ...origin, x: clampWorld(x), y: clampWorld(y), w, size };
     next.h = layoutText(next, w).h;
@@ -859,6 +860,13 @@ function loadImageSize(src) {
 
 function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId = '' }) {
   const token = window.getAccessToken();
+  const [pythonOpen, setPythonOpen] = React.useState(() => hashParams?.get('python') === '1' ? true : null);
+  const [pythonSource, setPythonSource] = React.useState(null);
+  // null until first open, then keep the editor mounted while collapsed.
+  const showPython = (code) => {
+    setPythonSource({ code });
+    setPythonOpen(true);
+  };
   const ownerFromQuery = ownerPublicId || hashParams?.get('user') || '';
   const canvasRef = React.useRef(null);
   const metricsRef = React.useRef(null);
@@ -1592,10 +1600,11 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       sizeRef.current = size;
       setPenSize(size);
     }
-    if (editorRef.current && (patch.color || patch.font)) {
+    if (editorRef.current && (patch.color || patch.font || patch.textSize)) {
       const next = { ...editorRef.current };
       if (patch.color) next.color = patch.color;
       if (patch.font) next.font = patch.font;
+      if (patch.textSize) next.size = patch.textSize;
       editorRef.current = next;
       setEditor(next);
     }
@@ -1610,8 +1619,10 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
         if (updated.type === 'text') updated.h = layoutText(updated).h;
         before.push(copyItem(item));
         after.push(updated);
-      } else if (patch.font && item.type === 'text') {
-        const updated = { ...copyItem(item), font: patch.font };
+      } else if ((patch.font || patch.textSize) && item.type === 'text') {
+        const updated = copyItem(item);
+        if (patch.font) updated.font = patch.font;
+        if (patch.textSize) updated.size = patch.textSize;
         updated.h = layoutText(updated).h;
         before.push(copyItem(item));
         after.push(updated);
@@ -1969,6 +1980,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       return tag === 'INPUT' || tag === 'TEXTAREA' || event.target?.isContentEditable;
     };
     const down = (event) => {
+      if (event.target.closest?.('[data-python-panel]')) return;
       if ((event.ctrlKey || event.metaKey) && !typing(event) && (event.code === 'KeyZ' || event.code === 'KeyY')) {
         event.preventDefault();
         if (event.code === 'KeyY' || event.shiftKey) redo();
@@ -2636,6 +2648,25 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
 
   const canUndo = historyTick >= 0 && historyRef.current.undo.length > 0;
   const canRedo = historyRef.current.redo.length > 0;
+  const activeText = editor || docRef.current.items.find(
+    item => item.type === 'text' && selectionIds.includes(item.id),
+  );
+  const fontControls = activeText && (
+    <div className="inline-flex items-center rounded-lg bg-sky-50 text-sky-900">
+      {[-2, 2].map(delta => (
+        <React.Fragment key={delta}>
+          {delta > 0 && <output className="text-xs font-semibold">{activeText.size}</output>}
+          <button type="button" className="h-8 w-8 font-bold disabled:opacity-30"
+            aria-label={delta < 0 ? 'Уменьшить шрифт' : 'Увеличить шрифт'}
+            disabled={clampFontSize(activeText.size + delta) === activeText.size}
+            onMouseDown={event => event.preventDefault()}
+            onClick={() => applyStyle({ textSize: clampFontSize(activeText.size + delta) })}>
+            {delta < 0 ? '−' : '+'}
+          </button>
+        </React.Fragment>
+      ))}
+    </div>
+  );
   const showFont = tool === 'text' || (!!editor && editor.mode !== 'code') || (docRef.current.items || []).some(
     (item) => item.type === 'text' && textMode(item) !== 'code' && selectionIds.includes(item.id),
   );
@@ -2672,25 +2703,32 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
           </div>
         </div>
       </div>}
-      <div className="relative flex-1 min-h-0 overflow-hidden flex flex-col lg:flex-row">
-        {(conditionHtml || sideImages.length > 0) && (
-          <aside className="shrink-0 lg:w-[42%] max-h-[38vh] lg:max-h-none lg:h-full overflow-auto bg-white border-b lg:border-b-0 lg:border-r border-black/[0.08] p-3" aria-label={conditionHtml ? 'Условие задания' : 'Схема задания'}>
-            <div className="text-[11px] font-semibold uppercase tracking-widest text-ink/45 mb-2">
-              {conditionHtml ? 'Условие задания' : 'Схема задания'}
-            </div>
-            {conditionHtml && (
-              <div className="theory-content" dangerouslySetInnerHTML={{ __html: conditionHtml }} />
-            )}
-            {sideImages.map((src) => (
-              <img
-                key={src}
-                src={loadableImageSrc(src)}
-                alt="Схема задания"
-                className="w-full h-auto rounded-lg ring-1 ring-black/[0.06] bg-[#fafafa] mb-3"
-              />
-            ))}
-          </aside>
-        )}
+      <div className="relative flex-1 min-h-0 overflow-hidden flex flex-col md:flex-row">
+        <div className={pythonOpen
+          ? 'shrink-0 h-1/2 md:h-full md:w-[45%] overflow-auto border-b md:border-r bg-white'
+          : 'contents'}>
+          {(conditionHtml || sideImages.length > 0) && (
+            <aside className={pythonOpen ? 'p-3 border-b max-h-40 overflow-auto' : "shrink-0 md:w-[42%] max-h-[38vh] md:max-h-none md:h-full overflow-auto bg-white border-b md:border-b-0 md:border-r border-black/[0.08] p-3"} aria-label={conditionHtml ? 'Условие задания' : 'Схема задания'}>
+              <div className="text-[11px] font-semibold uppercase tracking-widest text-ink/45 mb-2">
+                {conditionHtml ? 'Условие задания' : 'Схема задания'}
+              </div>
+              {conditionHtml && (
+                <div className="theory-content" dangerouslySetInnerHTML={{ __html: conditionHtml }} />
+              )}
+              {sideImages.map((src) => (
+                <img
+                  key={src}
+                  src={loadableImageSrc(src)}
+                  alt="Схема задания"
+                  className="w-full h-auto rounded-lg ring-1 ring-black/[0.06] bg-[#fafafa] mb-3"
+                />
+              ))}
+            </aside>
+          )}
+          <div data-python-panel="" hidden={!pythonOpen}>
+            {pythonOpen !== null && <window.PlaygroundPage embedded active={pythonOpen} source={pythonSource} />}
+          </div>
+        </div>
         <div className="relative flex-1 min-h-0 overflow-hidden">
           {error && (
             <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 px-6 text-center bg-[#F6F8FC]">
@@ -2741,10 +2779,11 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
               onPointerDown={(event) => event.stopPropagation()}
             >
               <div className="rounded-2xl bg-white p-2 shadow-soft ring-1 ring-sky-300">
-                <div className="mb-1.5 flex items-center justify-between gap-2">
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wide text-sky-800">
                     {editor.mode === 'code' ? 'Код Python' : 'Текст'}
                   </span>
+                  {fontControls}
                   <div className="flex items-center gap-1">
                     {editor.mode === 'code' && (
                       <button
@@ -2755,9 +2794,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
                           const source = tidyText((editorRef.current || editor).text, 'code');
                           if (!source) return;
                           commitEditor();
-                          if (typeof window.openPlaygroundWithCode === 'function') {
-                            window.openPlaygroundWithCode(navigate, source, '', null, { force: true });
-                          }
+                          showPython(source);
                         }}
                       >
                         В интерпретатор
@@ -2823,6 +2860,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
                   }}
                   className="block min-h-[6rem] w-full resize-y rounded-xl bg-white px-3 py-2 text-base leading-relaxed text-ink outline-none ring-1 ring-black/10"
                   style={{
+                    fontSize: editor.size,
                     fontFamily: editor.mode === 'code' ? fontCss('mono') : fontCss(editor.font),
                     fontStyle: editor.mode !== 'code' && editor.font === 'hand' ? 'italic' : 'normal',
                     color: editor.mode === 'code' ? '#0B1226' : readableInk(editor.color),
@@ -2846,6 +2884,11 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
                 }
               }}
             >
+              <button type="button" aria-pressed={!!pythonOpen} title={pythonOpen ? 'Свернуть Python' : 'Открыть Python рядом с доской'}
+                onClick={() => setPythonOpen(open => !open)}
+                className={`h-9 px-3 rounded-xl text-xs font-bold ${pythonOpen ? 'bg-violet-600 text-white' : 'bg-violet-50 text-violet-700'}`}>
+                Python
+              </button>
               <button type="button" title="Отменить (Ctrl+Z)" aria-label="Отменить" disabled={!canUndo} onClick={undo} className={iconBtn(false)}>
                 <Icon><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11" /></Icon>
               </button>
@@ -2907,9 +2950,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
                   title="Открыть код в интерпретаторе"
                   aria-label="В интерпретатор"
                   onClick={() => {
-                    if (typeof window.openPlaygroundWithCode === 'function') {
-                      window.openPlaygroundWithCode(navigate, selectedCode, '', null, { force: true });
-                    }
+                    showPython(selectedCode);
                   }}
                   className="h-9 rounded-xl bg-sky-600 px-2.5 text-xs font-semibold text-white"
                 >
@@ -2934,6 +2975,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
                   {row.label}
                 </button>
               ))}
+              {!editor && fontControls}
               {showFont && (
                 <div className="flex items-center gap-1" role="group" aria-label="Шрифт">
                   {FONTS.map((row) => (

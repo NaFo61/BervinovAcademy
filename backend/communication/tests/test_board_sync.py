@@ -5,10 +5,12 @@ from urllib.parse import quote
 from asgiref.sync import async_to_sync, sync_to_async
 from channels.testing import WebsocketCommunicator
 from django.test import override_settings
+import pytest
 from rest_framework import status
 from rest_framework_simplejwt.tokens import AccessToken
 from school_platform.asgi import application
 
+from communication.board_document import BoardDocumentError, validate_item
 from communication.models import UserBoard
 
 
@@ -377,6 +379,16 @@ def _note(item_id="textnote1"):
         "font": "hand",
         "size": 28,
     }
+
+
+@pytest.mark.parametrize("mode", ["text", "code"])
+def test_board_font_size_limits(mode):
+    for size in (8, 12, 72):
+        note = dict(_note(), mode=mode, size=size)
+        assert validate_item(note)["size"] == size
+    for size in (7, 73):
+        with pytest.raises(BoardDocumentError):
+            validate_item(dict(_note(), mode=mode, size=size))
 
 
 @override_settings(WHITEBOARD_ENABLED=True)

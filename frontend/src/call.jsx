@@ -411,6 +411,13 @@ function CallPage({ navigate, hashParams }) {
   const [isMentor, setIsMentor] = React.useState(false);
   const [layoutTick, setLayoutTick] = React.useState(0);
   const [selectedTileKey, setSelectedTileKey] = React.useState(null);
+  const [isPseudoFullscreen, setIsPseudoFullscreen] = React.useState(false);
+  React.useEffect(() => {
+    if (!isPseudoFullscreen) return;
+    const escape = e => { if (e.key === 'Escape') setIsPseudoFullscreen(false); };
+    document.addEventListener('keydown', escape);
+    return () => document.removeEventListener('keydown', escape);
+  }, [isPseudoFullscreen]);
   const [isFullscreen, setIsFullscreen] = React.useState(false);
   const [whiteboardOwnerId, setWhiteboardOwnerId] = React.useState('');
   const [whiteboardNotice, setWhiteboardNotice] = React.useState('');
@@ -1018,10 +1025,19 @@ function CallPage({ navigate, hashParams }) {
   }, [bumpLayout]);
 
   const toggleFullscreen = async () => {
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else await callRootRef.current?.requestFullscreen();
-    } catch (_) { /* ignore */ }
+    if (isFullscreen || isPseudoFullscreen) {
+      try { if (document.fullscreenElement) await document.exitFullscreen(); } catch (_) { /* ignore */ }
+      setIsPseudoFullscreen(false);
+      return;
+    }
+    const el = callRootRef.current;
+    if (el && typeof el.requestFullscreen === 'function') {
+      try {
+        await el.requestFullscreen();
+        return;
+      } catch (_) { /* fall through to pseudo-fullscreen */ }
+    }
+    setIsPseudoFullscreen(true);
   };
 
   if (phase === 'auth') {
@@ -1175,7 +1191,7 @@ function CallPage({ navigate, hashParams }) {
   const boardTile = visibleTiles.find((tile) => tile.type === 'whiteboard');
   const mainTile = selectedTile || screenTile || boardTile || visibleTiles.find((tile) => !tile.isLocal && !tile.placeholder) || visibleTiles[0];
   const sideTiles = visibleTiles.filter((tile) => tile.key !== mainTile?.key);
-  const isCleanMode = isFullscreen;
+  const isCleanMode = isFullscreen || isPseudoFullscreen;
   const boardIsMain = mainTile?.type === 'whiteboard';
   const title = conference
     ? `${participantName(conference.mentor)} ↔ ${participantName(conference.guest)}`
@@ -1183,7 +1199,7 @@ function CallPage({ navigate, hashParams }) {
 
   return (
     <div ref={callRootRef} data-screen-label="Call"
-      className={`${isFullscreen ? 'h-screen max-h-screen' : 'h-full max-h-full min-h-0'} overflow-hidden bg-[#F6F8FC] text-ink flex flex-col relative`}>
+      className={`${isPseudoFullscreen ? 'fixed inset-0 z-[60]' : 'relative h-full max-h-full min-h-0'} overflow-hidden bg-[#F6F8FC] text-ink flex flex-col`}>
       {window.ConfirmDialog && (
         <window.ConfirmDialog
           open={confirmMode === 'leave'}
@@ -1374,7 +1390,7 @@ function CallPage({ navigate, hashParams }) {
             <I.Book className="w-5 h-5" />
           </CallControl>
         )}
-        <CallControl label="Полный экран" active={false} onClick={toggleFullscreen}>
+        <CallControl label={isCleanMode ? "Выйти из полного экрана" : "Полный экран"} active={isCleanMode} onClick={toggleFullscreen}>
           <I.Maximize className="w-5 h-5" />
         </CallControl>
       </div>
