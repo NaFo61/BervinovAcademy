@@ -1,54 +1,228 @@
-// Native ICE statistics, using the Academy API and session.
+const iceStatsMoney = new Intl.NumberFormat('ru-RU', {
+  style: 'currency', currency: 'RUB', minimumFractionDigits: 0, maximumFractionDigits: 2,
+});
+const iceStatsCompact = new Intl.NumberFormat('ru-RU', { notation: 'compact', maximumFractionDigits: 1 });
+const iceStatsDate = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' });
+const iceStatsAmount = kop => iceStatsMoney.format(Number(kop || 0) / 100);
+const iceStatsISO = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+function IceFinanceChart({ rows, series }) {
+  const [selected, setSelected] = React.useState(null);
+  const values = rows.flatMap(row => series.map(item => Number(row[item.key]) || 0));
+  const high = Math.max(0, ...values);
+  const low = Math.min(0, ...values);
+  const magnitude = 10 ** Math.floor(Math.log10(Math.max(100, (high - low) / 3)));
+  const step = [1, 2, 2.5, 5, 10].find(n => n * magnitude >= (high - low) / 3) * magnitude;
+  const ceiling = Math.max(low === 0 ? step : 0, Math.ceil(high / step) * step);
+  const floor = Math.floor(low / step) * step;
+  const scale = value => (value - floor) / (ceiling - floor) * 100;
+  const ticks = Array.from({ length: Math.round((ceiling - floor) / step) + 1 }, (_, index) => ceiling - index * step);
+  const current = rows.find(row => row.period_start === selected) || [...rows].reverse().find(row => series.some(item => row[item.key])) || rows[rows.length - 1];
+
+  if (!rows.length || (high === 0 && low === 0)) {
+    return <p className="ice-empty">За этот период денежных операций нет.</p>;
+  }
+  return <div className="ice-finance-chart">
+    <div className="ice-chart-legend">
+      {series.map(item => <span key={item.key}><i data-series={item.color} />{item.label}</span>)}
+    </div>
+    <div className="ice-chart-scroller">
+      <div className="ice-chart-grid" style={{ minWidth: `${52 + rows.length * 52}px` }}>
+        <div className="ice-chart-axis" aria-hidden="true">
+          {ticks.map(tick => <span key={tick} style={{ bottom: `${scale(tick)}%` }}>{iceStatsCompact.format(tick / 100)} ₽</span>)}
+        </div>
+        <div className="ice-chart-plot">
+          <div className="ice-chart-guides" aria-hidden="true">
+            {ticks.map(tick => <span key={tick} data-zero={tick === 0} style={{ bottom: `${scale(tick)}%` }} />)}
+          </div>
+          <div className="ice-chart-weeks" style={{ gridTemplateColumns: `repeat(${rows.length}, minmax(0, 1fr))` }}>
+            {rows.map(row => {
+              const label = iceStatsDate.format(new Date(row.period_start.slice(0, 10) + 'T12:00:00'));
+              const detail = series.map(item => `${item.label} ${iceStatsAmount(row[item.key])}`).join(', ');
+              return <button type="button" className="ice-chart-week" key={row.period_start} title={detail}
+                aria-label={`Неделя с ${label}. ${detail}`} aria-pressed={current === row}
+                onClick={() => setSelected(row.period_start)}>
+                <span className="ice-chart-bands" aria-hidden="true">
+                  {series.map(item => {
+                    const value = Number(row[item.key]) || 0;
+                    return <span className="ice-chart-band" key={item.key}>
+                      <i data-series={item.color} data-negative={value < 0}
+                        style={{ bottom: `${scale(Math.min(0, value))}%`, height: `${Math.abs(value) / (ceiling - floor) * 100}%` }} />
+                    </span>;
+                  })}
+                </span>
+                <span className="ice-chart-label">{label}</span>
+              </button>;
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+    <div className="ice-chart-detail" aria-live="polite">
+      <span>Неделя с {iceStatsDate.format(new Date(current.period_start.slice(0, 10) + 'T12:00:00'))}</span>
+      {series.map(item => <span key={item.key}>{item.label} <strong>{iceStatsAmount(current[item.key])}</strong></span>)}
+    </div>
+  </div>;
+}
+
 function IceStatisticsPage() {
-  const date = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   const now = new Date();
-  const [from, setFrom] = React.useState(date(new Date(now.getFullYear(), now.getMonth(), 1)));
-  const [to, setTo] = React.useState(date(now));
+  const [from, setFrom] = React.useState(() => iceStatsISO(new Date(now.getFullYear(), now.getMonth(), 1)));
+  const [to, setTo] = React.useState(() => iceStatsISO(now));
   const [tutor, setTutor] = React.useState('');
   const [tutors, setTutors] = React.useState([]);
-  const [data, setData] = React.useState(null);
-  const [claims, setClaims] = React.useState([]);
-  const [error, setError] = React.useState('');
-  const [loading, setLoading] = React.useState(true);
+  const [stats, setStats] = React.useState(null);
+  const [pending, setPending] = React.useState(null);
+  const [tutorError, setTutorError] = React.useState('');
+  const [actionError, setActionError] = React.useState('');
   const [busy, setBusy] = React.useState(null);
   const [refresh, setRefresh] = React.useState(0);
-  const money = (v) => `${(Number(v || 0) / 100).toLocaleString('ru-RU')} ₽`;
-  React.useEffect(() => { window.fetchApiJson('/api/ice/tutors/', {auth:true}).then(x => setTutors(x.results || [])).catch(() => {}); }, []);
+  const scope = tutor ? `academy_tutor_id=${encodeURIComponent(tutor)}` : '';
+  const periodKey = `${scope}:${from}:${to}`;
+  const valid = from && to && from <= to;
+  const current = stats?.key === periodKey ? stats : null;
+  const claimsResult = pending?.scope === scope ? pending : null;
+  const data = current?.data;
+  const claims = claimsResult?.rows;
+  const share = data?.tutor_received_kop != null;
+  const key = name => `${share ? 'tutor_' : ''}${name}_kop`;
+
   React.useEffect(() => {
     let live = true;
-    if (!from || !to || from > to) { setError('Проверьте даты периода'); setLoading(false); return; }
-    setLoading(true); setError(''); setData(null); setClaims([]);
-    const scope = tutor ? `&academy_tutor_id=${encodeURIComponent(tutor)}` : '';
-    Promise.all([
-      window.fetchApiJson(`/api/ice/v1/admin/stats?from=${from}&to=${to}&group=week${scope}`, {auth:true}),
-      window.fetchApiJson(`/api/ice/v1/admin/payment-claims?${scope.slice(1)}`, {auth:true})
-    ]).then(([stats, pending]) => { if (live) { setData(stats); setClaims(Array.isArray(pending) ? pending : []); } })
-      .catch(e => { if (live) setError(e.message || 'Не удалось загрузить статистику'); })
-      .finally(() => { if (live) setLoading(false); });
+    window.fetchApiJson('/api/ice/tutors/', { auth: true })
+      .then(result => { if (live) setTutors(result.results || []); })
+      .catch(e => {
+        if (live && window.parseJwtPayload?.(window.getAccessToken?.())?.role === 'admin')
+          setTutorError(e.message || 'Не удалось загрузить список наставников');
+      });
     return () => { live = false; };
-  }, [from, to, tutor, refresh]);
-  const confirm = async (id) => {
-    setBusy(id); setError('');
-    try { await window.fetchApiJson(`/api/ice/v1/admin/payment-claims/${id}/confirm${tutor ? `?academy_tutor_id=${encodeURIComponent(tutor)}` : ''}`, {method:'POST', auth:true}); setRefresh(n => n + 1); }
-    catch (e) { setError(e.message || 'Не удалось подтвердить оплату'); }
-    finally { setBusy(null); }
+  }, []);
+  React.useEffect(() => {
+    if (!valid) return;
+    let live = true;
+    window.fetchApiJson(`/api/ice/v1/admin/stats?from=${from}&to=${to}&group=week${scope ? '&' + scope : ''}`, { auth: true })
+      .then(result => { if (live) setStats({ key: periodKey, data: result }); })
+      .catch(e => { if (live) setStats({ key: periodKey, error: e.message || 'Не удалось загрузить статистику' }); });
+    return () => { live = false; };
+  }, [from, to, scope, valid, periodKey, refresh]);
+  React.useEffect(() => {
+    let live = true;
+    window.fetchApiJson(`/api/ice/v1/admin/payment-claims${scope ? '?' + scope : ''}`, { auth: true })
+      .then(rows => { if (live) setPending({ scope, rows: Array.isArray(rows) ? rows : [] }); })
+      .catch(e => { if (live) setPending({ scope, error: e.message || 'Не удалось загрузить заявки' }); });
+    return () => { live = false; };
+  }, [scope, refresh]);
+
+  const confirm = async id => {
+    setBusy(id);
+    setActionError('');
+    try {
+      await window.fetchApiJson(`/api/ice/v1/admin/payment-claims/${id}/confirm${scope ? '?' + scope : ''}`, { method: 'POST', auth: true });
+      setPending(previous => previous?.scope === scope && previous.rows
+        ? { scope, rows: previous.rows.filter(row => row.id !== id) }
+        : previous);
+      setRefresh(n => n + 1);
+    } catch (e) {
+      setActionError(e.message || 'Не удалось подтвердить оплату');
+    } finally {
+      setBusy(null);
+    }
   };
+
   const buckets = data?.buckets || [];
-  const max = Math.max(1, ...buckets.map(b => Math.max(b.received_kop || 0, b.charged_kop || 0)));
-  return <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-    <h1 className="text-3xl font-bold text-ink">Статистика</h1><p className="mt-2 text-ink/60">Занятия и оплаты за выбранный период</p>
-    <div className="mt-6 flex flex-wrap items-end gap-3">
-      <label className="text-sm">С <input className="ml-2 rounded-xl border border-ink/15 p-2" type="date" value={from} onChange={e => setFrom(e.target.value)}/></label>
-      <label className="text-sm">По <input className="ml-2 rounded-xl border border-ink/15 p-2" type="date" value={to} onChange={e => setTo(e.target.value)}/></label>
-      {tutors.length > 0 && <label className="text-sm">Наставник <select className="ml-2 rounded-xl border border-ink/15 p-2" value={tutor} onChange={e => setTutor(e.target.value)}><option value="">Моя статистика</option>{tutors.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
+  const series = [
+    { key: key('received'), color: 'received', label: 'Получено' },
+    { key: key('charged'), color: 'charged', label: 'Начислено' },
+    { key: key('forecast'), color: 'forecast', label: 'Прогноз' },
+  ].filter(item => item.color !== 'forecast' || buckets.some(row => row[item.key]));
+  const metrics = data && [
+    ['Начислено', iceStatsAmount(data[key('charged')]), share ? `Всего начислено ${iceStatsAmount(data.charged_kop)}` : 'По занятиям за период'],
+    ['Прогноз', iceStatsAmount(data[key('forecast')]), 'По будущим занятиям'],
+    ['Проведено занятий', Number(data.completed_count || 0).toLocaleString('ru-RU'), `${data.cancelled_count ?? 0} отменено · ${data.no_show_count ?? 0} неявок`],
+  ];
+  const studentNames = new Map((data?.by_student || []).concat(data?.debtors || []).map(row => [String(row.student_id), row.display_name]));
+  const retry = () => {
+    setStats(null);
+    setPending(null);
+    setRefresh(n => n + 1);
+  };
+
+  return <section className="ice-workspace ice-statistics">
+    <header className="ice-heading">
+      <div><h1>Статистика</h1><p>Занятия и финансы</p></div>
+      <div className="ice-actions">
+        <label className="ice-field">Начало периода <input type="date" value={from} onChange={e => setFrom(e.target.value)} /></label>
+        <label className="ice-field">Конец периода <input type="date" value={to} onChange={e => setTo(e.target.value)} /></label>
+        {tutors.length > 0 && <label className="ice-field">Наставник <select value={tutor} disabled={busy !== null} onChange={e => {
+          setTutor(e.target.value);
+          setActionError('');
+        }}>
+          <option value="">Моя статистика</option>
+          {tutors.map(t => <option key={t.public_id || t.id} value={t.public_id || t.id}>{t.name || t.display_name || t.email}</option>)}
+        </select></label>}
+      </div>
+    </header>
+    {tutorError && <p className="ice-error" role="alert">{tutorError}</p>}
+    {!valid && <p className="ice-error" role="alert">Укажите начало и конец периода. Конец должен быть не раньше начала.</p>}
+    {current?.error && <div className="ice-error" role="alert">{current.error}<button className="ice-button" onClick={retry}>Повторить</button></div>}
+    <div className="ice-finance-layout">
+      <section className="ice-panel ice-finance-hero" aria-busy={!!valid && !current} aria-labelledby="ice-finance-title">
+        <div className="ice-finance-head">
+          <h2 id="ice-finance-title">{share ? 'Доля в оплатах' : 'Получено за период'}</h2>
+          {data && <>
+            <strong className="ice-hero-value">{iceStatsAmount(data[key('received')])}</strong>
+            <p className="ice-muted">{share ? `Всего оплат учеников ${iceStatsAmount(data.received_kop)}` : 'Оплаты и начисления по неделям'}</p>
+          </>}
+        </div>
+        {data && <IceFinanceChart key={periodKey} rows={buckets} series={series} />}
+        {!current && valid && <p className="ice-empty" role="status">Загружаем статистику…</p>}
+      </section>
+      <section className="ice-panel ice-claims" aria-labelledby="ice-claims-title">
+        <div className="ice-section-heading">
+          <div><h2 id="ice-claims-title">Заявки на оплату</h2><p className="ice-muted">Ожидают подтверждения</p></div>
+          {claims && <span className="ice-count ice-count-warm" aria-label={`Заявок: ${claims.length}`}>{claims.length}</span>}
+        </div>
+        {(actionError || claimsResult?.error) && <div className="ice-error" role="alert">
+          {actionError || claimsResult.error}
+          {claimsResult?.error && <button className="ice-button" onClick={retry}>Повторить</button>}
+        </div>}
+        {!claimsResult && <p className="ice-empty" role="status">Загружаем заявки…</p>}
+        {claims?.length === 0 && <p className="ice-empty">Новых заявок нет.</p>}
+        {claims?.map(row => {
+          const name = row.display_name || row.student?.display_name || row.student?.name || studentNames.get(String(row.student_id)) || `Ученик №${row.student_id}`;
+          return <div className="ice-finance-row" key={row.id}>
+            <div><strong>{name}</strong><span>{iceStatsAmount(row.amount_kop)}</span></div>
+            <button type="button" className="ice-button" disabled={busy !== null}
+              aria-label={`Подтвердить оплату: ${name}, ${iceStatsAmount(row.amount_kop)}`}
+              onClick={() => confirm(row.id)}>{busy === row.id ? 'Подтверждаем…' : 'Подтвердить'}</button>
+          </div>;
+        })}
+      </section>
     </div>
-    {error && <p role="alert" className="mt-5 text-red-700">{error}</p>}{loading && <p className="mt-6 text-ink/60">Загружаем статистику…</p>}
     {data && <>
-      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">{[['Получено',money(data.received_kop)],['Начислено',money(data.charged_kop)],['Прогноз',money(data.forecast_kop)],['Проведено занятий',data.completed_count]].map(([label,value]) => <div key={label} className="rounded-2xl border border-ink/10 bg-white p-5"><div className="text-sm text-ink/60">{label}</div><div className="mt-2 text-2xl font-bold">{value}</div></div>)}</div>
-      <section className="mt-6 rounded-2xl border border-ink/10 p-5"><h2 className="text-xl font-semibold">Оплаты и начисления</h2><p className="mt-1 text-sm text-ink/60">Синий — получено, серый — начислено</p><div className="mt-5 space-y-3">{buckets.map(b => <div key={b.period_start} className="grid grid-cols-[90px_1fr] items-center gap-3 text-xs"><span>{b.period_start}</span><div><div className="h-3 rounded bg-sky-500" style={{width:`${Math.max(0,b.received_kop || 0)/max*100}%`}} title={money(b.received_kop)}></div><div className="mt-1 h-3 rounded bg-slate-300" style={{width:`${Math.max(0,b.charged_kop || 0)/max*100}%`}} title={money(b.charged_kop)}></div><span className="text-ink/60">{money(b.received_kop)} / {money(b.charged_kop)}</span></div></div>)}</div></section>
-      <section className="mt-6 rounded-2xl border border-ink/10 p-5"><h2 className="text-xl font-semibold">Задолженность</h2>{data.debtors?.length ? data.debtors.map(d => <div key={d.student_id} className="mt-3 flex justify-between gap-4"><span>{d.display_name}</span><span>{money(-d.balance_kop)}</span></div>) : <p className="mt-3 text-ink/60">Задолженности нет</p>}</section>
-      <section className="mt-6 rounded-2xl border border-ink/10 p-5"><h2 className="text-xl font-semibold">Оплаты на подтверждении</h2>{claims.length ? claims.map(c => <div key={c.id} className="mt-3 flex flex-wrap items-center justify-between gap-3"><span>Ученик {c.student_id} · {money(c.amount_kop)}</span><button disabled={busy !== null} onClick={() => confirm(c.id)} className="rounded-xl bg-sky-600 px-4 py-2 font-semibold text-white disabled:opacity-50">{busy === c.id ? 'Подтверждаем…' : 'Подтвердить'}</button></div>) : <p className="mt-3 text-ink/60">Нет ожидающих оплат</p>}</section>
+      <div className="ice-metrics" aria-label="Итоги периода">
+        {metrics.map(([label, amount, hint]) => <section key={label} className="ice-panel ice-metric">
+          <h2>{label}</h2><strong>{amount}</strong><p className="ice-muted">{hint}</p>
+        </section>)}
+      </div>
+      <div className="ice-finance-layout">
+        <section className="ice-panel ice-finance-table" aria-labelledby="ice-students-title">
+          <div className="ice-section-heading"><div><h2 id="ice-students-title">По ученикам</h2><p className="ice-muted">{share ? 'Доля наставника за период' : 'Движение денег за период'}</p></div></div>
+          {data.by_student?.length ? <div className="ice-table-wrap"><table>
+            <thead><tr><th scope="col">Ученик</th><th scope="col">Начислено</th><th scope="col">Получено</th></tr></thead>
+            <tbody>{data.by_student.map(row => <tr key={row.student_id}>
+              <th scope="row">{row.display_name}</th><td>{iceStatsAmount(row[key('charged')])}</td><td>{iceStatsAmount(row[key('received')])}</td>
+            </tr>)}</tbody>
+          </table></div> : <p className="ice-empty">За этот период операций нет.</p>}
+        </section>
+        <section className="ice-panel ice-claims" aria-labelledby="ice-debt-title">
+          <div className="ice-section-heading"><div><h2 id="ice-debt-title">Задолженность</h2><p className="ice-muted">Текущий баланс учеников</p></div></div>
+          {data.debtors?.length ? data.debtors.map(row => <div className="ice-debt-row" key={row.student_id}>
+            <span>{row.display_name}</span><strong>{iceStatsAmount(-row.balance_kop)}</strong>
+          </div>) : <p className="ice-empty">Задолженности нет.</p>}
+        </section>
+      </div>
     </>}
-  </div>;
+  </section>;
 }
 window.IceStatisticsPage = IceStatisticsPage;

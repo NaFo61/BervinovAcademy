@@ -53,6 +53,7 @@ const copy = (from, to) => {
 copy("index.html", "index.html");
 copy("favicon.ico", "favicon.ico");
 copy("tailwind.css", "tailwind.css");
+copy("ice-workspace.css", "ice-workspace.css");
 copy("src", "src");
 copy("vendor", "vendor");
 copy("public", "public");

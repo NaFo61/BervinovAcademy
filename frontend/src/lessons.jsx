@@ -896,14 +896,36 @@ function StatCard({ title, value }) {
   );
 }
 
-function NativeDayWindows({ api, action, day, scope, busy, version }) {
+const ICE_LESSON_STATES = {
+  pending: 'Ожидает подтверждения',
+  confirmed: 'Запланировано',
+  completed: 'Проведено',
+  cancelled: 'Отменено',
+  no_show: 'Неявка',
+};
+const iceDateFormatter = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' });
+const iceFullDateFormatter = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+const iceMonthFormatter = new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric' });
+const iceTimeFormatter = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' });
+
+function iceShiftDate(date, offset) {
+  const shifted = new Date(date);
+  shifted.setDate(date.getDate() + offset);
+  return shifted;
+}
+
+function iceWeekStart(date) {
+  return iceShiftDate(date, -((date.getDay() + 6) % 7));
+}
+
+function NativeDayWindows({ api, action, day, busy, version }) {
   const [planner, setPlanner] = React.useState(null);
   const [windows, setWindows] = React.useState([]);
   const [error, setError] = React.useState('');
-  const date = new Date(day + 'T12:00:00');
-  date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
-  const monday = isoDay(date);
+  const [open, setOpen] = React.useState(false);
+  const monday = isoDay(iceWeekStart(new Date(day + 'T12:00:00')));
   React.useEffect(() => {
+    if (!open) return;
     let live = true;
     setPlanner(null);
     setError('');
@@ -911,26 +933,28 @@ function NativeDayWindows({ api, action, day, scope, busy, version }) {
       if (!live) return;
       setPlanner(next);
       setWindows(next.days.find(row => row.date === day)?.windows || []);
-    }).catch(e => { if (live) setError(e.message); });
+    }).catch(e => { if (live) setError(e.message || 'Не удалось загрузить окна'); });
     return () => { live = false; };
-  }, [day, monday, scope, version]);
+  }, [api, day, monday, open, version]);
   const change = (index, key, value) => setWindows(rows => rows.map((row, i) => i === index ? { ...row, [key]: value } : row));
-  return <details className="rounded-xl bg-white p-4">
-    <summary className="font-semibold">Окна для записи · {day}</summary>
-    {error && <p role="alert">{error}</p>}
-    {planner && <form className="space-y-2 mt-3" onSubmit={e => {
+  return <details className="ice-panel ice-fold" onToggle={e => setOpen(e.currentTarget.open)}>
+    <summary>Окна для записи</summary>
+    {error && <p role="alert" className="ice-error">{error}</p>}
+    {open && !planner && !error && <p className="ice-muted" role="status">Загружаем окна…</p>}
+    {planner && <form className="ice-stack" onSubmit={e => {
       e.preventDefault();
       action(`admin/day-windows/${day}`, { windows }, 'PUT');
     }}>
-      {windows.map((w, index) => <div key={index} className="flex flex-wrap gap-2">
+      {windows.length === 0 && <p className="ice-muted">На этот день свободные окна не заданы.</p>}
+      {windows.map((w, index) => <div key={index} className="ice-actions">
         <input aria-label="Начало окна" type="time" required value={w.start} onChange={e => change(index, 'start', e.target.value)} />
         <input aria-label="Конец окна" type="text" required pattern="(?:[01][0-9]|2[0-3]):[0-5][0-9]|24:00" value={w.end} onChange={e => change(index, 'end', e.target.value)} />
-        <button type="button" className="text-red-700" onClick={() => setWindows(rows => rows.filter((_, n) => n !== index))}>Убрать окно</button>
+        <button type="button" className="ice-button ice-danger" onClick={() => setWindows(rows => rows.filter((_, n) => n !== index))}>Убрать</button>
       </div>)}
-      <div className="flex flex-wrap gap-3">
-        <button type="button" disabled={windows.length >= 12} onClick={() => setWindows(rows => [...rows, { start: '16:00', end: '17:00' }])}>Добавить окно</button>
-        <button className="rounded-xl bg-slate-100 p-2" disabled={busy}>Сохранить окна</button>
-        {planner.status === 'draft' && <button type="button" disabled={busy} onClick={() => action(`admin/weeks/${monday}/publish`, { notify_students: true })}>Опубликовать неделю</button>}
+      <div className="ice-actions">
+        <button type="button" className="ice-button" disabled={windows.length >= 12} onClick={() => setWindows(rows => [...rows, { start: '16:00', end: '17:00' }])}>Добавить окно</button>
+        <button className="ice-button ice-primary" disabled={busy}>Сохранить</button>
+        {planner.status === 'draft' && <button className="ice-button" type="button" disabled={busy} onClick={() => action(`admin/weeks/${monday}/publish`, { notify_students: true })}>Опубликовать неделю</button>}
       </div>
     </form>}
   </details>;
@@ -945,124 +969,333 @@ function NativeSchedule({ tutorMode, isAdmin }) {
   const [tutor, setTutor] = React.useState('');
   const [tutors, setTutors] = React.useState([]);
   const [lessons, setLessons] = React.useState([]);
-  const [slots, setSlots] = React.useState({});
+  const [slotList, setSlotList] = React.useState(null);
   const [moving, setMoving] = React.useState(null);
   const [error, setError] = React.useState('');
+  const [loadError, setLoadError] = React.useState('');
+  const [studentError, setStudentError] = React.useState('');
+  const [loading, setLoading] = React.useState(true);
   const [students, setStudents] = React.useState([]);
   const [editor, setEditor] = React.useState(null);
   const [balance, setBalance] = React.useState(null);
   const [busy, setBusy] = React.useState(false);
   const [version, setVersion] = React.useState(0);
+  const editorForm = React.useRef(null);
+  const editorTrigger = React.useRef(null);
+  const selectedDayButton = React.useRef(null);
+  const focusSelectedDay = React.useRef(false);
+  const month = day.slice(0, 7);
   const scope = isAdmin && tutor ? `academy_tutor_id=${encodeURIComponent(tutor)}` : '';
-  const api = React.useCallback((path, opts = {}) => window.fetchApiJson(`/api/ice/v1/${path}${scope ? (path.includes('?') ? '&' : '?') + scope : ''}`, { ...opts, auth: true }), [scope]);
+  const api = React.useCallback((path, opts = {}) => window.fetchApiJson(
+    `/api/ice/v1/${path}${scope ? (path.includes('?') ? '&' : '?') + scope : ''}`, { ...opts, auth: true }
+  ), [scope]);
+
   React.useEffect(() => {
-    if (isAdmin) window.fetchApiJson('/api/ice/tutors/', { auth: true }).then(d => setTutors(d.results || d || [])).catch(e => setError(e.message));
-    if (!tutorMode) api('me').then(d => { setMe(d); const t = (d.student_of || []).find(x => x.status === 'active'); if (t) setTutor(String(t.tutor_id)); }).catch(e => setError(e.message));
-  }, []);
+    let live = true;
+    if (isAdmin) {
+      window.fetchApiJson('/api/ice/tutors/', { auth: true }).then(d => {
+        if (live) setTutors(d.results || []);
+      }).catch(e => { if (live) setError(e.message); });
+    }
+    if (!tutorMode) {
+      api('me').then(d => {
+        if (!live) return;
+        setMe(d);
+        const firstTutor = (d.student_of || []).find(x => x.status === 'active');
+        if (firstTutor) setTutor(String(firstTutor.tutor_id));
+      }).catch(e => { if (live) setError(e.message); });
+    }
+    return () => { live = false; };
+  }, [isAdmin, tutorMode]);
+
   React.useEffect(() => {
-    if (isAdmin && !tutor) return;
-    const date = new Date(day + 'T00:00:00');
-    const from = new Date(date.getFullYear(), date.getMonth(), -5);
-    const to = new Date(date.getFullYear(), date.getMonth() + 1, 13);
+    let live = true;
+    setLoadError('');
+    setLoading(true);
+    const first = new Date(month + '-01T00:00:00');
+    const from = iceWeekStart(first);
+    const to = iceShiftDate(from, 42);
     const range = `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
-    api(tutorMode ? `admin/lessons?${range}` : `lessons${tutor ? `?tutor_id=${tutor}` : ''}`).then(setLessons).catch(e => setError(e.message));
-    if (tutorMode) api('admin/students').then(setStudents).catch(e => setError(e.message));
-    if (!tutorMode && tutor) api(`balance?tutor_id=${tutor}`).then(setBalance).catch(e => setError(e.message));
-    if (!tutorMode && tutor) api(`me/tariffs?tutor_id=${tutor}`).then(d => { setTariffs(d); setTariff(v => d.some(x => String(x.id) === v) ? v : String(d[0]?.id || '')); }).catch(e => setError(e.message));
-  }, [day.slice(0, 7), tutor, tutorMode, version]);
+    api(tutorMode ? `admin/lessons?${range}` : `lessons${tutor ? `?tutor_id=${tutor}` : ''}`)
+      .then(rows => { if (live) setLessons(Array.isArray(rows) ? rows : []); })
+      .catch(e => { if (live) setLoadError(e.message || 'Не удалось загрузить занятия'); })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [api, month, tutor, tutorMode, version]);
+
   React.useEffect(() => {
-    if (!tutorMode && tariff && tutor) api(`slots?tariff_id=${tariff}&tutor_id=${tutor}&from=${day}&to=${day}`).then(setSlots).catch(e => setError(e.message));
-  }, [day, tariff, tutor, version]);
+    let live = true;
+    const fail = e => { if (live) setStudentError(e.message); };
+    setStudentError('');
+    if (tutorMode) {
+      api('admin/students').then(rows => { if (live) setStudents(rows); }).catch(fail);
+    } else if (tutor) {
+      api(`balance?tutor_id=${tutor}`).then(result => { if (live) setBalance(result); }).catch(fail);
+      api(`me/tariffs?tutor_id=${tutor}`).then(rows => {
+        if (!live) return;
+        setTariffs(rows);
+        setTariff(v => rows.some(x => String(x.id) === v) ? v : String(rows[0]?.id || ''));
+      }).catch(fail);
+    }
+    return () => { live = false; };
+  }, [api, tutor, tutorMode, version]);
+
+  const slotKey = `${tutor}:${tariff}:${day}:${version}`;
+  React.useEffect(() => {
+    if (tutorMode || !tariff || !tutor) return;
+    let live = true;
+    api(`slots?tariff_id=${tariff}&tutor_id=${tutor}&from=${day}&to=${day}`).then(rows => {
+      if (live) setSlotList({ key: slotKey, times: rows[day] || [] });
+    }).catch(e => {
+      if (live) setSlotList({ key: slotKey, error: e.message || 'Не удалось загрузить время для записи' });
+    });
+    return () => { live = false; };
+  }, [api, day, tariff, tutor, tutorMode, slotKey]);
+
   const action = async (path, body, method = 'POST') => {
     setBusy(true);
-    try { setError(''); await api(path, { method, body }); setMoving(null); setEditor(null); setVersion(v => v + 1); }
-    catch (e) { setError((e.message || 'Операция не выполнена') + ' Обновите расписание и попробуйте снова.'); setVersion(v => v + 1); }
-    finally { setBusy(false); }
+    setError('');
+    try {
+      await api(path, { method, body });
+      if (editor) editorTrigger.current?.focus();
+      setMoving(null);
+      setEditor(null);
+    } catch (e) {
+      setError(e.message || 'Операция не выполнена');
+    } finally {
+      setVersion(v => v + 1);
+      setBusy(false);
+    }
   };
-  React.useEffect(() => { const refresh = () => setVersion(v => v + 1); window.addEventListener('focus', refresh); return () => window.removeEventListener('focus', refresh); }, []);
-  const date = new Date(day + 'T00:00:00');
-  const first = new Date(date.getFullYear(), date.getMonth(), 1);
-  const start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
-  const days = Array.from({ length: 42 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return isoDay(d); });
-  const selected = (lessons || []).filter(x => {
-    const lessonDay = isoDay(new Date(x.starts_at));
-    return view === 'list' ? lessonDay.slice(0, 7) === day.slice(0, 7) : lessonDay === day;
-  });
-  const button = 'px-3 py-2 rounded-xl bg-slate-100 font-semibold text-sm disabled:opacity-50';
-  const field = 'rounded-xl border border-slate-200 bg-white p-2';
-  const studentName = id => students.find(s => s.id === id)?.display_name || 'Ученик';
+
+  React.useEffect(() => {
+    const refresh = () => setVersion(v => v + 1);
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, []);
+  React.useEffect(() => {
+    if (editor) editorForm.current?.querySelector('select, input')?.focus();
+  }, [editor]);
+  React.useLayoutEffect(() => {
+    if (!focusSelectedDay.current) return;
+    focusSelectedDay.current = false;
+    selectedDayButton.current?.focus();
+  }, [day]);
+
+  const date = new Date(day + 'T12:00:00');
+  const first = new Date(month + '-01T12:00:00');
+  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0, 12);
+  const week = iceWeekStart(date);
+  const start = view === 'week' ? week : iceWeekStart(first);
+  const dayCount = view === 'week' ? 7 : (Math.round((iceWeekStart(last) - start) / 86400000) + 7);
+  const days = Array.from({ length: dayCount }, (_, i) => iceShiftDate(start, i));
+  const today = localDay(0);
+  const activeTutors = (me?.student_of || []).filter(x => x.status === 'active');
+  const studentName = id => students.find(s => String(s.id) === String(id))?.display_name || 'Ученик';
+  const lessonName = lesson => tutorMode ? studentName(lesson.student_id) : 'Занятие';
+  const time = iso => iceTimeFormatter.format(new Date(iso));
+  const byDay = new Map();
+  for (const lesson of [...lessons].sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))) {
+    const key = isoDay(new Date(lesson.starts_at));
+    if (!byDay.has(key)) byDay.set(key, []);
+    byDay.get(key).push(lesson);
+  }
+  const visibleDays = view === 'list' ? [...byDay.keys()].filter(key => key.startsWith(month)) : [day];
+  const visibleCount = visibleDays.reduce((count, key) => count + (byDay.get(key)?.length || 0), 0);
+  const period = view === 'week'
+    ? `${iceDateFormatter.format(week)} – ${iceDateFormatter.format(iceShiftDate(week, 6))}`
+    : iceMonthFormatter.format(date).replace(/\sг\.$/, '');
+  const changeTutor = value => {
+    setTutor(value);
+    setLessons([]);
+    setStudents([]);
+    setTariffs([]);
+    setBalance(null);
+    setSlotList(null);
+    setTariff('');
+    setMoving(null);
+    setEditor(null);
+    setError('');
+    setLoadError('');
+    setLoading(true);
+  };
   const shift = delta => {
-    const next = new Date(date);
-    if (view === 'week') next.setDate(next.getDate() + 7 * delta);
-    else { next.setDate(1); next.setMonth(next.getMonth() + delta); }
-    setDay(isoDay(next));
+    if (view === 'week') setDay(isoDay(iceShiftDate(date, 7 * delta)));
+    else setDay(isoDay(new Date(date.getFullYear(), date.getMonth() + delta, 1, 12)));
+  };
+  const moveDayFocus = (event, value) => {
+    const offsets = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+    let target;
+    if (Object.hasOwn(offsets, event.key)) target = iceShiftDate(value, offsets[event.key]);
+    else if (event.key === 'Home') target = iceWeekStart(value);
+    else if (event.key === 'End') target = iceShiftDate(iceWeekStart(value), 6);
+    else return;
+    event.preventDefault();
+    const key = isoDay(target);
+    if (key === day) return;
+    focusSelectedDay.current = true;
+    setDay(key);
+  };
+  const openEditor = (item, event) => {
+    editorTrigger.current = event.currentTarget;
+    setEditor(item);
+  };
+  const closeEditor = () => {
+    editorTrigger.current?.focus();
+    setEditor(null);
   };
   const submitEditor = e => {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    const starts = new Date(data.get('starts_at'));
-    const body = { starts_at: starts.toISOString(), duration_min: Number(data.get('minutes')), price_kop: Math.round(Number(data.get('price')) * 100) };
+    const body = {
+      starts_at: new Date(data.get('starts_at')).toISOString(),
+      duration_min: Number(data.get('minutes')),
+      price_kop: Math.round(Number(data.get('price')) * 100),
+    };
     if (editor.id) action(`admin/lessons/${editor.id}`, body, 'PATCH');
     else action('admin/lessons', { ...body, student_id: Number(data.get('student')) });
   };
-  return <section className="p-5 space-y-4"><h2 className="text-2xl font-bold">Расписание</h2>
-    {error && <p role="alert" className="text-red-700">{error}</p>}
-    {isAdmin && <select value={tutor} onChange={e => { setTutor(e.target.value); setLessons([]); setSlots({}); setTariff(''); setMoving(null); setEditor(null); }}><option value="">Выберите ментора</option>{tutors.map(t => <option key={t.public_id || t.id} value={t.public_id || t.id}>{t.name || t.display_name || t.email}</option>)}</select>}
-    {!tutorMode && (me?.student_of || []).length > 1 && <select value={tutor} onChange={e => { setTutor(e.target.value); setLessons([]); setSlots({}); setTariff(''); setMoving(null); setEditor(null); }}>{me.student_of.filter(x => x.status === 'active').map(x => <option key={x.tutor_id} value={x.tutor_id}>{x.tutor_display_name}</option>)}</select>}
-    <div className="flex flex-wrap items-center gap-2">
-      <button className={button} aria-label="Предыдущий период" onClick={() => shift(-1)}>‹</button>
-      <span className="font-semibold capitalize">{date.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })}</span>
-      <button className={button} aria-label="Следующий период" onClick={() => shift(1)}>›</button>
-      {[['month','Месяц'],['week','Неделя'],['list','Список']].map(([v,l]) => <button key={v} onClick={() => setView(v)} className="p-2 rounded-lg ring-1 ring-black/10">{l}</button>)}<input type="date" value={day} onChange={e => e.target.value && setDay(e.target.value)} /></div>
-    {view !== 'list' && <div className="grid grid-cols-7 gap-1">{WEEKDAYS.map(x => <span key={x}>{x}</span>)}{(view === 'week' ? days.slice(Math.floor(days.indexOf(day) / 7) * 7, Math.floor(days.indexOf(day) / 7) * 7 + 7) : days).map(d => <button key={d} onClick={() => setDay(d)} className={`p-2 rounded-lg ${d === day ? 'bg-ink text-white' : 'bg-white ring-1 ring-black/10'}`}>{Number(d.slice(8))}{(lessons || []).some(x => isoDay(new Date(x.starts_at)) === d) ? ' •' : ''}</button>)}</div>}
-    {!tutorMode && <><select value={tariff} onChange={e => setTariff(e.target.value)}><option value="">Выберите тариф</option>{tariffs.map(t => <option key={t.id} value={t.id}>{t.label} · {t.duration_min} мин · {rub(t.price_kop)}</option>)}</select>{moving && <p>Выберите время для переноса <button onClick={() => setMoving(null)}>Отмена</button></p>}<div className="flex flex-wrap gap-2">{(slots[day] || []).map(s => <button key={s} className="p-2 rounded-lg bg-violet-100" disabled={busy} onClick={() => action(moving ? `lessons/${moving}/reschedule` : 'lessons', moving ? { starts_at: s } : { tutor_id: Number(tutor), tariff_id: Number(tariff), starts_at: s })}>{whenLabel(s)}</button>)}</div></>}
-    {tutorMode && (!isAdmin || tutor) && <div className="space-y-3">
-      <button className={button} onClick={() => setEditor({})}>Добавить занятие</button>
-      {editor && <form key={editor.id || 'new'} onSubmit={submitEditor} className="flex flex-wrap items-end gap-3 rounded-xl bg-white p-4">
-        {!editor.id && <label>Ученик <select className={field} name="student" required defaultValue=""><option value="">Выберите</option>{students.filter(x => x.status !== 'archived' && x.status !== 'blocked').map(x => <option key={x.id} value={x.id}>{x.display_name}</option>)}</select></label>}
-        <label>Начало <input className={field} name="starts_at" type="datetime-local" required defaultValue={editor.starts_at ? isoDay(new Date(editor.starts_at)) + 'T' + new Date(editor.starts_at).toTimeString().slice(0, 5) : day + 'T16:00'} /></label>
-        <label>Минут <input className={field} name="minutes" type="number" defaultValue={editor.duration_min || 60} min="15" max="480" required /></label>
-        <label>Цена (₽) <input className={field} name="price" type="number" defaultValue={(editor.price_kop || 0) / 100} min="0" step="0.01" required /></label>
-        <button className={button} disabled={busy}>Сохранить</button>
-        <button className={button} type="button" onClick={() => setEditor(null)}>Закрыть</button>
-      </form>}
-      <NativeDayWindows api={api} action={action} day={day} scope={scope} busy={busy} version={version} />
+  const commands = { confirm: 'Подтвердить', complete: 'Проведено', 'no-show': 'Неявка', cancel: 'Отменить' };
+  const slots = slotList?.key === slotKey ? slotList : null;
+
+  return <section className="ice-workspace ice-schedule">
+    <header className="ice-heading">
+      <div>
+        <h1>Расписание</h1>
+        <p>{tutorMode ? 'Занятия и запись учеников' : 'Занятия и свободное время наставника'}</p>
+      </div>
+      <div className="ice-actions">
+        {(isAdmin || activeTutors.length > 1) && <label className="ice-field">
+          {isAdmin ? 'Расписание наставника' : 'Наставник'}
+          <select value={tutor} disabled={busy} onChange={e => changeTutor(e.target.value)}>
+            {isAdmin && <option value="">Моё расписание</option>}
+            {isAdmin ? tutors.map(t => <option key={t.public_id || t.id} value={t.public_id || t.id}>{t.name || t.display_name || t.email}</option>) :
+              activeTutors.map(x => <option key={x.tutor_id} value={x.tutor_id}>{x.tutor_display_name}</option>)}
+          </select>
+        </label>}
+        {tutorMode && <button className="ice-button ice-primary" disabled={busy || !!loadError} onClick={e => openEditor({ day }, e)}>＋ Занятие</button>}
+      </div>
+    </header>
+    {(error || studentError || loadError) && <div className="ice-error" role="alert">
+      {loadError || error || studentError}
+      {loadError && <button className="ice-button" onClick={() => setVersion(v => v + 1)}>Повторить</button>}
     </div>}
-    {!tutorMode && balance && tutor && <details className="rounded-xl bg-white p-4">
-      <summary>Баланс · {rub(balance.balance_kop)}</summary>
-      {balance.payment_details && <p className="my-2 whitespace-pre-wrap">{balance.payment_details}</p>}
-      <form className="flex flex-wrap gap-2 mt-2" onSubmit={e => {
-        e.preventDefault();
-        const amount = new FormData(e.currentTarget).get('amount');
-        action(`payment-claims?tutor_id=${tutor}`, { amount_kop: Math.round(Number(amount) * 100) });
-      }}>
-        <input aria-label="Сумма в рублях" className={field} type="number" name="amount" min=".01" step=".01" required placeholder="Сумма, ₽" />
-        <button disabled={busy} className={button}>Сообщить об оплате</button>
-      </form>
-    </details>}
-    <h3 className="font-bold">{view === 'list' ? 'Занятия за месяц' : whenLabel(day + 'T12:00:00').split(',')[0]}</h3>
-    {selected.length === 0 && <p>Занятий нет.</p>}
-    {selected.map(x => {
-      const editable = x.status === 'pending' || x.status === 'confirmed';
-      const states = { pending: 'Ожидает подтверждения', confirmed: 'Запланировано', completed: 'Проведено', cancelled: 'Отменено', no_show: 'Неявка' };
-      const commands = { confirm: 'Подтвердить', complete: 'Отметить проведённым', 'no-show': 'Отметить неявку', cancel: 'Отменить' };
-      const options = x.status === 'pending' ? ['confirm', 'cancel'] : x.status === 'confirmed' ? ['complete', 'no-show', 'cancel'] : [];
-      return <article key={x.id} className="p-3 rounded-xl bg-white ring-1 ring-black/10">
-        <p className="font-semibold">{whenLabel(x.starts_at)}{tutorMode ? ' · ' + studentName(x.student_id) : ''}</p>
-        <p className="text-sm text-ink/60">{x.duration_min} мин · {states[x.status] || x.status} · {rub(x.price_kop)}</p>
-        {editable && <div className="flex flex-wrap gap-2 mt-2">
-          {tutorMode ? <>
-            <button className={button} disabled={busy} onClick={() => setEditor(x)}>Редактировать</button>
-            {options.map(command => <button key={command} className={button} disabled={busy} onClick={() => {
-              if (command !== 'cancel' || window.confirm('Отменить занятие?')) action(`admin/lessons/${x.id}/${command}`);
-            }}>{commands[command]}</button>)}
-          </> : <>
-            <button className={button} disabled={busy} onClick={() => { setMoving(x.id); if (x.tariff_id) setTariff(String(x.tariff_id)); }}>Перенести</button>
-            <button className={button} disabled={busy} onClick={() => { if (window.confirm('Отменить занятие?')) action(`lessons/${x.id}/cancel`); }}>Отменить</button>
-          </>}
+    {editor && <form ref={editorForm} className="ice-panel ice-editor" key={editor.id || 'new'} onSubmit={submitEditor}
+      onKeyDown={e => { if (e.key === 'Escape' && !busy) closeEditor(); }}>
+      <h2>{editor.id ? 'Редактировать занятие' : 'Новое занятие'}</h2>
+      <div className="ice-actions">
+        {!editor.id && <label className="ice-field">Ученик <select name="student" required defaultValue=""><option value="">Выберите</option>{students.filter(x => x.status !== 'archived' && x.status !== 'blocked').map(x => <option key={x.id} value={x.id}>{x.display_name}</option>)}</select></label>}
+        <label className="ice-field">Начало <input name="starts_at" type="datetime-local" required defaultValue={editor.starts_at ? isoDay(new Date(editor.starts_at)) + 'T' + new Date(editor.starts_at).toTimeString().slice(0, 5) : editor.day + 'T16:00'} /></label>
+        <label className="ice-field">Минут <input name="minutes" type="number" defaultValue={editor.duration_min || 60} min="15" max="480" required /></label>
+        <label className="ice-field">Цена (₽) <input name="price" type="number" defaultValue={(editor.price_kop || 0) / 100} min="0" step="0.01" required /></label>
+        <button className="ice-button ice-primary" disabled={busy}>Сохранить</button>
+        <button className="ice-button" type="button" disabled={busy} onClick={closeEditor}>Закрыть</button>
+      </div>
+    </form>}
+    <div className={view === 'list' ? 'ice-schedule-list' : 'ice-schedule-layout'}>
+      <section className="ice-panel ice-calendar" aria-labelledby="ice-calendar-period">
+        <header className="ice-calendar-toolbar">
+          <div className="ice-period-controls">
+            <h2 id="ice-calendar-period" aria-live="polite">{period}</h2>
+            <div className="ice-steppers">
+              <button className="ice-button" aria-label="Предыдущий период" onClick={() => shift(-1)}>‹</button>
+              <button className="ice-button" aria-label="Следующий период" onClick={() => shift(1)}>›</button>
+            </div>
+            <button className="ice-button" onClick={() => setDay(today)}>Сегодня</button>
+          </div>
+          <div className="ice-calendar-options">
+            <div className="ice-segments" role="group" aria-label="Вид расписания">
+              {[['month', 'Месяц'], ['week', 'Неделя'], ['list', 'Список']].map(([value, name]) =>
+                <button key={value} aria-pressed={view === value} onClick={() => setView(value)}>{name}</button>)}
+            </div>
+            <input aria-label="Перейти к дате" type="date" value={day} onChange={e => e.target.value && setDay(e.target.value)} />
+          </div>
+        </header>
+        {view !== 'list' && <div className="ice-month" data-view={view}>
+          {WEEKDAYS.map(x => <span className="ice-weekday" key={x}>{x}</span>)}
+          {days.map((value, i) => {
+            const key = isoDay(value);
+            const items = byDay.get(key) || [];
+            const label = `${iceFullDateFormatter.format(value)}. Занятий: ${items.length}`;
+            return <button key={key} className="ice-day" aria-label={label} aria-current={key === today ? 'date' : undefined}
+              aria-pressed={day === key} data-outside={key.slice(0, 7) !== month} data-weekend={i % 7 > 4}
+              ref={day === key ? selectedDayButton : null} tabIndex={day === key ? 0 : -1}
+              onClick={() => setDay(key)} onKeyDown={e => moveDayFocus(e, value)}>
+              <span className="ice-day-number">{value.getDate()}</span>
+              <span className="ice-day-events" aria-hidden="true">
+                {items.slice(0, 2).map(item => <span key={item.id} className="ice-event" data-state={item.status}
+                  title={`${time(item.starts_at)} · ${lessonName(item)}`}><strong>{time(item.starts_at)}</strong><span>{lessonName(item)}</span></span>)}
+                {items.length > 2 && <span className="ice-more">ещё {items.length - 2}</span>}
+              </span>
+              {items.length > 0 && <span className="ice-day-count" aria-hidden="true">{items.length}</span>}
+            </button>;
+          })}
         </div>}
-      </article>;
-    })}
+      </section>
+      <div className="ice-stack ice-agenda-column">
+        <section className="ice-panel ice-agenda" aria-labelledby="ice-agenda-title" aria-busy={loading}>
+          <div className="ice-agenda-heading">
+            <div className="ice-agenda-date">
+              {view !== 'list' && <span className="ice-date-tile" aria-hidden="true">{date.getDate()}</span>}
+              <div><h2 id="ice-agenda-title">{view === 'list' ? 'Занятия за месяц' : iceFullDateFormatter.format(date)}</h2>
+                {day === today && view !== 'list' && <p className="ice-muted">Сегодня</p>}
+              </div>
+            </div>
+            {!loading && !loadError && <span className="ice-count" aria-label={`Занятий: ${visibleCount}`}>{visibleCount}</span>}
+          </div>
+          {loading && visibleCount === 0 && <p className="ice-empty" role="status">Загружаем занятия…</p>}
+          {!loading && !loadError && visibleCount === 0 && <div className="ice-empty"><strong>Свободно</strong><p>{view === 'list' ? 'В этом месяце занятий нет.' : 'На этот день занятий нет.'}</p></div>}
+          {visibleDays.map(key => byDay.get(key)?.length ? <div className="ice-agenda-group" key={key}>
+            {view === 'list' && <h3>{iceFullDateFormatter.format(new Date(key + 'T12:00:00'))}</h3>}
+            {byDay.get(key).map(item => {
+              const editable = item.status === 'pending' || item.status === 'confirmed';
+              const options = item.status === 'pending' ? ['confirm', 'cancel'] : ['complete', 'no-show', 'cancel'];
+              return <article className="ice-agenda-entry" key={item.id} data-state={item.status}>
+                <div className="ice-agenda-meta"><time dateTime={item.starts_at}>{time(item.starts_at)}</time><span>{item.duration_min} мин</span></div>
+                <div className="ice-lesson-line"><strong>{lessonName(item)}</strong><span>{rub(item.price_kop)}</span></div>
+                <span className="ice-status" data-state={item.status}>{ICE_LESSON_STATES[item.status] || item.status}</span>
+                {editable && <div className="ice-actions ice-lesson-actions">{tutorMode ? <>
+                  <button className="ice-button" disabled={busy} onClick={e => openEditor(item, e)}>Редактировать</button>
+                  {options.map(command => <button key={command} className={`ice-button${command === 'cancel' ? ' ice-danger' : ''}`} disabled={busy} onClick={() => {
+                    if (command !== 'cancel' || window.confirm('Отменить занятие?')) action(`admin/lessons/${item.id}/${command}`);
+                  }}>{commands[command]}</button>)}
+                </> : <>
+                  <button className="ice-button" disabled={busy} onClick={() => { setMoving(item.id); if (item.tariff_id) setTariff(String(item.tariff_id)); }}>Перенести</button>
+                  <button className="ice-button ice-danger" disabled={busy} onClick={() => { if (window.confirm('Отменить занятие?')) action(`lessons/${item.id}/cancel`); }}>Отменить</button>
+                </>}</div>}
+              </article>;
+            })}
+          </div> : null)}
+        </section>
+        {tutorMode && !loadError && <NativeDayWindows key={`${scope}:${day}`} api={api} action={action} day={day} busy={busy} version={version} />}
+        {!tutorMode && tutor && <section className="ice-panel ice-subpanel ice-stack">
+          <h2>{moving ? 'Перенести занятие' : 'Запись на занятие'}</h2>
+          <label className="ice-field">Тариф<select value={tariff} onChange={e => setTariff(e.target.value)}><option value="">Выберите тариф</option>{tariffs.map(t => <option key={t.id} value={t.id}>{t.label} · {t.duration_min} мин · {rub(t.price_kop)}</option>)}</select></label>
+          {moving && <button className="ice-button" onClick={() => setMoving(null)}>Отменить перенос</button>}
+          {tariff && <div className="ice-stack">
+            <p className="ice-muted">{iceDateFormatter.format(date)}</p>
+            {slots?.error && <p className="ice-error" role="alert">{slots.error}</p>}
+            {!slots && <p className="ice-muted" role="status">Проверяем свободное время…</p>}
+            {slots?.times?.length === 0 && <p className="ice-muted">Свободного времени нет.</p>}
+            <div className="ice-actions">{slots?.times?.map(s => <button key={s} className="ice-button"
+              disabled={busy} onClick={() => action(moving ? `lessons/${moving}/reschedule` : 'lessons',
+                moving ? { starts_at: s } : { tutor_id: Number(tutor), tariff_id: Number(tariff), starts_at: s })}>{time(s)}</button>)}</div>
+          </div>}
+        </section>}
+        {!tutorMode && balance && tutor && <details className="ice-panel ice-fold">
+          <summary>Баланс · {rub(balance.balance_kop)}</summary>
+          {balance.payment_details && <p className="ice-payment-details">{balance.payment_details}</p>}
+          <form className="ice-actions" onSubmit={e => {
+            e.preventDefault();
+            const amount = new FormData(e.currentTarget).get('amount');
+            action(`payment-claims?tutor_id=${tutor}`, { amount_kop: Math.round(Number(amount) * 100) });
+          }}>
+            <input aria-label="Сумма в рублях" type="number" name="amount" min=".01" step=".01" required placeholder="Сумма, ₽" />
+            <button disabled={busy} className="ice-button ice-primary">Сообщить об оплате</button>
+          </form>
+        </details>}
+      </div>
+    </div>
   </section>;
 }
 
