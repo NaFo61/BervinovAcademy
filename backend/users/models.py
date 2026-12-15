@@ -93,6 +93,7 @@ class User(UUIDPublicIdMixin, AbstractBaseUser, PermissionsMixin):
             and not self.phone
             and not self.yandex_id
             and not self.vk_id
+            and not (self.role == "student" and self.telegram_id)
         ):
             raise ValidationError(
                 _("Необходимо указать email, телефон или соц. аккаунт")

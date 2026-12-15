@@ -76,7 +76,15 @@ class TelegramLinkView(APIView):
         TelegramLinkToken.objects.filter(
             user=request.user, used_at=None
         ).delete()
-        unlink_telegram(request.user)
+        user = request.user
+        if not (user.email or user.phone or user.yandex_id or user.vk_id):
+            return Response(
+                {
+                    "detail": "Добавьте другой способ входа в профиль перед отключением Telegram."
+                },
+                status=409,
+            )
+        unlink_telegram(user)
         return Response({"ok": True})
 
 

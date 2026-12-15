@@ -20,6 +20,7 @@ const ExamPage = window.ExamPage;
 const CallPage = window.CallPage;
 const ConferencesPage = window.ConferencesPage;
 const LessonsPage = window.LessonsPage;
+const IceStatisticsPage = window.IceStatisticsPage;
 const MessagesPage = window.MessagesPage;
 const ProPage = window.ProPage;
 const CertificatePage = window.CertificatePage;
@@ -53,6 +54,7 @@ function App() {
     [Routes.CALL]: CallPage,
     [Routes.CONFERENCES]: ConferencesPage,
     [Routes.LESSONS]: LessonsPage,
+    [Routes.ICE_STATISTICS]: IceStatisticsPage,
     [Routes.MESSAGES]: MessagesPage,
     [Routes.PRO]: ProPage,
     [Routes.CERTIFICATE]: CertificatePage,

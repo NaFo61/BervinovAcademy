@@ -27,6 +27,7 @@ from notify.models import IceChallenge, IceIdentity, TelegramLinkToken
 from notify.telegram_link import apply_telegram_link
 from progress.stats import get_user_progress_stats
 from tutoring.ice.accounts import Conflict, provision
+from tutoring.ice.entry import activate, launch
 from tutoring.services import TutoringError
 
 User = get_user_model()
@@ -279,6 +280,13 @@ def internal(request):
     try:
         if data["action"] == "link":
             return JsonResponse(challenge(data, tg))
+        if data["action"] == "activate":
+            identity = activate(tg)
+            return JsonResponse(
+                {"role": identity.user.role if identity else None}
+            )
+        if data["action"] == "launch":
+            return JsonResponse(launch(tg))
         actor = User.objects.filter(
             telegram_id=tg, is_active=True, iceidentity__telegram_id=tg
         ).first()

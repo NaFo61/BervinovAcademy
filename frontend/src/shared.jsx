@@ -25,6 +25,7 @@ const Routes = {
   PLAYGROUND: 'playground',
   WHITEBOARD: 'whiteboard',
   LESSONS: 'lessons',
+  ICE_STATISTICS: 'ice-statistics',
 };
 
 const KNOWN_ROUTES = new Set(Object.values(Routes));
@@ -3255,15 +3256,15 @@ function UserMenu({
     { id: 'pro', label: 'Тариф Про', icon: I.Star, action: () => go(Routes.PRO), active: route === Routes.PRO },
     ...(showLessons ? [{
       id: 'lessons',
-      label: 'Занятия',
+      label: 'Расписание',
       icon: I.Calendar,
       action: () => {
         setOpen(false);
-        if (isMentor) navigate(Routes.MENTOR, { tab: 'lessons' });
-        else navigate(Routes.LESSONS);
+        navigate(Routes.LESSONS);
       },
       active: route === Routes.LESSONS,
     }] : []),
+    ...(isMentor || isAdmin ? [{ id: 'ice-statistics', label: 'Статистика', icon: I.Book, action: () => go(Routes.ICE_STATISTICS), active: route === Routes.ICE_STATISTICS }] : []),
     { id: 'conferences', label: 'Созвоны', icon: I.Video, action: () => go(Routes.CONFERENCES), active: route === Routes.CONFERENCES },
     ...(isMentor ? [{ id: 'mentor', label: 'Ментор', icon: I.Brain, action: () => go(Routes.MENTOR), active: route === Routes.MENTOR }] : []),
     ...(isAdmin ? [{ id: 'school', label: 'Школа', icon: I.Book, href: '/admin/' }] : []),
@@ -3662,16 +3663,17 @@ function TopNav({ route, navigate }) {
                 {(isMentor || lessonsEnabled) && (
                   <button
                     type="button"
-                    onClick={() => (isMentor ? navigate(Routes.MENTOR, { tab: 'lessons' }) : go(Routes.LESSONS))}
+                    onClick={() => go(Routes.LESSONS)}
                     className={`h-11 rounded-xl text-sm font-semibold transition-colors ${
                       route === Routes.LESSONS
                         ? 'bg-sky-50 text-sky-800 ring-1 ring-sky-200'
                         : 'bg-ink/[0.03] text-ink/75 hover:bg-ink/[0.06]'
                     }`}
                   >
-                    Занятия
+                    Расписание
                   </button>
                 )}
+                {(isMentor || isAdmin) && <button type="button" onClick={() => go(Routes.ICE_STATISTICS)} className="h-11 rounded-xl bg-ink/[0.03] text-sm font-semibold text-ink/75">Статистика</button>}
                 {isAdmin && (
                   <a href="/admin/" className="h-11 rounded-xl text-sm font-semibold bg-ink/[0.03] text-ink/75 flex items-center justify-center">
                     Школа

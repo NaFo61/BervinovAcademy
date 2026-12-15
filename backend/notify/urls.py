@@ -8,12 +8,14 @@ from notify.views import (
     WebPushVapidView,
 )
 from tutoring.ice.bridge import ConfirmView, internal
-from tutoring.ice.web import IceProxy, SessionView, assets
+from tutoring.ice.entry import ExchangeView, entry_page
+from tutoring.ice.web import IceProxy, SessionView, TutorsView
 
 urlpatterns = [
+    path("ice/entry/", entry_page),
+    path("ice/entry/exchange/", ExchangeView.as_view()),
+    path("ice/tutors/", TutorsView.as_view()),
     path("ice/session/", SessionView.as_view()),
-    path("ice/app/", assets, {"path": ""}),
-    path("ice/app/<path:path>", assets),
     path("ice/v1/<path:path>", IceProxy.as_view()),
     path("ice/internal/", internal),
     path("telegram/confirm/", ConfirmView.as_view()),

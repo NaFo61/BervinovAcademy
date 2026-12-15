@@ -93,3 +93,9 @@ class IceAssignmentEvent(models.Model):
     previous_uuid = models.UUIDField(null=True)
     mentor_uuid = models.UUIDField(null=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class IceLaunch(models.Model):
+    identity = models.OneToOneField(IceIdentity, on_delete=models.CASCADE)
+    digest = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField()
