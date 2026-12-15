@@ -66,3 +66,30 @@ class TelegramLinkToken(UUIDPublicIdMixin, models.Model):
 
     def __str__(self) -> str:
         return f"tg-link:{self.user_id}"
+
+
+class IceIdentity(models.Model):
+    """Stable binding retained on disconnect to prevent reassignment of history."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT
+    )
+    telegram_id = models.BigIntegerField(unique=True)
+    ice_user_id = models.PositiveBigIntegerField(unique=True)
+
+
+class IceChallenge(models.Model):
+    link = models.OneToOneField(TelegramLinkToken, on_delete=models.CASCADE)
+    telegram_id = models.BigIntegerField()
+    username = models.CharField(max_length=64, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+
+
+class IceAssignmentEvent(models.Model):
+    student = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT
+    )
+    actor_uuid = models.UUIDField()
+    previous_uuid = models.UUIDField(null=True)
+    mentor_uuid = models.UUIDField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)

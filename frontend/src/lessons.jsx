@@ -622,7 +622,7 @@ function MentorLessonsPanel({ isAdmin, mentors }) {
           )}
           <div className="mt-3 flex flex-wrap gap-2">
             {!ice.telegram_linked && (
-              <a href="#/profile/edit" className="h-9 px-3 rounded-lg text-sm font-semibold bg-white ring-1 ring-black/10 inline-flex items-center">Привязать Telegram</a>
+              <a href="/profile-edit" className="h-9 px-3 rounded-lg text-sm font-semibold bg-white ring-1 ring-black/10 inline-flex items-center">Привязать Telegram</a>
             )}
             {ice.bot_url && (
               <a href={ice.bot_url} target="_blank" rel="noreferrer" className="h-9 px-3 rounded-lg text-sm font-semibold bg-white ring-1 ring-black/10 inline-flex items-center">
@@ -634,32 +634,7 @@ function MentorLessonsPanel({ isAdmin, mentors }) {
                 {ice.telegram_linked ? 'Привязать кабинет' : 'Привязать по Telegram / обновить'}
               </button>
             )}
-            {isAdmin && ice.ice_enabled && !ice.ice_linked && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  setError('');
-                  try {
-                    const data = await window.fetchApiJson('/api/tutoring/ice/link/', {
-                      method: 'POST',
-                      auth: true,
-                      body: { ice_tutor_id: 3 },
-                    });
-                    setIce(data.status || data);
-                    setHint('Привязан кабинет Мирона (ICE tutor 3).');
-                  } catch (err) {
-                    setError(err.message || 'Не удалось привязать tutor 3');
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-                className="h-9 px-3 rounded-lg text-sm font-semibold bg-white ring-1 ring-black/10"
-              >
-                Админ: tutor #3
-              </button>
-            )}
+
           </div>
         </div>
       )}
@@ -921,5 +896,29 @@ function StatCard({ title, value }) {
   );
 }
 
-window.LessonsPage = LessonsPage;
-window.MentorLessonsPanel = MentorLessonsPanel;
+function UnifiedLessons({ children }) {
+  const [session, setSession] = React.useState(null);
+  const [error, setError] = React.useState('');
+  React.useEffect(() => {
+    let live = true;
+    window.apiJson('/api/ice/session/', { auth: true })
+      .then(data => { if (live) setSession(data); })
+      .catch(e => { if (live) setError(e.message || 'Расписание временно недоступно'); });
+    return () => { live = false; };
+  }, []);
+  if (error) return <p role="alert">{error}</p>;
+  if (!session) return <p className="p-5">Загружаем расписание…</p>;
+  if (!session.enabled) return children;
+  if (!session.linked) return (
+    <section className="p-6 rounded-2xl bg-white space-y-4">
+      <h2 className="font-bold text-xl">Занятия в Pivovarov ICE</h2>
+      <p>Привяжите Telegram в профиле. Расписание и оплаты будут общими на сайте и в боте.</p>
+      <a href="/profile-edit" className="inline-flex p-3 rounded-xl btn-grad text-white">Привязать Telegram</a>
+    </section>
+  );
+  return <iframe title="Pivovarov ICE · занятия и оплаты" src="/api/ice/app/"
+    className="w-full rounded-2xl border-0" style={{height: '85dvh', minHeight: 540, background: '#0a0a0a'}} />;
+}
+
+window.LessonsPage = props => <UnifiedLessons><LessonsPage {...props} /></UnifiedLessons>;
+window.MentorLessonsPanel = props => <UnifiedLessons><MentorLessonsPanel {...props} /></UnifiedLessons>;

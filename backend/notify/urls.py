@@ -7,8 +7,16 @@ from notify.views import (
     WebPushSubscribeView,
     WebPushVapidView,
 )
+from tutoring.ice.bridge import ConfirmView, internal
+from tutoring.ice.web import IceProxy, SessionView, assets
 
 urlpatterns = [
+    path("ice/session/", SessionView.as_view()),
+    path("ice/app/", assets, {"path": ""}),
+    path("ice/app/<path:path>", assets),
+    path("ice/v1/<path:path>", IceProxy.as_view()),
+    path("ice/internal/", internal),
+    path("telegram/confirm/", ConfirmView.as_view()),
     path(
         "telegram/status/",
         TelegramStatusView.as_view(),

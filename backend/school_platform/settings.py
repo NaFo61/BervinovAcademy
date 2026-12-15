@@ -507,3 +507,12 @@ try:
     from school_platform.local_settings import *  # noqa: F403, F401
 except ImportError:
     pass
+
+# Enable only after the ICE service is ready to receive Academy requests.
+ICE_UNIFIED = config("ICE_UNIFIED", default=False, cast=bool)
+if ICE_UNIFIED:
+    TELEGRAM_BOT_TOKEN = config("ICE_BOT_TOKEN").strip()
+    TELEGRAM_BOT_USERNAME = ICE_BOT_USERNAME
+    TELEGRAM_WEBHOOK_SECRET = ""
+    if not TELEGRAM_BOT_TOKEN:
+        raise ValueError("ICE_BOT_TOKEN is required")

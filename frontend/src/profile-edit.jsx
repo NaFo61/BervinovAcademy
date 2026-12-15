@@ -590,13 +590,29 @@ function AccountConnectPanel({ user, onUser }) {
     }
   };
 
+  const [challenge, setChallenge] = React.useState(null);
+  const [code, setCode] = React.useState('');
+  const confirmIce = async (event) => {
+    event.preventDefault();
+    setBusy(true); setErr('');
+    try {
+      await window.apiJson('/api/telegram/confirm/', { method: 'POST', auth: true, body: { code } });
+      setChallenge(null); setCode(''); setHint('Кабинет Pivovarov ICE подключён.');
+      await refreshMe();
+    } catch (e) {
+      setErr(e.message || 'Проверь код из бота');
+    } finally { setBusy(false); }
+  };
+
   const linkTelegram = async () => {
     setBusy(true); setErr(''); setHint('');
     try {
       const data = await window.apiJson('/api/telegram/link/', { method: 'POST', auth: true });
       if (data.start_url) {
         window.open(data.start_url, '_blank', 'noopener');
-        setHint('В Telegram нажми Start. Потом обнови статус здесь.');
+        setCode('');
+        setChallenge(data.confirm ? data.start_url : null);
+        setHint(data.confirm ? 'Нажми Start в Pivovarov ICE и введи код из сообщения. Он действует 5 минут.' : 'В Telegram нажми Start. Потом обнови статус здесь.');
         return;
       }
       setErr('Бот ещё не настроен. Напиши администратору.');
@@ -653,7 +669,7 @@ function AccountConnectPanel({ user, onUser }) {
         <div className="min-w-0 flex-1">
           <div className="font-bold text-ink">Telegram</div>
           <p className="text-sm text-ink/60 mt-0.5">
-            Привяжи бота — потом сюда будут приходить уведомления школы.
+            Привяжи Telegram для доступа к занятиям и уведомлениям школы.
           </p>
           {telegram.linked ? (
             <p className="text-sm text-emerald-700 mt-2 font-medium">Привязан {tgName}</p>
@@ -664,6 +680,15 @@ function AccountConnectPanel({ user, onUser }) {
         {err && <p className="text-sm text-red-600">{err}</p>}
         {hint && <p className="text-sm text-ink/70">{hint}</p>}
         <div className="flex flex-wrap gap-2">
+          {challenge && !telegram.linked && (
+            <form onSubmit={confirmIce} className="flex flex-wrap gap-2 items-center w-full">
+              <a href={challenge} target="_blank" rel="noopener noreferrer" className="text-sm underline">Открыть Pivovarov ICE</a>
+              <input aria-label="Код из Telegram" placeholder="6 цифр" inputMode="numeric" autoComplete="one-time-code"
+                required pattern="[0-9]{6}" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/[^0-9]/g, ''))}
+                className="w-28 rounded-xl p-2 bg-white ring-1 ring-black/10" />
+              <button type="submit" disabled={busy || code.length !== 6} className="rounded-xl p-2 btn-grad text-white disabled:opacity-50">Подтвердить</button>
+            </form>
+          )}
           {telegram.linked ? (
             <button type="button" disabled={busy} onClick={() => setConfirmTelegram(true)}
               className="h-10 px-4 rounded-xl text-sm font-semibold text-rose-600 ring-1 ring-rose-200 hover:bg-rose-50 disabled:opacity-50">
@@ -672,7 +697,7 @@ function AccountConnectPanel({ user, onUser }) {
           ) : (
             <button type="button" disabled={busy} onClick={linkTelegram}
               className="h-10 px-4 rounded-xl btn-grad text-white text-sm font-semibold disabled:opacity-50">
-              Привязать Telegram
+              {challenge ? 'Новый код' : 'Привязать Telegram'}
             </button>
           )}
           <button type="button" onClick={refreshMe}

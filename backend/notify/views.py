@@ -51,16 +51,31 @@ class TelegramLinkView(APIView):
 
     def post(self, request):
         link = issue_link_token(request.user)
+        if settings.ICE_UNIFIED:
+            from datetime import timedelta
+
+            from django.utils import timezone
+
+            link.expires_at = timezone.now() + timedelta(minutes=5)
+            link.save(update_fields=["expires_at"])
         return Response(
             {
                 "token": link.token,
                 "expires_at": link.expires_at,
-                "start_url": start_url(link.token),
+                "start_url": start_url(
+                    ("ba_" if settings.ICE_UNIFIED else "") + link.token
+                ),
+                "confirm": settings.ICE_UNIFIED,
                 "bot_configured": is_configured(),
             }
         )
 
     def delete(self, request):
+        from notify.models import TelegramLinkToken
+
+        TelegramLinkToken.objects.filter(
+            user=request.user, used_at=None
+        ).delete()
         unlink_telegram(request.user)
         return Response({"ok": True})
 

@@ -26,6 +26,10 @@ def _reminder_text(lesson: TutoringLesson, offset_minutes: int) -> str:
 
 @shared_task(name="tutoring.send_lesson_reminders")
 def send_lesson_reminders() -> dict:
+    from django.conf import settings
+
+    if settings.ICE_UNIFIED:
+        return {"sent": 0, "skipped": 0}
     from notify.telegram_api import send_message
 
     now = timezone.now()

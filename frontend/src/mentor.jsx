@@ -266,7 +266,26 @@ function MentorPage({ navigate, hashParams }) {
     }
   };
 
-  const claimStudent = async (studentPublicId) => {
+  const assignment = (person) => {
+    const id = person.user_public_id;
+    const previous = person.assigned_mentor?.public_id || null;
+    if (isAdmin) return (
+      <select aria-label="Наставник ученика" disabled={assignBusy === id} value={previous || ''}
+        className="max-w-full rounded-lg border border-black/10 bg-white p-2 text-sm"
+        onChange={e => claimStudent(id, e.target.value || null, previous)}>
+        <option value="">Без ментора</option>
+        {assignableMentors.map(m => <option key={m.public_id} value={m.public_id}>{mentorPersonName(m)}</option>)}
+      </select>
+    );
+    if (previous && previous !== myPublicId) return mentorPersonName(person.assigned_mentor);
+    return <button type="button" disabled={assignBusy === id}
+      className="px-3 py-2 rounded-lg text-sm font-semibold bg-violet-50 text-violet-700 disabled:opacity-40"
+      onClick={() => claimStudent(id, previous ? null : myPublicId, previous)}>
+      {previous ? 'Снять с себя' : 'Взять к себе'}
+    </button>;
+  };
+
+  const claimStudent = async (studentPublicId, mentorId, previous) => {
     if (!myPublicId) return;
     setAssignBusy(studentPublicId);
     setError('');
@@ -276,7 +295,7 @@ function MentorPage({ navigate, hashParams }) {
         {
           method: 'POST',
           auth: true,
-          body: { mentor_public_id: myPublicId },
+          body: { mentor_public_id: mentorId, previous },
         },
       );
       if (selectedCourse) {
@@ -806,25 +825,7 @@ function MentorPage({ navigate, hashParams }) {
                       </span>
                     </td>
                     <td className="p-4">
-                      {person.is_assigned_to_me ? (
-                        <span className="text-xs font-semibold text-violet-700">Вы ведёте</span>
-                      ) : (
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-xs text-ink/55">
-                            {person.assigned_mentor
-                              ? `${mentorPersonName(person.assigned_mentor)}${person.assigned_mentor.role === 'admin' ? ' · админ' : ''}`
-                              : 'Не назначен'}
-                          </span>
-                          <button
-                            type="button"
-                            disabled={assignBusy === person.user_public_id}
-                            onClick={() => claimStudent(person.user_public_id)}
-                            className="text-xs font-semibold px-2 py-1 rounded-md bg-violet-50 text-violet-700 disabled:opacity-40"
-                          >
-                            Взять к себе
-                          </button>
-                        </div>
-                      )}
+                      {assignment(person)}
                     </td>
                     <td className="p-4">
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -886,25 +887,7 @@ function MentorPage({ navigate, hashParams }) {
                     </td>
                     <td className="p-4 text-ink/60">{s.email || s.phone || '—'}</td>
                     <td className="p-4 min-w-[180px]">
-                      {s.assigned_mentor?.public_id === myPublicId ? (
-                        <span className="text-xs font-semibold text-violet-700">Вы ведёте</span>
-                      ) : (
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-xs text-ink/55">
-                            {s.assigned_mentor
-                              ? `${mentorPersonName(s.assigned_mentor)}${s.assigned_mentor.role === 'admin' ? ' · админ' : ''}`
-                              : 'Не назначен'}
-                          </span>
-                          <button
-                            type="button"
-                            disabled={assignBusy === s.user_public_id}
-                            onClick={() => claimStudent(s.user_public_id)}
-                            className="text-xs font-semibold px-2 py-1 rounded-md bg-violet-50 text-violet-700 disabled:opacity-40"
-                          >
-                            Взять к себе
-                          </button>
-                        </div>
-                      )}
+                      {assignment(s)}
                     </td>
                     <td className="p-4">
                       <div className="flex items-center gap-2">

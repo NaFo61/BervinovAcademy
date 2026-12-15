@@ -69,14 +69,33 @@ def list_assignable_mentors():
 
 
 @transaction.atomic
-def assign_mentor_to_student(*, student, mentor, actor) -> Student:
+def assign_mentor_to_student(
+    *, student, mentor, actor, expected=...
+) -> Student:
     if getattr(actor, "role", None) not in ("mentor", "admin"):
         raise PermissionDenied("Назначать ментора могут ментор или админ.")
     if getattr(student, "role", None) != "student":
         raise ValidationError({"detail": "Пользователь не студент."})
 
+    from django.conf import settings
+
+    from notify.models import IceAssignmentEvent
+    from tutoring.ice.accounts import Conflict, sync_card
+    from tutoring.ice.db import ice_cursor
+
+    student = User.objects.select_for_update().get(pk=student.pk)
+    profile = ensure_student_profile(student)
+    previous = profile.assigned_mentor
+    if expected is not ... and expected != (
+        str(previous.public_id) if previous else None
+    ):
+        raise Conflict("Назначение изменилось. Обновите список.")
+    if actor.role != "admin" and previous and previous.pk != actor.pk:
+        raise PermissionDenied(
+            "Переназначить чужого ученика может только администратор."
+        )
     if mentor is None:
-        if getattr(actor, "role", None) != "admin":
+        if actor.role != "admin" and previous != actor:
             raise ValidationError(
                 {"mentor_public_id": "Можно взять ученика только к себе."}
             )
@@ -89,7 +108,22 @@ def assign_mentor_to_student(*, student, mentor, actor) -> Student:
             {"mentor_public_id": "Можно взять ученика только к себе."}
         )
 
-    profile = ensure_student_profile(student)
+    if previous == mentor:
+        return profile
+    if settings.ICE_UNIFIED:
+        from tutoring.services import TutoringError
+
+        try:
+            with ice_cursor() as cur:
+                sync_card(cur, student, previous, mentor)
+        except TutoringError as exc:
+            raise Conflict(exc.detail) from exc
+        IceAssignmentEvent.objects.create(
+            student=student,
+            actor_uuid=actor.public_id,
+            previous_uuid=previous.public_id if previous else None,
+            mentor_uuid=mentor.public_id if mentor else None,
+        )
     profile.assigned_mentor = mentor
     profile.save(update_fields=["assigned_mentor"])
     return profile

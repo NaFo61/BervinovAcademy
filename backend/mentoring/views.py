@@ -205,7 +205,10 @@ class AssignStudentMentorView(APIView):
                 )
 
         profile = assign_mentor_to_student(
-            student=student, mentor=mentor, actor=request.user
+            student=student,
+            mentor=mentor,
+            actor=request.user,
+            expected=request.data.get("previous", ...),
         )
         resolved, source = resolve_student_mentor(student)
         return Response(

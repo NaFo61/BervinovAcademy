@@ -1,3 +1,4 @@
+from django.conf import settings
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -45,6 +46,17 @@ def _guard(exc: TutoringError) -> Response:
 
 
 class TutoringView(APIView):
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if settings.ICE_UNIFIED and request.method not in (
+            "GET",
+            "OPTIONS",
+            "HEAD",
+        ):
+            from rest_framework.exceptions import PermissionDenied
+
+            raise PermissionDenied("Откройте общий кабинет Pivovarov ICE.")
+
     authentication_classes = [
         JWTAuthentication,
         TelegramInitDataAuthentication,
