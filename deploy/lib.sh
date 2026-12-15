@@ -422,6 +422,11 @@ BEGIN
   );
   EXECUTE format('ALTER ROLE academy_ice SET search_path = %I, public', sch);
 
+  EXECUTE format('GRANT INSERT (tg_id,first_name,last_name,username,role,allows_write_to_pm), UPDATE (allows_write_to_pm) ON %I.users TO academy_ice', sch);
+  EXECUTE format('GRANT INSERT (user_id,display_name,first_name,last_name,status), UPDATE (status) ON %I.tutors TO academy_ice', sch);
+  EXECUTE format('GRANT INSERT (user_id,tutor_id,display_name,status), UPDATE (status) ON %I.students TO academy_ice', sch);
+  EXECUTE format('GRANT INSERT (student_id,label,duration_min,price_kop,is_active) ON %I.student_tariffs TO academy_ice', sch);
+
   FOREACH rel IN ARRAY ARRAY['payment_claims', 'ledger_entries']
   LOOP
     IF to_regclass(format('%I.%I', sch, rel)) IS NOT NULL THEN
