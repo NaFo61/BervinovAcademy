@@ -198,6 +198,37 @@ class TestConferenceApi:
         assert len(mentor_list.data) >= 1
         assert len(student_list.data) >= 1
 
+    def test_default_call_contacts(self, mentor_client, student_user):
+        miron = User.objects.create_user(
+            email="miron-conf@academy.com",
+            phone="+79001110003",
+            first_name="Мирон",
+            last_name="Бервинов",
+            role="admin",
+        )
+        User.objects.create_user(
+            email="inactive-conf@academy.com",
+            phone="+79001110004",
+            role="mentor",
+            is_active=False,
+        )
+
+        url = "/api/communication/users/search/"
+        contacts = mentor_client.get(url)
+        assert contacts.status_code == status.HTTP_200_OK
+        assert [row["public_id"] for row in contacts.data] == [
+            str(miron.public_id)
+        ]
+
+        full_name = mentor_client.get(url, {"q": "Мирон Бервинов"})
+        assert full_name.status_code == status.HTTP_200_OK
+        assert full_name.data == contacts.data
+
+        student = mentor_client.get(url, {"q": student_user.email})
+        assert [row["public_id"] for row in student.data] == [
+            str(student_user.public_id)
+        ]
+
     def test_user_search_requires_mentor(self, student_client):
         resp = student_client.get("/api/communication/users/search/?q=student")
         assert resp.status_code == status.HTTP_403_FORBIDDEN

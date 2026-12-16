@@ -40,33 +40,31 @@ function participantName(p) {
 
 function StartCallPanel({ navigate, onCreated }) {
   const [query, setQuery] = React.useState('');
-  const [results, setResults] = React.useState([]);
-  const [searching, setSearching] = React.useState(false);
+  const [lookup, setLookup] = React.useState(null);
   const [creating, setCreating] = React.useState(false);
   const [error, setError] = React.useState('');
 
+  const term = query.trim();
+  const canSearch = term.length !== 1;
+  const currentLookup = lookup?.term === term ? lookup : null;
+  const results = currentLookup?.results || [];
+
   React.useEffect(() => {
-    if (query.trim().length < 2) {
-      setResults([]);
-      return undefined;
-    }
+    if (!canSearch) return undefined;
     let cancelled = false;
     const t = setTimeout(async () => {
-      setSearching(true);
       try {
-        const data = await window.fetchApiJson(
-          `/api/communication/users/search/?q=${encodeURIComponent(query.trim())}`,
+        const results = await window.fetchApiJson(
+          `/api/communication/users/search/?q=${encodeURIComponent(term)}`,
           { auth: true },
         );
-        if (!cancelled) setResults(data || []);
+        if (!cancelled) setLookup({ term, results });
       } catch (_) {
-        if (!cancelled) setResults([]);
-      } finally {
-        if (!cancelled) setSearching(false);
+        if (!cancelled) setLookup({ term, error: 'Не удалось загрузить список собеседников.' });
       }
-    }, 300);
+    }, term ? 300 : 0);
     return () => { cancelled = true; clearTimeout(t); };
-  }, [query]);
+  }, [term, canSearch]);
 
   const startWith = async (publicId) => {
     setCreating(true);
@@ -85,14 +83,25 @@ function StartCallPanel({ navigate, onCreated }) {
   return (
     <div className="bg-white rounded-2xl ring-1 ring-black/[0.04] shadow-soft p-5">
       <div className="font-bold text-lg">Новый созвон</div>
-      <p className="text-sm text-ink/55 mt-1">Найдите пользователя по имени или email</p>
+      <p className="text-sm text-ink/55 mt-1">Выберите ментора или найдите пользователя по имени или email</p>
       <div className="mt-4 flex gap-2">
-        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
+        <input type="search" value={query} onChange={(e) => {
+          const value = e.target.value;
+          if (value.trim() !== term) setLookup(null);
+          setQuery(value);
+        }}
           placeholder="Имя или email…"
           className="flex-1 h-11 px-4 rounded-xl ring-1 ring-black/[0.08] text-sm outline-none focus:ring-violet-400"/>
       </div>
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
-      {searching && <p className="mt-3 text-xs text-ink/45">Поиск…</p>}
+      <div role="status" className="text-sm text-ink/55">
+        {!canSearch && <p className="mt-3">Введите хотя бы два символа.</p>}
+        {canSearch && !currentLookup && <p className="mt-3">Загрузка собеседников…</p>}
+        {currentLookup?.error && <p className="mt-3 text-red-600">{currentLookup.error}</p>}
+        {currentLookup?.results?.length === 0 && (
+          <p className="mt-3">{term ? 'Никого не нашли.' : 'Нет доступных менторов и администраторов.'}</p>
+        )}
+      </div>
       {results.length > 0 && (
         <ul className="mt-3 divide-y divide-black/[0.06] rounded-xl ring-1 ring-black/[0.06] overflow-hidden">
           {results.map((u) => (

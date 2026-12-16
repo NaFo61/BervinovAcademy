@@ -312,17 +312,19 @@ class MentorUserSearchView(APIView):
 
     def get(self, request):
         q = (request.query_params.get("q") or "").strip()
-        if len(q) < 2:
+        qs = User.objects.filter(is_active=True).exclude(pk=request.user.pk)
+        if not q:
+            qs = qs.filter(role__in=("mentor", "admin"))
+        elif len(q) < 2:
             return Response([])
-        qs = (
-            User.objects.filter(
-                Q(email__icontains=q)
-                | Q(first_name__icontains=q)
-                | Q(last_name__icontains=q)
-            )
-            .exclude(pk=request.user.pk)
-            .order_by("first_name", "last_name")[:20]
-        )
+        else:
+            for term in q.split():
+                qs = qs.filter(
+                    Q(email__icontains=term)
+                    | Q(first_name__icontains=term)
+                    | Q(last_name__icontains=term)
+                )
+        qs = qs.order_by("first_name", "last_name", "pk")[:20]
         return Response(UserBriefSerializer(qs, many=True).data)
 
 
