@@ -28,6 +28,11 @@ def publish():
     manifest = json.loads((root / "manifest.json").read_text())
     lessons = json.loads((root / "questions.json").read_text())["lessons"]
     tasks = [lesson for lesson in lessons if lesson["type"] == "short_answer"]
+    archive_tasks = tasks + [
+        {**lesson["archive"], "solution_text": lesson["solution_text"]}
+        for lesson in lessons
+        if lesson["type"] == "coding"
+    ]
     dry_run = os.environ.get("EGE14_DRY_RUN") == "1"
     with TemporaryDirectory() as temp_dir, transaction.atomic():
         work = Path(temp_dir)
@@ -51,7 +56,7 @@ def publish():
                 to_import.append(lesson)
 
         archive_path = work / "tasks.json"
-        archive_path.write_text(json.dumps({"tasks": tasks}, ensure_ascii=False))
+        archive_path.write_text(json.dumps({"tasks": archive_tasks}, ensure_ascii=False))
         course_path = work / "course.zip"
         with ZipFile(course_path, "w") as bundle:
             bundle.write(root / "manifest.json", "manifest.json")
@@ -85,7 +90,7 @@ def publish():
             cards = {
                 card.import_key: card
                 for card in course.task_archive_items.filter(
-                    import_key__in=[task["import_key"] for task in tasks]
+                    import_key__in=[task["import_key"] for task in archive_tasks]
                 )
             }
             for task in tasks:
@@ -94,6 +99,15 @@ def publish():
                 if lesson.archive_task_id != card.pk:
                     lesson.archive_task = card
                     lesson.save(update_fields=["archive_task"])
+            for row in lessons:
+                if row["type"] != "coding":
+                    continue
+                lesson = _find_lesson(module, "coding", row["title"])
+                card = cards[row["archive"]["import_key"]]
+                if card.source_kind != "coding" or card.source_public_id != lesson.public_id:
+                    card.source_kind = "coding"
+                    card.source_public_id = lesson.public_id
+                    card.save(update_fields=["source_kind", "source_public_id"])
             print(f"Модуль {module.public_id}, позиция {module.order_index}")
         print(archive_result["message"])
         print(f"Уроки курса: новых {result.stats.created}, обновлений {result.stats.updated}")
