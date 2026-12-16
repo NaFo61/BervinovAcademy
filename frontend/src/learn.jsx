@@ -1620,6 +1620,57 @@ function CheckboxLesson({ lesson, selected, setSelected, submitted, result, load
 
 // ─── Short answer ────────────────────────────────────────────────────────────
 
+function ShortAnswerPython({ lessonId, starter, navigate }) {
+  const [code, setCode] = React.useState(() => window.loadTaskCodeDraft?.(lessonId) ?? starter);
+  const [running, setRunning] = React.useState(false);
+  const [output, setOutput] = React.useState(null);
+
+  const run = async () => {
+    setRunning(true);
+    setOutput(null);
+    try {
+      const result = await window.runLessonPython(code);
+      setOutput([result.stdout, result.stderr, result.error].filter(Boolean).join('\n') || 'Нет вывода.');
+    } catch (error) {
+      setOutput(error?.message || 'Интерпретатор не запустился.');
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  return (
+    <div className="mt-6">
+      <window.PythonCodeEditor
+        value={code}
+        onChange={(value) => {
+          setCode(value);
+          window.saveTaskCodeDraft?.(lessonId, value);
+        }}
+        readOnly={running}
+        height={260}
+        filename="solution.py"
+      />
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" className="theory-code__run" onClick={run} disabled={running || !code.trim()}>
+          {running ? 'Выполняется…' : 'Запустить Python'}
+        </button>
+        <button
+          type="button"
+          className="theory-code__run"
+          onClick={() => window.openPlaygroundWithCode(navigate, code, '', null, { taskId: lessonId, force: true })}
+        >
+          В интерпретатор
+        </button>
+      </div>
+      {output != null && (
+        <pre role="status" className="mt-3 max-h-60 overflow-auto whitespace-pre-wrap rounded-xl bg-white p-4 text-sm">
+          {output}
+        </pre>
+      )}
+    </div>
+  );
+}
+
 function ShortAnswerLesson({
   lesson, answer, setAnswer, submitted, result, loading, onSubmit, onRetry, onLogin, onRefreshLesson, navigate,
 }) {
@@ -1656,7 +1707,17 @@ function ShortAnswerLesson({
   const examSheet = window.hasExamPicture
     ? window.hasExamPicture(lesson.attachments || [], lesson.question_text || '')
     : !!(window.pairExamImages && window.pairExamImages(lesson.attachments || [], lesson.question_text || ''));
-  const statement = lesson.question_text || '';
+  const { statement, starter } = React.useMemo(() => {
+    const source = lesson.question_text || '';
+    if (!source.includes('lesson-python-starter')) return { statement: source, starter: null };
+    const template = document.createElement('template');
+    template.innerHTML = source;
+    const block = template.content.querySelector('pre.lesson-python-starter');
+    if (!block) return { statement: source, starter: null };
+    const starterCode = block.textContent;
+    block.remove();
+    return { statement: template.innerHTML, starter: starterCode };
+  }, [lesson.question_text]);
   const statementHtml = /<\/?[a-z][a-z0-9]*(?:\s|>|\/)/i.test(statement);
   const taskText = visibleText(statement);
   const taskCard = (statementHtml || taskText) ? (
@@ -1685,6 +1746,10 @@ function ShortAnswerLesson({
       )}
 
       {examSheet ? null : taskCard}
+
+      {starter != null && (
+        <ShortAnswerPython key={lesson.public_id} lessonId={lesson.public_id} starter={starter} navigate={navigate} />
+      )}
 
       {explanation.length > 0 && window.TheoryBlocksView && (
         <div className="mt-6" data-archive-explanation>

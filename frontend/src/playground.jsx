@@ -632,7 +632,17 @@ function readTurtlePicture(pyodide) {
   }
 }
 
-async function runPythonInBrowser(code, stdinText, files) {
+let pythonExecution = Promise.resolve();
+
+function runPythonInBrowser(code, stdinText, files, isolated = false) {
+  const execution = pythonExecution.then(() => executePython(code, stdinText, files, isolated));
+  pythonExecution = execution.catch(() => {});
+  return execution;
+}
+
+window.runLessonPython = (code) => runPythonInBrowser(code, '', [], true);
+
+async function executePython(code, stdinText, files, isolated) {
   const pyodide = await ensurePyodide();
   const stdin = String(stdinText ?? '');
   const attached = Array.isArray(files) ? files : [];
@@ -686,10 +696,13 @@ sys.stdin = StringIO(${JSON.stringify(stdin)})
   await ensureAcademyPython(pyodide);
 
   let runError = '';
+  const globals = isolated ? pyodide.runPython('dict()') : null;
   try {
-    await pyodide.runPythonAsync(code || '');
+    await pyodide.runPythonAsync(code || '', globals ? { globals } : undefined);
   } catch (err) {
     runError = err?.message || String(err);
+  } finally {
+    globals?.destroy();
   }
   const turtle = readTurtlePicture(pyodide);
   return {
