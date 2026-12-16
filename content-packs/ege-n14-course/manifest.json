@@ -1,0 +1,8 @@
+{
+  "pack_id": "ege-n14-course-v1",
+  "course_slug": "ege-informatika",
+  "module_title": "Задание 14 ЕГЭ: системы счисления",
+  "create_module": true,
+  "start_order_index": 1,
+  "module_description": "Системы счисления, подсчёт цифр, неизвестная цифра и основание. Теория, 8 вопросов для разминки и 15 задач экзаменационного формата."
+}
