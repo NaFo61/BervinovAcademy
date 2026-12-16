@@ -1155,7 +1155,7 @@ function NativeSchedule({ tutorMode, isAdmin }) {
     if (editor.id) action(`admin/lessons/${editor.id}`, body, 'PATCH');
     else action('admin/lessons', { ...body, student_id: Number(data.get('student')) });
   };
-  const commands = { confirm: 'Подтвердить', complete: 'Проведено', 'no-show': 'Неявка' };
+  const commands = { confirm: 'Подтвердить', complete: 'Проведено', cancel: 'Отменить' };
   const slots = slotList?.key === slotKey ? slotList : null;
 
   return <section className="ice-workspace ice-schedule">
@@ -1249,14 +1249,14 @@ function NativeSchedule({ tutorMode, isAdmin }) {
             {view === 'list' && <h3>{iceFullDateFormatter.format(new Date(key + 'T12:00:00'))}</h3>}
             {byDay.get(key).map(item => {
               const editable = item.status === 'pending' || item.status === 'confirmed';
-              const options = item.status === 'pending' ? ['confirm'] : ['complete', 'no-show'];
+              const options = item.status === 'pending' ? ['confirm', 'cancel'] : ['complete', 'cancel'];
               return <article className="ice-agenda-entry" key={item.id} data-state={item.status}>
                 <div className="ice-agenda-meta"><time dateTime={item.starts_at}>{time(item.starts_at)}</time><span>{item.duration_min} мин</span></div>
                 <div className="ice-lesson-line"><strong>{lessonName(item)}</strong><span>{rub(item.price_kop)}</span></div>
                 <span className="ice-status" data-state={item.status}>{ICE_LESSON_STATES[item.status] || item.status}</span>
                 {editable && <div className="ice-actions ice-lesson-actions">{tutorMode ? <>
                   <button className="ice-button" disabled={busy} onClick={e => openEditor(item, e)}>Редактировать</button>
-                  {options.map(command => <button key={command} className="ice-button" disabled={busy} onClick={() => action(`admin/lessons/${item.id}/${command}`)}>{commands[command]}</button>)}
+                  {options.map(command => <button key={command} className="ice-button" disabled={busy} onClick={() => action(`admin/lessons/${item.id}/${command}`, command === 'cancel' ? {} : undefined)}>{commands[command]}</button>)}
                 </> : <>
                   <button className="ice-button" disabled={busy} onClick={() => { setMoving(item.id); if (item.tariff_id) setTariff(String(item.tariff_id)); }}>Перенести</button>
                 </>}</div>}
