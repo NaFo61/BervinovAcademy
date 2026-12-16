@@ -3258,12 +3258,6 @@ function UserMenu({
   const items = [
     { id: 'profile', label: 'Профиль', icon: I.Users, action: () => go(Routes.PROFILE), active: route === Routes.PROFILE },
     { id: 'settings', label: 'Настройки', icon: I.Settings, action: () => go(Routes.PROFILE_EDIT), active: route === Routes.PROFILE_EDIT },
-    ...(recoveryLabel ? [{
-      id: 'recovery',
-      label: recoveryLabel,
-      icon: I.Lock,
-      action: () => go(Routes.PROFILE_EDIT, { section: 'recovery' }),
-    }] : []),
     { id: 'pro', label: 'Тариф Про', icon: I.Star, action: () => go(Routes.PRO), active: route === Routes.PRO },
     ...(showLessons ? [{
       id: 'lessons',
@@ -3294,7 +3288,7 @@ function UserMenu({
         <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-sky-50 text-[11px] font-bold text-sky-700 ring-1 ring-sky-200/80">
           {initials}
           {recoveryLabel && (
-            <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-sky-600 ring-2 ring-white" />
+            <span aria-hidden="true" className="site-header__recovery-dot absolute -right-0.5 -top-0.5 ring-2 ring-white" />
           )}
         </span>
         <I.ChevronDown className={`w-3.5 h-3.5 text-ink/45 transition-transform ${open ? 'rotate-180' : ''}`} />
@@ -3310,6 +3304,18 @@ function UserMenu({
               {email ? <div className="text-xs text-ink/45 truncate mt-0.5">{email}</div> : null}
             </div>
           </div>
+          {recoveryLabel && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => go(Routes.PROFILE_EDIT, { section: 'recovery' })}
+              className="site-header__user-item site-header__user-recovery"
+            >
+              <I.Lock className="site-header__user-ico" />
+              <span>{recoveryLabel}</span>
+              <span aria-hidden="true" className="site-header__recovery-dot ml-auto" />
+            </button>
+          )}
           {items.map((item) => {
             const Icon = item.icon;
             if (item.href) {
