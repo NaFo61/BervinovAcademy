@@ -218,7 +218,7 @@ function LessonsPage({ navigate }) {
   }
 
   const upcoming = lessons.filter((item) => item.status === 'booked' && new Date(item.starts_at) >= new Date());
-  const history = lessons.filter((item) => !(item.status === 'booked' && new Date(item.starts_at) >= new Date()));
+  const history = lessons.filter((item) => item.status !== 'cancelled' && !(item.status === 'booked' && new Date(item.starts_at) >= new Date()));
 
   return (
     <section className="max-w-3xl mx-auto px-5 py-10 space-y-6">
@@ -900,7 +900,6 @@ const ICE_LESSON_STATES = {
   pending: 'Ожидает подтверждения',
   confirmed: 'Запланировано',
   completed: 'Проведено',
-  cancelled: 'Отменено',
   no_show: 'Неявка',
 };
 const iceDateFormatter = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' });
@@ -1096,6 +1095,7 @@ function NativeSchedule({ tutorMode, isAdmin }) {
   const time = iso => iceTimeFormatter.format(new Date(iso));
   const byDay = new Map();
   for (const lesson of [...lessons].sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))) {
+    if (lesson.status === 'cancelled') continue;
     const key = isoDay(new Date(lesson.starts_at));
     if (!byDay.has(key)) byDay.set(key, []);
     byDay.get(key).push(lesson);
@@ -1155,7 +1155,7 @@ function NativeSchedule({ tutorMode, isAdmin }) {
     if (editor.id) action(`admin/lessons/${editor.id}`, body, 'PATCH');
     else action('admin/lessons', { ...body, student_id: Number(data.get('student')) });
   };
-  const commands = { confirm: 'Подтвердить', complete: 'Проведено', 'no-show': 'Неявка', cancel: 'Отменить' };
+  const commands = { confirm: 'Подтвердить', complete: 'Проведено', 'no-show': 'Неявка' };
   const slots = slotList?.key === slotKey ? slotList : null;
 
   return <section className="ice-workspace ice-schedule">
@@ -1185,7 +1185,7 @@ function NativeSchedule({ tutorMode, isAdmin }) {
       <h2>{editor.id ? 'Редактировать занятие' : 'Новое занятие'}</h2>
       <div className="ice-actions">
         {!editor.id && <label className="ice-field">Ученик <select name="student" required defaultValue=""><option value="">Выберите</option>{students.filter(x => x.status !== 'archived' && x.status !== 'blocked').map(x => <option key={x.id} value={x.id}>{x.display_name}</option>)}</select></label>}
-        <label className="ice-field">Начало <input name="starts_at" type="datetime-local" required defaultValue={editor.starts_at ? isoDay(new Date(editor.starts_at)) + 'T' + new Date(editor.starts_at).toTimeString().slice(0, 5) : editor.day + 'T16:00'} /></label>
+        <label className="ice-field">Начало <input name="starts_at" type="datetime-local" step="1800" required defaultValue={editor.starts_at ? isoDay(new Date(editor.starts_at)) + 'T' + new Date(editor.starts_at).toTimeString().slice(0, 5) : editor.day + 'T16:00'} /></label>
         <label className="ice-field">Минут <input name="minutes" type="number" defaultValue={editor.duration_min || 60} min="15" max="480" required /></label>
         <label className="ice-field">Цена (₽) <input name="price" type="number" defaultValue={(editor.price_kop || 0) / 100} min="0" step="0.01" required /></label>
         <button className="ice-button ice-primary" disabled={busy}>Сохранить</button>
@@ -1249,19 +1249,16 @@ function NativeSchedule({ tutorMode, isAdmin }) {
             {view === 'list' && <h3>{iceFullDateFormatter.format(new Date(key + 'T12:00:00'))}</h3>}
             {byDay.get(key).map(item => {
               const editable = item.status === 'pending' || item.status === 'confirmed';
-              const options = item.status === 'pending' ? ['confirm', 'cancel'] : ['complete', 'no-show', 'cancel'];
+              const options = item.status === 'pending' ? ['confirm'] : ['complete', 'no-show'];
               return <article className="ice-agenda-entry" key={item.id} data-state={item.status}>
                 <div className="ice-agenda-meta"><time dateTime={item.starts_at}>{time(item.starts_at)}</time><span>{item.duration_min} мин</span></div>
                 <div className="ice-lesson-line"><strong>{lessonName(item)}</strong><span>{rub(item.price_kop)}</span></div>
                 <span className="ice-status" data-state={item.status}>{ICE_LESSON_STATES[item.status] || item.status}</span>
                 {editable && <div className="ice-actions ice-lesson-actions">{tutorMode ? <>
                   <button className="ice-button" disabled={busy} onClick={e => openEditor(item, e)}>Редактировать</button>
-                  {options.map(command => <button key={command} className={`ice-button${command === 'cancel' ? ' ice-danger' : ''}`} disabled={busy} onClick={() => {
-                    if (command !== 'cancel' || window.confirm('Отменить занятие?')) action(`admin/lessons/${item.id}/${command}`);
-                  }}>{commands[command]}</button>)}
+                  {options.map(command => <button key={command} className="ice-button" disabled={busy} onClick={() => action(`admin/lessons/${item.id}/${command}`)}>{commands[command]}</button>)}
                 </> : <>
                   <button className="ice-button" disabled={busy} onClick={() => { setMoving(item.id); if (item.tariff_id) setTariff(String(item.tariff_id)); }}>Перенести</button>
-                  <button className="ice-button ice-danger" disabled={busy} onClick={() => { if (window.confirm('Отменить занятие?')) action(`lessons/${item.id}/cancel`); }}>Отменить</button>
                 </>}</div>}
               </article>;
             })}
