@@ -3220,6 +3220,7 @@ function UserMenu({
   isMentor,
   isAdmin,
   showLessons,
+  recovery,
   onLogout,
 }) {
   const [open, setOpen] = React.useState(false);
@@ -3245,14 +3246,24 @@ function UserMenu({
     setOpen(false);
   }, [route]);
 
-  const go = (id) => {
+  const go = (id, query) => {
     setOpen(false);
-    navigate(id);
+    navigate(id, query);
   };
+
+  const recoveryLabel = recovery?.needs_setup
+    ? (recovery.has_usable_password ? 'Добавить контакт для восстановления' : 'Добавить пароль')
+    : null;
 
   const items = [
     { id: 'profile', label: 'Профиль', icon: I.Users, action: () => go(Routes.PROFILE), active: route === Routes.PROFILE },
     { id: 'settings', label: 'Настройки', icon: I.Settings, action: () => go(Routes.PROFILE_EDIT), active: route === Routes.PROFILE_EDIT },
+    ...(recoveryLabel ? [{
+      id: 'recovery',
+      label: recoveryLabel,
+      icon: I.Lock,
+      action: () => go(Routes.PROFILE_EDIT, { section: 'recovery' }),
+    }] : []),
     { id: 'pro', label: 'Тариф Про', icon: I.Star, action: () => go(Routes.PRO), active: route === Routes.PRO },
     ...(showLessons ? [{
       id: 'lessons',
@@ -3275,13 +3286,16 @@ function UserMenu({
       <button
         type="button"
         className="site-header__user-trigger"
-        aria-label="Меню аккаунта"
+        aria-label={recoveryLabel ? `Меню аккаунта · ${recoveryLabel}` : 'Меню аккаунта'}
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((v) => !v)}
       >
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-sky-50 text-[11px] font-bold text-sky-700 ring-1 ring-sky-200/80">
+        <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-sky-50 text-[11px] font-bold text-sky-700 ring-1 ring-sky-200/80">
           {initials}
+          {recoveryLabel && (
+            <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-sky-600 ring-2 ring-white" />
+          )}
         </span>
         <I.ChevronDown className={`w-3.5 h-3.5 text-ink/45 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
@@ -3343,7 +3357,7 @@ function UserMenu({
   );
 }
 
-function TopNav({ route, navigate }) {
+function TopNav({ route, navigate, recovery }) {
   const [session, setSession] = React.useState(() => !!getAccessToken());
   const [searchDraft, setSearchDraft] = React.useState('');
   const [chatUnread, setChatUnread] = React.useState(0);
@@ -3560,6 +3574,7 @@ function TopNav({ route, navigate }) {
                 isMentor={isMentor}
                 isAdmin={isAdmin}
                 showLessons={isMentor || lessonsEnabled}
+                recovery={recovery}
                 onLogout={handleLogout}
               />
             </>
@@ -3695,69 +3710,50 @@ function TopNav({ route, navigate }) {
   );
 }
 
-/** Мягкий баннер: пароль / контакты после OAuth + подтверждение почты. */
-function RecoveryBanner({ navigate }) {
-  const [recovery, setRecovery] = React.useState(null);
-  const [me, setMe] = React.useState(null);
-  const [dismissed, setDismissed] = React.useState(false);
-  const [emailDismissed, setEmailDismissed] = React.useState(false);
-
-  const load = React.useCallback(async () => {
-    if (!getAccessToken()) {
-      setRecovery(null);
-      setMe(null);
-      return;
-    }
-    try {
-      const data = await fetchApiJson('/api/users/me/', { auth: true });
-      setMe(data);
-      setRecovery(data.recovery || null);
-      if (data.public_id) {
-        try {
-          localStorage.removeItem(`ba_recovery_snooze:${data.public_id}`);
-          const until = localStorage.getItem(`ba_email_verify_snooze:${data.public_id}`);
-          if (until && Number(until) > Date.now()) setEmailDismissed(true);
-          else setEmailDismissed(false);
-        } catch (_) { /* ignore */ }
-      }
-    } catch (_) {
-      setRecovery(null);
-      setMe(null);
-    }
-  }, []);
+function useAccountStatus() {
+  const [account, setAccount] = React.useState(null);
 
   React.useEffect(() => {
-    load();
-    const onAuth = () => {
-      setDismissed(false);
-      load();
+    let requestId = 0;
+    const load = async () => {
+      const currentRequest = ++requestId;
+      if (!getAccessToken()) {
+        setAccount(null);
+        return;
+      }
+      try {
+        const data = await fetchApiJson('/api/users/me/', { auth: true });
+        if (currentRequest === requestId) setAccount(data);
+      } catch (_) {
+        if (currentRequest === requestId) setAccount(null);
+      }
     };
-    window.addEventListener('auth-changed', onAuth);
-    return () => window.removeEventListener('auth-changed', onAuth);
-  }, [load]);
+    load();
+    window.addEventListener('auth-changed', load);
+    return () => {
+      ++requestId;
+      window.removeEventListener('auth-changed', load);
+    };
+  }, []);
 
-  const needsEmailVerify = !!(me?.email && !me?.email_verified && !emailDismissed);
-  const needsRecovery = !dismissed && !!recovery?.needs_setup;
+  return account;
+}
 
-  if (!needsRecovery && !needsEmailVerify) {
-    return null;
-  }
+function EmailVerificationBanner({ me, navigate }) {
+  const [dismissedFor, setDismissedFor] = React.useState(null);
+  if (!me?.email || me.email_verified || dismissedFor === me) return null;
 
-  const hint = needsRecovery
-    ? ((!recovery.has_email && !recovery.has_phone)
-      ? 'Лучше указать и почту, и телефон — так надёжнее. Достаточно и одного.'
-      : (!recovery.has_email || !recovery.has_phone)
-        ? 'Можно добавить ещё один контакт — так безопаснее.'
-        : '')
-    : '';
+  const snoozeKey = me.public_id && `ba_email_verify_snooze:${me.public_id}`;
+  try {
+    if (snoozeKey && Number(localStorage.getItem(snoozeKey)) > Date.now()) return null;
+  } catch (_) { /* ignore */ }
 
-  const onLater = () => setDismissed(true);
   const onEmailLater = () => {
-    setEmailDismissed(true);
-    if (me?.public_id) {
+    setDismissedFor(me);
+    if (snoozeKey) {
       try {
         localStorage.setItem(
-          `ba_email_verify_snooze:${me.public_id}`,
+          snoozeKey,
           String(Date.now() + 7 * 24 * 60 * 60 * 1000),
         );
       } catch (_) { /* ignore */ }
@@ -3765,89 +3761,44 @@ function RecoveryBanner({ navigate }) {
   };
 
   return (
-    <>
-      {needsRecovery ? (
-        <div
-          role="region"
-          aria-label="Восстановление доступа"
-          className="border-b border-amber-200/80 bg-amber-50/95 text-ink"
-        >
-          <div className="max-w-7xl mx-auto px-5 sm:px-8 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-semibold">Добавь пароль на всякий случай</div>
-              <p className="text-xs sm:text-sm text-ink/65 mt-0.5">
-                Тогда сможешь войти и без VK или Яндекса. Можно сделать позже.
-                {hint ? <> {hint}</> : null}
-              </p>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => navigate(Routes.PROFILE_EDIT)}
-                className="h-9 px-4 rounded-xl text-sm font-semibold btn-grad text-white inline-flex items-center justify-center w-auto shrink-0 whitespace-nowrap"
-              >
-                Задать пароль
-              </button>
-              <button
-                type="button"
-                onClick={onLater}
-                className="h-9 px-3 rounded-xl text-sm font-semibold text-ink/60 hover:bg-black/[0.04] shrink-0"
-              >
-                Позже
-              </button>
-              <button
-                type="button"
-                onClick={onLater}
-                aria-label="Закрыть"
-                className="w-9 h-9 rounded-xl text-ink/45 hover:bg-black/[0.04] text-lg leading-none shrink-0"
-              >
-                ×
-              </button>
-            </div>
-          </div>
+    <div
+      role="region"
+      aria-label="Подтверждение почты"
+      className="border-b border-sky-200/80 bg-sky-50/95 text-ink"
+    >
+      <div className="max-w-7xl mx-auto px-5 sm:px-8 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-semibold">Подтверди почту</div>
+          <p className="text-xs sm:text-sm text-ink/65 mt-0.5">
+            Пришлём код на {me.email}. Так можно восстановить пароль, если забудешь.
+          </p>
         </div>
-      ) : null}
-      {needsEmailVerify ? (
-        <div
-          role="region"
-          aria-label="Подтверждение почты"
-          className="border-b border-sky-200/80 bg-sky-50/95 text-ink"
-        >
-          <div className="max-w-7xl mx-auto px-5 sm:px-8 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-semibold">Подтверди почту</div>
-              <p className="text-xs sm:text-sm text-ink/65 mt-0.5">
-                Пришлём код на {me.email}. Так можно восстановить пароль, если забудешь.
-              </p>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => navigate(Routes.PROFILE_EDIT)}
-                className="h-9 px-4 rounded-xl text-sm font-semibold btn-grad text-white inline-flex items-center justify-center w-auto shrink-0 whitespace-nowrap"
-              >
-                Подтвердить
-              </button>
-              <button
-                type="button"
-                onClick={onEmailLater}
-                className="h-9 px-3 rounded-xl text-sm font-semibold text-ink/60 hover:bg-black/[0.04] shrink-0"
-              >
-                Позже
-              </button>
-              <button
-                type="button"
-                onClick={onEmailLater}
-                aria-label="Закрыть"
-                className="w-9 h-9 rounded-xl text-ink/45 hover:bg-black/[0.04] text-lg leading-none shrink-0"
-              >
-                ×
-              </button>
-            </div>
-          </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => navigate(Routes.PROFILE_EDIT)}
+            className="h-9 px-4 rounded-xl text-sm font-semibold btn-grad text-white inline-flex items-center justify-center w-auto shrink-0 whitespace-nowrap"
+          >
+            Подтвердить
+          </button>
+          <button
+            type="button"
+            onClick={onEmailLater}
+            className="h-9 px-3 rounded-xl text-sm font-semibold text-ink/60 hover:bg-black/[0.04] shrink-0"
+          >
+            Позже
+          </button>
+          <button
+            type="button"
+            onClick={onEmailLater}
+            aria-label="Закрыть"
+            className="w-9 h-9 rounded-xl text-ink/45 hover:bg-black/[0.04] text-lg leading-none shrink-0"
+          >
+            ×
+          </button>
         </div>
-      ) : null}
-    </>
+      </div>
+    </div>
   );
 }
 
@@ -4139,7 +4090,8 @@ Object.assign(window, {
   I,
   NotificationBell,
   TopNav,
-  RecoveryBanner,
+  useAccountStatus,
+  EmailVerificationBanner,
   Footer,
   CourseCover,
   CourseCard,

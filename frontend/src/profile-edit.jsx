@@ -4,7 +4,7 @@ const I = window.I;
 const FM = window.FM;
 const Routes = window.Routes;
 
-function ProfileEditPage({ navigate }) {
+function ProfileEditPage({ navigate, hashParams }) {
   const [user, setUser] = React.useState(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState('');
@@ -16,6 +16,14 @@ function ProfileEditPage({ navigate }) {
   const [saving, setSaving] = React.useState(false);
   const [saveError, setSaveError] = React.useState('');
   const [saved, setSaved] = React.useState(false);
+  const recoveryHeadingRef = React.useRef(null);
+
+  React.useEffect(() => {
+    const heading = recoveryHeadingRef.current;
+    if (loading || !heading || hashParams?.get('section') !== 'recovery') return;
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ behavior: 'instant', block: 'start' });
+  }, [loading, hashParams]);
 
   React.useEffect(() => {
     if (!window.getAccessToken()) {
@@ -200,7 +208,7 @@ function ProfileEditPage({ navigate }) {
 
         <EmailVerifySection user={user} onUser={setUser} />
 
-        <RecoveryAccessSection user={user} onUser={setUser} />
+        <RecoveryAccessSection user={user} onUser={setUser} headingRef={recoveryHeadingRef} />
 
         <div className="mt-6">
           <AccountConnectPanel user={user} onUser={setUser} />
@@ -358,7 +366,7 @@ function EmailVerifySection({ user, onUser }) {
   );
 }
 
-function RecoveryAccessSection({ user, onUser }) {
+function RecoveryAccessSection({ user, onUser, headingRef }) {
   const recovery = user?.recovery || {};
   const hasPassword = !!recovery.has_usable_password;
   const hasEmail = !!recovery.has_email;
@@ -421,7 +429,9 @@ function RecoveryAccessSection({ user, onUser }) {
   return (
     <section className="mt-8 bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-soft p-6 sm:p-8 space-y-5">
       <div>
-        <h2 className="text-xl font-extrabold tracking-tight">Восстановление доступа</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="scroll-mt-24 text-xl font-extrabold tracking-tight">
+          Восстановление доступа
+        </h2>
         <p className="text-sm text-ink/60 mt-1">
           Пароль и контакты на случай, если вход через VK или Яндекс станет недоступен.
         </p>

@@ -3,7 +3,8 @@
 const useHashRoute = window.useHashRoute;
 const Routes = window.Routes;
 const TopNav = window.TopNav;
-const RecoveryBanner = window.RecoveryBanner;
+const useAccountStatus = window.useAccountStatus;
+const EmailVerificationBanner = window.EmailVerificationBanner;
 const Footer = window.Footer;
 const AppNoticeHost = window.AppNoticeHost;
 const LandingPage = window.LandingPage;
@@ -34,6 +35,7 @@ const NO_FOOTER_ROUTES = new Set([
 
 function App() {
   const [route, navigate, hashParams] = useHashRoute();
+  const account = useAccountStatus();
   const isCallRoute = route === Routes.CALL;
   const isWhiteboardRoute = route === Routes.WHITEBOARD;
   const CallFloatingBar = window.CallFloatingBar;
@@ -69,8 +71,8 @@ function App() {
   return (
     <div className={`${fullViewportPage ? 'h-screen overflow-hidden' : 'min-h-screen'} flex flex-col`}>
       {AppNoticeHost ? <AppNoticeHost /> : null}
-      {!isWhiteboardRoute && <TopNav route={route} navigate={navigate}/>}
-      <RecoveryBanner navigate={navigate}/>
+      {!isWhiteboardRoute && <TopNav route={route} navigate={navigate} recovery={account?.recovery}/>}
+      <EmailVerificationBanner me={account} navigate={navigate}/>
       <main className={`flex-1 min-h-0 ${fullViewportPage ? 'overflow-hidden' : ''}`}>
         <Page {...pageProps}/>
       </main>
