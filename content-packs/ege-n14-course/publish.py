@@ -14,7 +14,13 @@ from django.db import transaction
 from content.archive_import import import_archive_file
 from content.editor_views import _move_module_order
 from content.models import Course, LessonShortAnswer, Module
-from fixture.content_pack import import_content_pack, pack_marker
+from fixture.content_pack import (
+    _find_lesson,
+    ensure_pack_marker,
+    import_content_pack,
+    pack_marker,
+    resolve_module,
+)
 
 
 def publish():
@@ -29,17 +35,47 @@ def publish():
         if not dry_run:
             course_query = course_query.select_for_update()
         course = course_query.get(slug=manifest["course_slug"])
+        module = resolve_module(course=course, manifest=manifest, dry_run=True)
+        to_import = []
+        for lesson in lessons:
+            kind, title = lesson["type"], lesson["title"]
+            existing = _find_lesson(module, kind, title)
+            if not existing and lesson.get("previous_title"):
+                existing = _find_lesson(module, kind, lesson["previous_title"])
+                if existing and not dry_run:
+                    existing.title = title
+                    existing.save(update_fields=["title"])
+            # The generic importer replaces answer options. Keep existing
+            # options here because submitted answers reference their IDs.
+            if not (existing and kind == "radio"):
+                to_import.append(lesson)
+
         archive_path = work / "tasks.json"
         archive_path.write_text(json.dumps({"tasks": tasks}, ensure_ascii=False))
         course_path = work / "course.zip"
         with ZipFile(course_path, "w") as bundle:
-            for name in ("manifest.json", "questions.json"):
-                bundle.write(root / name, name)
+            bundle.write(root / "manifest.json", "manifest.json")
+            bundle.writestr(
+                "questions.json",
+                json.dumps({"lessons": to_import}, ensure_ascii=False),
+            )
 
         archive_result = import_archive_file(course, archive_path, dry_run=dry_run)
         result = import_content_pack(archive=course_path, dry_run=dry_run)
         if not dry_run:
             module = Module.objects.get(pk=result.module_id)
+            description = ensure_pack_marker(
+                manifest["module_description"], manifest["pack_id"]
+            )
+            if module.description != description:
+                module.description = description
+                module.save(update_fields=["description"])
+            for index, row in enumerate(lessons, start=1):
+                lesson = _find_lesson(module, row["type"], row["title"])
+                if lesson.order_index != index:
+                    lesson.order_index = index
+                    lesson.save(update_fields=["order_index"])
+
             next_module = course.modules.filter(
                 description__contains=pack_marker("ege-n25-questions")
             ).first()
