@@ -6,8 +6,18 @@ const iceStatsDate = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: '
 const iceStatsAmount = kop => iceStatsMoney.format(Number(kop || 0) / 100);
 const iceStatsISO = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
-function IceFinanceChart({ rows, series }) {
+function iceStatsWeek(now = new Date()) {
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7);
+  const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+  return [iceStatsISO(monday), iceStatsISO(sunday)];
+}
+
+function IceFinanceChart({ rows, series, group }) {
   const [selected, setSelected] = React.useState(null);
+  const periodLabel = row => {
+    const label = iceStatsDate.format(new Date(row.period_start + 'T12:00:00'));
+    return group === 'week' ? `Неделя с ${label}` : label;
+  };
   const values = rows.flatMap(row => series.map(item => Number(row[item.key]) || 0));
   const high = Math.max(0, ...values);
   const low = Math.min(0, ...values);
@@ -40,7 +50,7 @@ function IceFinanceChart({ rows, series }) {
               const label = iceStatsDate.format(new Date(row.period_start.slice(0, 10) + 'T12:00:00'));
               const detail = series.map(item => `${item.label} ${iceStatsAmount(row[item.key])}`).join(', ');
               return <button type="button" className="ice-chart-week" key={row.period_start} title={detail}
-                aria-label={`Неделя с ${label}. ${detail}`} aria-pressed={current === row}
+                aria-label={`${periodLabel(row)}. ${detail}`} aria-pressed={current === row}
                 onClick={() => setSelected(row.period_start)}>
                 <span className="ice-chart-bands" aria-hidden="true">
                   {series.map(item => {
@@ -59,16 +69,17 @@ function IceFinanceChart({ rows, series }) {
       </div>
     </div>
     <div className="ice-chart-detail" aria-live="polite">
-      <span>Неделя с {iceStatsDate.format(new Date(current.period_start.slice(0, 10) + 'T12:00:00'))}</span>
+      <span>{periodLabel(current)}</span>
       {series.map(item => <span key={item.key}>{item.label} <strong>{iceStatsAmount(current[item.key])}</strong></span>)}
     </div>
   </div>;
 }
 
 function IceStatisticsPage() {
-  const now = new Date();
-  const [from, setFrom] = React.useState(() => iceStatsISO(new Date(now.getFullYear(), now.getMonth(), 1)));
-  const [to, setTo] = React.useState(() => iceStatsISO(now));
+  const [[weekStart, weekEnd]] = React.useState(iceStatsWeek);
+  const [from, setFrom] = React.useState(weekStart);
+  const [to, setTo] = React.useState(weekEnd);
+  const isAdmin = window.parseJwtPayload?.(window.getAccessToken?.())?.role === 'admin';
   const [tutor, setTutor] = React.useState('');
   const [tutors, setTutors] = React.useState([]);
   const [stats, setStats] = React.useState(null);
@@ -77,34 +88,44 @@ function IceStatisticsPage() {
   const [actionError, setActionError] = React.useState('');
   const [busy, setBusy] = React.useState(null);
   const [refresh, setRefresh] = React.useState(0);
-  const scope = tutor ? `academy_tutor_id=${encodeURIComponent(tutor)}` : '';
+  const scope = isAdmin && tutor ? `academy_tutor_id=${encodeURIComponent(tutor)}` : '';
   const periodKey = `${scope}:${from}:${to}`;
   const valid = from && to && from <= to;
+  const group = valid && Date.parse(to) - Date.parse(from) <= 13 * 86400000 ? 'day' : 'week';
   const current = stats?.key === periodKey ? stats : null;
   const claimsResult = pending?.scope === scope ? pending : null;
   const data = current?.data;
+  const chartGroup = current?.group || group;
   const claims = claimsResult?.rows;
   const share = data?.tutor_received_kop != null;
-  const key = name => `${share ? 'tutor_' : ''}${name}_kop`;
+  const key = name => `${share && name !== 'forecast' ? 'tutor_' : ''}${name}_kop`;
 
   React.useEffect(() => {
+    if (!isAdmin) return;
     let live = true;
     window.fetchApiJson('/api/ice/tutors/', { auth: true })
       .then(result => { if (live) setTutors(result.results || []); })
       .catch(e => {
-        if (live && window.parseJwtPayload?.(window.getAccessToken?.())?.role === 'admin')
+        if (live)
           setTutorError(e.message || 'Не удалось загрузить список наставников');
       });
     return () => { live = false; };
-  }, []);
+  }, [isAdmin]);
   React.useEffect(() => {
     if (!valid) return;
     let live = true;
-    window.fetchApiJson(`/api/ice/v1/admin/stats?from=${from}&to=${to}&group=week${scope ? '&' + scope : ''}`, { auth: true })
-      .then(result => { if (live) setStats({ key: periodKey, data: result }); })
+    const load = bucketGroup => window.fetchApiJson(
+      `/api/ice/v1/admin/stats?from=${from}&to=${to}&group=${bucketGroup}${scope ? '&' + scope : ''}`, { auth: true }
+    ).then(data => ({ key: periodKey, data, group: bucketGroup }));
+    load(group)
+      .catch(e => {
+        if (group === 'day' && e.status === 400) return load('week');
+        throw e;
+      })
+      .then(result => { if (live) setStats(result); })
       .catch(e => { if (live) setStats({ key: periodKey, error: e.message || 'Не удалось загрузить статистику' }); });
     return () => { live = false; };
-  }, [from, to, scope, valid, periodKey, refresh]);
+  }, [from, to, scope, valid, periodKey, group, refresh]);
   React.useEffect(() => {
     let live = true;
     window.fetchApiJson(`/api/ice/v1/admin/payment-claims${scope ? '?' + scope : ''}`, { auth: true })
@@ -133,12 +154,12 @@ function IceStatisticsPage() {
   const series = [
     { key: key('received'), color: 'received', label: 'Получено' },
     { key: key('charged'), color: 'charged', label: 'Начислено' },
-    { key: key('forecast'), color: 'forecast', label: 'Прогноз' },
-  ].filter(item => item.color !== 'forecast' || buckets.some(row => row[item.key]));
+    { key: key('forecast'), color: 'forecast', label: 'Будущие занятия' },
+  ];
   const metrics = data && [
     ['Начислено', iceStatsAmount(data[key('charged')]), share ? `Всего начислено ${iceStatsAmount(data.charged_kop)}` : 'По занятиям за период'],
-    ['Прогноз', iceStatsAmount(data[key('forecast')]), 'По будущим занятиям'],
-    ['Проведено занятий', Number(data.completed_count || 0).toLocaleString('ru-RU'), `${data.cancelled_count ?? 0} отменено · ${data.no_show_count ?? 0} неявок`],
+    ['Ожидается за занятия', iceStatsAmount(data.forecast_kop), 'Будущие подтверждённые занятия в периоде'],
+    ['Итого за занятия с прогнозом', iceStatsAmount(data[key('charged')] + data.forecast_kop), 'Начисления и ожидаемая сумма'],
   ];
   const studentNames = new Map((data?.by_student || []).concat(data?.debtors || []).map(row => [String(row.student_id), row.display_name]));
   const retry = () => {
@@ -153,7 +174,12 @@ function IceStatisticsPage() {
       <div className="ice-actions">
         <label className="ice-field">Начало периода <input type="date" value={from} onChange={e => setFrom(e.target.value)} /></label>
         <label className="ice-field">Конец периода <input type="date" value={to} onChange={e => setTo(e.target.value)} /></label>
-        {tutors.length > 0 && <label className="ice-field">Наставник <select value={tutor} disabled={busy !== null} onChange={e => {
+        <button type="button" className="ice-button" onClick={() => {
+          const [start, end] = iceStatsWeek();
+          setFrom(start);
+          setTo(end);
+        }}>Текущая неделя</button>
+        {isAdmin && tutors.length > 0 && <label className="ice-field">Наставник <select value={tutor} disabled={busy !== null} onChange={e => {
           setTutor(e.target.value);
           setActionError('');
         }}>
@@ -168,13 +194,13 @@ function IceStatisticsPage() {
     <div className="ice-finance-layout">
       <section className="ice-panel ice-finance-hero" aria-busy={!!valid && !current} aria-labelledby="ice-finance-title">
         <div className="ice-finance-head">
-          <h2 id="ice-finance-title">{share ? 'Доля в оплатах' : 'Получено за период'}</h2>
+          <h2 id="ice-finance-title">Получено за период</h2>
           {data && <>
             <strong className="ice-hero-value">{iceStatsAmount(data[key('received')])}</strong>
-            <p className="ice-muted">{share ? `Всего оплат учеников ${iceStatsAmount(data.received_kop)}` : 'Оплаты и начисления по неделям'}</p>
+            <p className="ice-muted">{chartGroup === 'day' ? 'Оплаты и начисления по дням' : 'Оплаты и начисления по неделям'}{share ? ' · доля наставника' : ''}</p>
           </>}
         </div>
-        {data && <IceFinanceChart key={periodKey} rows={buckets} series={series} />}
+        {data && <IceFinanceChart key={periodKey} rows={buckets} series={series} group={chartGroup} />}
         {!current && valid && <p className="ice-empty" role="status">Загружаем статистику…</p>}
       </section>
       <section className="ice-panel ice-claims" aria-labelledby="ice-claims-title">
@@ -209,9 +235,9 @@ function IceStatisticsPage() {
         <section className="ice-panel ice-finance-table" aria-labelledby="ice-students-title">
           <div className="ice-section-heading"><div><h2 id="ice-students-title">По ученикам</h2><p className="ice-muted">{share ? 'Доля наставника за период' : 'Движение денег за период'}</p></div></div>
           {data.by_student?.length ? <div className="ice-table-wrap"><table>
-            <thead><tr><th scope="col">Ученик</th><th scope="col">Начислено</th><th scope="col">Получено</th></tr></thead>
+            <thead><tr><th scope="col">Ученик</th><th scope="col">Начислено</th><th scope="col">Получено</th><th scope="col">Ожидается</th></tr></thead>
             <tbody>{data.by_student.map(row => <tr key={row.student_id}>
-              <th scope="row">{row.display_name}</th><td>{iceStatsAmount(row[key('charged')])}</td><td>{iceStatsAmount(row[key('received')])}</td>
+              <th scope="row">{row.display_name}</th><td>{iceStatsAmount(row[key('charged')])}</td><td>{iceStatsAmount(row[key('received')])}</td><td>{row.forecast_kop == null ? '—' : iceStatsAmount(row.forecast_kop)}</td>
             </tr>)}</tbody>
           </table></div> : <p className="ice-empty">За этот период операций нет.</p>}
         </section>
