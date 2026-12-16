@@ -1,0 +1,36 @@
+name: Site connection check
+
+# Read-only. Looks at nginx access lines around the reported outage.
+# Does not restart anything and does not touch the database.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/site-connection-check.yml'
+
+jobs:
+  diagnose:
+    name: Check host nginx and containers
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Read server status
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          timeout: 3m
+          command_timeout: 8m
+          script_stop: false
+          script: |
+            set +e
+            echo BEGIN_LOGS
+            echo "utc $(date -u '+%Y-%m-%d %H:%M:%S')"
+            echo "--- home ip lines today ---"
+            grep -F '178.155.114.9' /var/log/nginx/access.log | tail -n 20
+            echo "HOME_COUNT $(grep -c -F '178.155.114.9' /var/log/nginx/access.log)"
+            echo "--- lines at 11:26-11:28 UTC ---"
+            grep -E '30/Nov/2026:11:2[6-8]' /var/log/nginx/access.log | awk '{print $1, $4, $6, $7, $9}'
+            echo END_LOGS
