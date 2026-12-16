@@ -1,17 +1,22 @@
+from datetime import timedelta
+import mimetypes
+
 from common.drf import UUID_LOOKUP_REGEX
 from django.contrib.auth import get_user_model
 from django.db.models import Q
+from django.http import FileResponse
+from django.utils import timezone
 from django.utils.dateparse import parse_datetime
-from rest_framework import mixins, status, viewsets
+from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from . import chat_services
-from .models import ChatMessage
+from .models import ChatMessage, ChatMessageAttachment
 from .serializers import (
     ChatMessageCreateSerializer,
     ChatMessageForwardSerializer,
@@ -19,6 +24,10 @@ from .serializers import (
     ChatParticipantSerializer,
     DirectThreadSerializer,
 )
+
+
+class ChatPrivacySerializer(serializers.Serializer):
+    hide_online = serializers.BooleanField()
 
 
 class ChatThreadViewSet(
@@ -34,6 +43,49 @@ class ChatThreadViewSet(
 
     def get_queryset(self):
         return chat_services.threads_for_user(self.request.user)
+
+    @action(detail=False, methods=["get", "patch"])
+    def privacy(self, request):
+        if request.method == "PATCH":
+            form = ChatPrivacySerializer(data=request.data)
+            form.is_valid(raise_exception=True)
+            hidden = form.validated_data["hide_online"]
+            get_user_model().objects.filter(pk=request.user.pk).update(
+                chat_hide_online=hidden
+            )
+        else:
+            hidden = request.user.chat_hide_online
+        return Response({"hide_online": hidden})
+
+    @action(detail=True, methods=["get"])
+    def presence(self, request, public_id=None):
+        thread = chat_services.thread_for_user(
+            user=request.user, thread_public_id=public_id
+        )
+        other = (
+            thread.student
+            if thread.mentor_id == request.user.pk
+            else thread.mentor
+        )
+        age = (
+            timezone.now() - other.chat_last_seen_at
+            if other.chat_last_seen_at and other.is_active
+            else timedelta.max
+        )
+        if other.chat_hide_online:
+            if age < timedelta(days=3):
+                presence = "recently"
+            elif age < timedelta(days=7):
+                presence = "week"
+            elif age < timedelta(days=30):
+                presence = "month"
+            else:
+                presence = "long_ago"
+        else:
+            presence = "online" if age < timedelta(seconds=75) else "offline"
+        return Response(
+            {"status": presence}, headers={"Cache-Control": "no-store"}
+        )
 
     @action(detail=False, methods=["get"])
     def contacts(self, request):
@@ -168,8 +220,51 @@ class ChatMessageViewSet(viewsets.GenericViewSet):
     lookup_field = "public_id"
     lookup_value_regex = UUID_LOOKUP_REGEX
     serializer_class = ChatMessageSerializer
-    http_method_names = ["patch", "delete", "post", "head", "options"]
+    http_method_names = ["get", "patch", "delete", "post", "head", "options"]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
+
+    @action(detail=True, methods=["get"])
+    def image(self, request, public_id=None):
+        message = chat_services.message_for_user(
+            user=request.user, message_public_id=public_id
+        )
+        if message.is_deleted:
+            raise NotFound()
+        position = request.query_params.get("position")
+        if position is None:
+            file = (
+                message.attachment
+                if message.kind == ChatMessage.Kind.IMAGE
+                else None
+            )
+        else:
+            file = next(
+                (
+                    item.file
+                    for item in message.attachments.all()
+                    if str(item.sort_order) == position
+                    and item.kind == ChatMessageAttachment.Kind.IMAGE
+                ),
+                None,
+            )
+        if not file:
+            raise NotFound()
+        content_type = mimetypes.guess_type(file.name)[0]
+        if content_type not in {
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+            "image/gif",
+        }:
+            raise NotFound()
+        try:
+            handle = file.open("rb")
+        except FileNotFoundError as exc:
+            raise NotFound() from exc
+        response = FileResponse(handle, content_type=content_type)
+        response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
 
     def partial_update(self, request, public_id=None):
         message = chat_services.message_for_user(

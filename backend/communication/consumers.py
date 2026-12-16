@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 import math
 
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
+from django.db.models import Q
+from django.utils import timezone
 
 from . import chat_services
 from .board_document import (
@@ -28,6 +31,15 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
 
     group_name = None
 
+    @database_sync_to_async
+    def record_activity(self):
+        user = self.scope["user"]
+        now = timezone.now()
+        type(user).objects.filter(pk=user.pk, is_active=True).filter(
+            Q(chat_last_seen_at__isnull=True)
+            | Q(chat_last_seen_at__lt=now - timedelta(seconds=25))
+        ).update(chat_last_seen_at=now)
+
     async def connect(self):
         user = self.scope.get("user")
         if (
@@ -40,6 +52,7 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
         self.group_name = notification_group(user.public_id)
         await self.channel_layer.group_add(self.group_name, self.channel_name)
         await self.accept()
+        await self.record_activity()
         await self.send_json({"event": "connected", "payload": {}})
 
     async def disconnect(self, code):
@@ -50,6 +63,7 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
 
     async def receive_json(self, content, **kwargs):
         if content.get("event") == "ping":
+            await self.record_activity()
             await self.send_json({"event": "pong", "payload": {}})
             return
         await self.send_json(

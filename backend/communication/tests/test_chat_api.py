@@ -1,5 +1,8 @@
 """Tests for chat API"""
 
+from datetime import timedelta
+
+from django.utils import timezone
 import pytest
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -114,6 +117,35 @@ class TestChatApi:
         assert client.get(messages).status_code == status.HTTP_200_OK
         reply = client.post(messages, {"body": "Привет!"}, format="json")
         assert reply.status_code == status.HTTP_201_CREATED
+
+    def test_chat_presence_respects_privacy(
+        self, student_client, mentor_client, mentor_user, student_user
+    ):
+        base = "/api/communication/chat/threads/"
+        opened = student_client.get(
+            f"{base}open/", {"user": str(mentor_user.public_id)}
+        )
+        path = f"{base}{opened.data['public_id']}/presence/"
+        assert student_client.get(path).data == {"status": "offline"}
+
+        users = type(mentor_user).objects.filter(pk=mentor_user.pk)
+        now = timezone.now()
+        users.update(chat_last_seen_at=now)
+        assert student_client.get(path).data == {"status": "online"}
+        assert mentor_client.patch(
+            f"{base}privacy/", {"hide_online": True}, format="json"
+        ).data == {"hide_online": True}
+        mentor_user.refresh_from_db()
+        assert mentor_client.get(f"{base}privacy/").data == {
+            "hide_online": True
+        }
+        assert student_client.get(f"{base}privacy/").data == {
+            "hide_online": False
+        }
+        assert student_client.get(path).data == {"status": "recently"}
+        for days, expected in [(4, "week"), (10, "month"), (35, "long_ago")]:
+            users.update(chat_last_seen_at=now - timedelta(days=days))
+            assert student_client.get(path).data == {"status": expected}
 
     def test_mentor_opens_thread_with_any_student(
         self, mentor_client, mentor_user, student_user
@@ -495,7 +527,13 @@ class TestChatApi:
         )
         assert img_resp.status_code == status.HTTP_201_CREATED
         assert img_resp.data["kind"] == "image"
-        assert img_resp.data["attachment_url"]
+        url = img_resp.data["attachments"][0]["image_path"]
+        assert url.startswith("/api/communication/chat/messages/")
+        image_response = student_client.get(url)
+        assert image_response.status_code == status.HTTP_200_OK
+        assert image_response["Content-Type"] == "image/png"
+        assert b"".join(image_response.streaming_content) == png
+        assert APIClient().get(url).status_code == status.HTTP_401_UNAUTHORIZED
         assert len(img_resp.data["attachments"]) == 1
         assert "скрин" in img_resp.data["body"]
         assert img_resp.data["is_mine"] is True

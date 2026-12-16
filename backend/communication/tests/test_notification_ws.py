@@ -40,6 +40,8 @@ class TestNotificationWebSocket:
             assert connected
             hello = await communicator.receive_json_from()
             assert hello["event"] == "connected"
+            await sync_to_async(student_user.refresh_from_db)()
+            assert student_user.chat_last_seen_at is not None
 
             note = await sync_to_async(UserNotification.objects.create)(
                 user=student_user,

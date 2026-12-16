@@ -232,6 +232,8 @@ class User(UUIDPublicIdMixin, AbstractBaseUser, PermissionsMixin):
         auto_now=True,
         help_text=_("Время последнего входа"),
     )
+    chat_last_seen_at = models.DateTimeField(null=True, blank=True)
+    chat_hide_online = models.BooleanField(default=False)
     is_active = models.BooleanField(
         verbose_name=_("Активен"),
         default=True,

@@ -345,6 +345,7 @@ function openNotificationsWs(onEvent) {
   let ws;
   let stopped = false;
   let retryTimer = null;
+  let heartbeat = null;
 
   const connect = () => {
     if (stopped) return;
@@ -356,7 +357,11 @@ function openNotificationsWs(onEvent) {
     const url = `${getWsBase()}/ws/notifications/?token=${encodeURIComponent(token)}`;
     ws = new WebSocket(url);
     ws.onopen = () => {
-      try { ws.send(JSON.stringify({ event: 'ping' })); } catch (_) { /* ignore */ }
+      const ping = () => {
+        if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ event: 'ping' }));
+      };
+      ping();
+      heartbeat = setInterval(ping, 30000);
     };
     ws.onmessage = (event) => {
       try {
@@ -368,6 +373,7 @@ function openNotificationsWs(onEvent) {
       } catch (_) { /* ignore malformed */ }
     };
     ws.onclose = () => {
+      clearInterval(heartbeat);
       if (!stopped) retryTimer = setTimeout(connect, 3000);
     };
   };
@@ -375,6 +381,7 @@ function openNotificationsWs(onEvent) {
   connect();
   return () => {
     stopped = true;
+    clearInterval(heartbeat);
     if (retryTimer) clearTimeout(retryTimer);
     if (ws && ws.readyState <= WebSocket.OPEN) {
       try { ws.close(); } catch (_) { /* ignore */ }
@@ -729,6 +736,8 @@ async function fetchApiJson(path, opts = {}) {
     auth = false,
     headers: extraHeaders = {},
     _retry = true,
+    responseType,
+    signal,
   } = opts;
   const url = `${getApiBase()}${path.startsWith('/') ? path : '/' + path}`;
   const headers = { ...extraHeaders };
@@ -742,7 +751,9 @@ async function fetchApiJson(path, opts = {}) {
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
     credentials: 'omit',
+    signal,
   });
+  if (res.ok && responseType === 'blob') return res.blob();
   const text = await res.text();
   let data = null;
   try {

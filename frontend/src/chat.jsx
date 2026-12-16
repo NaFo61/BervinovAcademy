@@ -49,10 +49,10 @@ function messagePreview(message) {
 function messageAttachments(message) {
   if (!message || message.is_deleted) return [];
   if (Array.isArray(message.attachments) && message.attachments.length) {
-    return message.attachments.map((a) => ({ kind: a.kind || 'image', url: window.mediaUrl?.(a.url) || a.url || '', sort_order: a.sort_order ?? 0 }))
+    return message.attachments.map((a) => ({ kind: a.kind || 'image', url: a.image_path || a.url || '', sort_order: a.sort_order ?? 0 }))
       .filter((a) => a.url).sort((a, b) => a.sort_order - b.sort_order);
   }
-  const url = window.mediaUrl?.(message.attachment_url) || message.attachment_url || '';
+  const url = message.attachment_url || '';
   return url ? [{ kind: message.kind === 'video' ? 'video' : 'image', url, sort_order: 0 }] : [];
 }
 function isChatMessageMine(message, myId) {
@@ -120,16 +120,79 @@ function MediaLightbox({ item, onClose }) {
     </div>
   </div>;
 }
+function ChatImagePreview({ url, single, onOpen }) {
+  const ref = React.useRef(null);
+  const [visible, setVisible] = React.useState(false);
+  const [image, setImage] = React.useState('');
+  const [failed, setFailed] = React.useState(false);
+  const [attempt, setAttempt] = React.useState(0);
+
+  React.useEffect(() => {
+    if (!window.IntersectionObserver) { setVisible(true); return undefined; }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setVisible(true);
+        observer.disconnect();
+      }
+    });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+
+  React.useEffect(() => {
+    if (!visible || !url.startsWith('/api/')) return undefined;
+    const controller = new AbortController();
+    let objectUrl;
+    setImage('');
+    setFailed(false);
+    window.fetchApiJson(url, { auth: true, responseType: 'blob', signal: controller.signal })
+      .then((blob) => {
+        if (controller.signal.aborted) return;
+        objectUrl = URL.createObjectURL(blob);
+        setImage(objectUrl);
+      })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [url, visible, attempt]);
+
+  const src = url.startsWith('/api/') ? image : window.mediaUrl(url);
+  return <button ref={ref} type="button" aria-label={failed ? 'Загрузить фото снова' : 'Открыть изображение'}
+    disabled={!failed && !src}
+    onClick={() => {
+      if (failed) { setFailed(false); setAttempt((value) => value + 1); }
+      else onOpen({ kind: 'image', url: src });
+    }}
+    className={`grid w-full place-items-center overflow-hidden bg-slate-950/10 ${single ? 'min-h-28' : 'aspect-square'}`}>
+    {failed
+      ? <span className="p-3 text-xs">Фото не загрузилось. Повторить</span>
+      : src
+        ? <img key={attempt} src={src} alt="Фото" onError={() => setFailed(true)}
+          className={single ? 'max-h-80 w-full object-contain' : 'h-full w-full object-cover'} />
+        : <span className="p-3 text-xs opacity-70">Загрузка фото…</span>}
+  </button>;
+}
 function AlbumGrid({ items, onOpen }) {
   if (!items.length) return null;
   const cols = items.length === 1 ? 'grid-cols-1' : items.length <= 4 ? 'grid-cols-2' : 'grid-cols-3';
-  return <div className={`mb-2 -mx-1 grid overflow-hidden rounded-xl bg-black/10 ${cols} gap-1`}>
-    {items.map((item, index) => <button type="button" key={`${item.url}-${index}`} onClick={() => onOpen(item)} aria-label={item.kind === 'video' ? 'Открыть видео' : 'Открыть изображение'} className={`group/media relative min-h-[104px] overflow-hidden bg-black focus:outline-none focus:ring-2 focus:ring-violet-300 ${items.length === 1 ? 'max-h-80' : 'aspect-square'}`}>
-      {item.kind === 'video' ? <video preload="metadata" src={item.url} className="h-full w-full object-cover" /> : <img src={item.url} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-200 group-hover/media:scale-[1.03]" />}
-      {item.kind === 'video' && <span className="absolute inset-0 grid place-items-center bg-black/20"><span className="grid h-10 w-10 place-items-center rounded-full bg-white/90 text-violet-700 shadow"><I.Play className="h-4 w-4" /></span></span>}
-    </button>)}
+  const width = items.length === 1 ? 'w-[min(60vw,240px)]' : 'w-[min(60vw,320px)]';
+  return <div className={`mb-2 grid max-w-full overflow-hidden rounded-xl bg-black/10 ${width} ${cols} gap-1`}>
+    {items.map((item, index) => {
+      const key = `${item.sort_order}-${index}`;
+      if (item.kind !== 'video') {
+        return <ChatImagePreview key={key} url={item.url} single={items.length === 1} onOpen={onOpen} />;
+      }
+      const url = window.mediaUrl(item.url);
+      return <button type="button" key={key} onClick={() => onOpen({ ...item, url })} aria-label="Открыть видео" className={`relative min-h-[104px] overflow-hidden bg-black ${items.length === 1 ? 'max-h-80' : 'aspect-square'}`}>
+        <video preload="metadata" src={url} className="h-full w-full object-cover" />
+        <span className="absolute inset-0 grid place-items-center bg-black/20"><span className="grid h-10 w-10 place-items-center rounded-full bg-white/90 text-violet-700 shadow"><I.Play className="h-4 w-4" /></span></span>
+      </button>;
+    })}
   </div>;
 }
+
 function ReplyQuote({ reply, mine, onJumpTo }) {
   if (!reply) return null;
   return <button type="button" onClick={() => onJumpTo?.(reply.public_id)} className={`mb-2 w-full rounded-xl border-l-2 px-3 py-2 text-left text-xs transition hover:brightness-95 ${mine ? 'border-white/70 bg-white/15 text-white/90' : 'border-violet-500 bg-violet-50 text-ink/80'}`}>
@@ -215,8 +278,76 @@ function ForwardModal({ open, threads, currentThreadId, onClose, onPick, busy })
   if (!open) return null; const options = threads.filter((t) => t.public_id !== currentThreadId);
   return <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onMouseDown={onClose}><div ref={dialogRef} tabIndex="-1" role="dialog" aria-modal="true" aria-label="Переслать в диалог" onMouseDown={(e) => e.stopPropagation()} className="max-h-[85dvh] w-full max-w-md rounded-t-2xl bg-white shadow-soft outline-none sm:rounded-2xl"><div className="flex items-center justify-between border-b border-black/[.06] px-4 py-3"><b>Переслать в диалог</b><button type="button" aria-label="Закрыть" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg ring-1 ring-black/[.08]"><I.X className="h-4 w-4" /></button></div><div className="max-h-[65dvh] overflow-y-auto p-2">{options.length ? options.map((t) => <button key={t.public_id} type="button" disabled={busy} onClick={() => onPick(t)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-black/[.03] disabled:opacity-50"><ChatAvatar user={t.other_participant} size="sm" /><span className="min-w-0"><b className="block truncate text-sm">{chatParticipantName(t.other_participant)}</b><span className="block truncate text-xs text-ink/45">{t.last_message_preview || 'Нет сообщений'}</span></span></button>) : <EmptyState title="Нет других диалогов">Сначала откройте ещё один чат.</EmptyState>}</div></div></div>;
 }
+const CHAT_PRESENCE_LABELS = {
+  online: 'В сети',
+  offline: 'Не в сети',
+  recently: 'Был(а) недавно',
+  week: 'Был(а) на этой неделе',
+  month: 'Был(а) в этом месяце',
+  long_ago: 'Был(а) давно',
+};
+
+function ChatPresence({ threadId, embedded }) {
+  const [status, setStatus] = React.useState(null);
+  React.useEffect(() => {
+    if (!threadId) return undefined;
+    const controller = new AbortController();
+    const load = async () => {
+      try {
+        const path = `/api/communication/chat/threads/${encodeURIComponent(threadId)}/presence/`;
+        const result = await window.fetchApiJson(path, { auth: true, signal: controller.signal });
+        if (!controller.signal.aborted) setStatus(result.status);
+      } catch (_) {
+        if (!controller.signal.aborted) setStatus(null);
+      }
+    };
+    load();
+    const timer = setInterval(load, 15000);
+    return () => { controller.abort(); clearInterval(timer); };
+  }, [threadId]);
+  return <div className={`text-[11px] ${status === 'online' ? 'font-semibold text-emerald-600' : embedded ? 'text-white/45' : 'text-ink/50'}`}>
+    {CHAT_PRESENCE_LABELS[status] || 'Статус недоступен'}
+  </div>;
+}
+
+function ChatPrivacySettings() {
+  const path = '/api/communication/chat/threads/privacy/';
+  const [hidden, setHidden] = React.useState(null);
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState('');
+  const load = async () => {
+    setError('');
+    try {
+      const data = await window.fetchApiJson(path, { auth: true });
+      setHidden(data.hide_online);
+    } catch (e) { setError(e.message || 'Не удалось загрузить настройку.'); }
+  };
+  const save = async (value) => {
+    setBusy(true);
+    setError('');
+    try {
+      const data = await window.fetchApiJson(path, { auth: true, method: 'PATCH', body: { hide_online: value } });
+      setHidden(data.hide_online);
+    } catch (e) { setError(e.message || 'Не удалось сохранить настройку.'); }
+    finally { setBusy(false); }
+  };
+  return <details onToggle={(e) => { if (e.currentTarget.open) load(); }} className="relative">
+    <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-semibold hover:bg-black/[.04]">
+      <I.Settings className="h-4 w-4" />Настройки чата
+    </summary>
+    <div className="absolute right-0 z-30 mt-2 w-72 max-w-[85vw] rounded-xl bg-white p-4 text-ink shadow-soft ring-1 ring-black/[.08]">
+      <label className="flex items-start gap-2 text-sm font-semibold">
+        <input type="checkbox" checked={hidden === true} disabled={hidden === null || busy}
+          onChange={(e) => save(e.target.checked)} className="mt-1" />
+        Скрывать статус «В сети»
+      </label>
+      <p className="mt-2 text-xs text-ink/60">Собеседники увидят только примерный период активности, например «Был(а) недавно».</p>
+      {error && <p role="alert" className="mt-2 text-xs text-red-700">{error}</p>}
+    </div>
+  </details>;
+}
 function ChatThreadView({ thread, onBack, compact = false, embedded = false, inCall = false, navigate, onThreadActivity, onOpenWhiteboard, onOpenLessonSummary, markReadOnView = true, onUnreadMessage, onMarkedRead, threads = [] }) {
-  const [messages, setMessages] = React.useState([]); const [loading, setLoading] = React.useState(true); const [loadingMore, setLoadingMore] = React.useState(false); const [hasMore, setHasMore] = React.useState(false); const [error, setError] = React.useState(''); const [sending, setSending] = React.useState(false); const [editBusy, setEditBusy] = React.useState(false); const [editingId, setEditingId] = React.useState(null); const [replyTo, setReplyTo] = React.useState(null); const [forwardMsg, setForwardMsg] = React.useState(null); const [forwardBusy, setForwardBusy] = React.useState(false); const [wsState, setWsState] = React.useState('connecting'); const [pendingDeleteId, setPendingDeleteId] = React.useState(null);
+  const [messages, setMessages] = React.useState([]); const [loading, setLoading] = React.useState(true); const [loadingMore, setLoadingMore] = React.useState(false); const [hasMore, setHasMore] = React.useState(false); const [error, setError] = React.useState(''); const [sending, setSending] = React.useState(false); const [editBusy, setEditBusy] = React.useState(false); const [editingId, setEditingId] = React.useState(null); const [replyTo, setReplyTo] = React.useState(null); const [forwardMsg, setForwardMsg] = React.useState(null); const [forwardBusy, setForwardBusy] = React.useState(false); const [pendingDeleteId, setPendingDeleteId] = React.useState(null);
   const listRef = React.useRef(null); const stickRef = React.useRef(true); const markedRef = React.useRef(onMarkedRead); const activityRef = React.useRef(onThreadActivity); const unreadRef = React.useRef(onUnreadMessage); const previousMarkRef = React.useRef(markReadOnView);
   const token = window.getAccessToken(); const myId = window.currentUserPublicId ? window.currentUserPublicId(token) : String((token ? window.parseJwtPayload(token) : {})?.public_id || (token ? window.parseJwtPayload(token) : {})?.user_id || ''); const other = thread?.other_participant;
   React.useEffect(() => { markedRef.current = onMarkedRead; activityRef.current = onThreadActivity; unreadRef.current = onUnreadMessage; }, [onMarkedRead, onThreadActivity, onUnreadMessage]);
@@ -231,8 +362,8 @@ function ChatThreadView({ thread, onBack, compact = false, embedded = false, inC
   }, [thread?.public_id, markReadOnView]);
   React.useEffect(() => { if (thread?.public_id) { setEditingId(null); setReplyTo(null); stickRef.current = true; loadMessages(); } }, [thread?.public_id, loadMessages]);
   React.useEffect(() => {
-    if (!thread?.public_id) return undefined; setWsState('connecting');
-    const close = window.openChatThreadWs(thread.public_id, (data) => { if (data.event === 'connected') { setWsState('online'); return; } const payload = data.payload; if (!payload?.public_id) return;
+    if (!thread?.public_id) return undefined;
+    const close = window.openChatThreadWs(thread.public_id, (data) => { const payload = data.payload; if (!payload?.public_id) return;
       if (data.event === 'message.new') {
         setMessages((old) => {
           let next = old;
@@ -247,7 +378,7 @@ function ChatThreadView({ thread, onBack, compact = false, embedded = false, inC
       }
       if (data.event === 'message.updated' || data.event === 'message.deleted') { setMessages((old) => upsertChatMessage(old, payload)); notifyActivity(payload); }
     });
-    return () => { close?.(); setWsState('offline'); };
+    return () => close?.();
   }, [thread?.public_id, myId, markReadOnView, notifyActivity, scrollToBottom]);
   React.useEffect(() => { const opened = !previousMarkRef.current && markReadOnView; previousMarkRef.current = markReadOnView; if (!thread?.public_id || !opened) return undefined; let cancelled = false; (async () => { try { await window.fetchApiJson(`/api/communication/chat/threads/${encodeURIComponent(thread.public_id)}/read/`, { method: 'POST', auth: true }); if (!cancelled) { markedRef.current?.(); window.refreshChatUnread?.(); } } catch (_) { /* ignore */ } })(); return () => { cancelled = true; }; }, [thread?.public_id, markReadOnView]);
   React.useEffect(() => { if (!loading) scrollToBottom(true); }, [loading, thread?.public_id, scrollToBottom]);
@@ -262,9 +393,8 @@ function ChatThreadView({ thread, onBack, compact = false, embedded = false, inC
   const saveEdit = async (id, body) => { setEditBusy(true); setError(''); try { const msg = await window.fetchApiJson(`/api/communication/chat/messages/${encodeURIComponent(id)}/`, { method: 'PATCH', body: { body }, auth: true }); setMessages((old) => upsertChatMessage(old, msg)); setEditingId(null); notifyActivity(msg); } catch (e) { setError(e.message || 'Не удалось сохранить'); } finally { setEditBusy(false); } };
   const deleteMessage = async (id) => { if (!id) return; setError(''); try { const msg = await window.fetchApiJson(`/api/communication/chat/messages/${encodeURIComponent(id)}/`, { method: 'DELETE', auth: true }); setMessages((old) => upsertChatMessage(old, msg)); notifyActivity(msg); } catch (e) { setError(e.message || 'Не удалось удалить'); } finally { setPendingDeleteId(null); } };
   const forwardTo = async (target) => { if (!forwardMsg?.public_id || !target?.public_id) return; setForwardBusy(true); try { await window.fetchApiJson(`/api/communication/chat/messages/${encodeURIComponent(forwardMsg.public_id)}/forward/`, { method: 'POST', body: { thread: target.public_id }, auth: true }); setForwardMsg(null); notifyActivity({ created_at: new Date().toISOString() }); } catch (e) { setError(e.message || 'Не удалось переслать'); } finally { setForwardBusy(false); } };
-  const status = wsState === 'online' ? 'подключено' : wsState === 'connecting' ? 'подключение…' : 'нет связи';
   return <div className={`flex min-h-0 flex-col ${compact || embedded ? 'h-full' : 'h-[min(72vh,760px)]'} ${embedded ? 'bg-[#0a1020]' : 'bg-paper'}`}>
-    <div className={`flex shrink-0 items-center gap-3 border-b px-4 py-3 ${embedded ? 'border-white/10 text-white' : 'border-black/[.06] bg-white'}`}>{onBack && <button type="button" aria-label={embedded ? 'Закрыть чат' : 'К списку диалогов'} onClick={onBack} className={`grid h-9 w-9 place-items-center rounded-xl ${embedded ? 'bg-white/10' : 'md:hidden ring-1 ring-black/[.08]'}`}>{embedded ? <I.X className="h-4 w-4" /> : <I.ChevronRight className="h-5 w-5 rotate-180" />}</button>}<ChatAvatar user={other} size="sm" /><div className="min-w-0 flex-1"><button type="button" onClick={() => other?.public_id && window.openStudentProfile?.(navigate, other.public_id)} className="block max-w-full truncate text-left text-sm font-bold hover:text-violet-600">{chatParticipantName(other)}</button><div className={`text-[11px] ${embedded ? 'text-white/45' : 'text-ink/45'}`}>{status}</div></div></div>
+    <div className={`flex shrink-0 items-center gap-3 border-b px-4 py-3 ${embedded ? 'border-white/10 text-white' : 'border-black/[.06] bg-white'}`}>{onBack && <button type="button" aria-label={embedded ? 'Закрыть чат' : 'К списку диалогов'} onClick={onBack} className={`grid h-9 w-9 place-items-center rounded-xl ${embedded ? 'bg-white/10' : 'md:hidden ring-1 ring-black/[.08]'}`}>{embedded ? <I.X className="h-4 w-4" /> : <I.ChevronRight className="h-5 w-5 rotate-180" />}</button>}<ChatAvatar user={other} size="sm" /><div className="min-w-0 flex-1"><button type="button" onClick={() => other?.public_id && window.openStudentProfile?.(navigate, other.public_id)} className="block max-w-full truncate text-left text-sm font-bold hover:text-violet-600">{chatParticipantName(other)}</button><ChatPresence key={thread?.public_id} threadId={thread?.public_id} embedded={embedded} /></div></div>
     <div ref={listRef} onScroll={() => { const node = listRef.current; if (node) stickRef.current = node.scrollHeight - node.scrollTop - node.clientHeight < 80; }} className={`min-h-0 flex-1 overflow-y-auto px-3 py-4 scrollbar-thin sm:px-4 ${embedded ? 'bg-[#070b18]' : ''}`}>{hasMore && <div className="mb-3 text-center"><button type="button" disabled={loadingMore} onClick={() => messages.length && loadMessages(messages[0].created_at)} className="text-xs font-semibold text-violet-600 hover:underline">{loadingMore ? 'Загрузка…' : 'Показать раньше'}</button></div>}
       {loading ? <div className={`py-16 text-center text-sm ${embedded ? 'text-white/45' : 'text-ink/45'}`}>Загрузка сообщений…</div> : !messages.length ? <EmptyState icon={I.Send} title="Пока нет сообщений">Начните разговор — собеседник увидит его сразу.</EmptyState> : messages.map((msg, index) => <React.Fragment key={msg.public_id}>{(!index || chatDateKey(messages[index - 1].created_at) !== chatDateKey(msg.created_at)) && <div className={`my-4 flex justify-center ${embedded ? 'text-white/45' : 'text-ink/40'}`}><span className={`rounded-full px-3 py-1 text-[11px] font-semibold ${embedded ? 'bg-white/8' : 'bg-black/[.04]'}`}>{formatChatDateLabel(msg.created_at)}</span></div>}<ChatBubble message={msg} mine={isChatMessageMine(msg, myId)} editing={editingId === msg.public_id} editBusy={editBusy} onEdit={() => setEditingId(msg.public_id)} onDelete={() => setPendingDeleteId(msg.public_id)} onReply={(m) => setReplyTo({ public_id: m.public_id, sender: m.sender, body_preview: messagePreview(m), kind: m.kind })} onForward={setForwardMsg} onSaveEdit={(body) => saveEdit(msg.public_id, body)} onCancelEdit={() => setEditingId(null)} onJumpTo={jumpTo} navigate={navigate} inCall={inCall} onOpenWhiteboard={onOpenWhiteboard} onOpenLessonSummary={onOpenLessonSummary} /></React.Fragment>)}</div>
     {error && <div className={`mx-4 mb-2 rounded-xl px-3 py-2 text-xs ring-1 ${embedded ? 'bg-red-500/15 text-red-200 ring-red-400/30' : 'bg-red-50 text-red-700 ring-red-200'}`}>{error}</div>}
@@ -350,7 +480,7 @@ function MessagesPage({ navigate, hashParams }) {
     else window.openChatWithUser(navigate, id);
   };
   return <div data-screen-label="Messages" className="min-h-[calc(100dvh-4rem)] bg-paper">{previewConfId && WhiteboardPreviewModal && <WhiteboardPreviewModal conferenceId={previewConfId} onClose={() => setPreviewConfId(null)} />}{summaryConfId && LessonSummaryModal && <LessonSummaryModal conferenceId={summaryConfId} onClose={() => setSummaryConfId(null)} />}
-    <header className="border-b border-black/[.04] bg-white py-3 sm:py-5"><div className="mx-auto flex max-w-6xl items-baseline justify-between px-4 sm:px-8"><div><h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">Сообщения</h1><p className="hidden text-sm text-ink/55 sm:block">Переписка с командой Академии</p></div></div></header>
+    <header className="border-b border-black/[.04] bg-white py-3 sm:py-5"><div className="mx-auto flex max-w-6xl items-baseline justify-between gap-2 px-4 sm:px-8"><div><h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">Сообщения</h1><p className="hidden text-sm text-ink/55 sm:block">Переписка с командой Академии</p></div><ChatPrivacySettings /></div></header>
     <main className="mx-auto max-w-6xl px-0 py-0 sm:px-5 sm:py-5">{error && <div className="mx-4 mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700 ring-1 ring-red-200 sm:mx-0">{error}</div>}<div className="grid min-h-[calc(100dvh-4rem)] overflow-hidden bg-white sm:min-h-[min(76vh,780px)] sm:rounded-2xl sm:shadow-soft sm:ring-1 sm:ring-black/[.04] md:grid-cols-[300px_minmax(0,1fr)]">
       <aside className={`border-r border-black/[.06] ${onMobileThread ? 'hidden md:block' : 'block'}`}><div className="border-b border-black/[.06] px-4 py-3"><div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-sm font-bold">Диалоги</h2><button type="button" aria-expanded={showContacts} onClick={() => setShowContacts(!showContacts)} className="rounded-lg bg-sky-50 px-2 py-1.5 text-xs font-bold text-sky-800 hover:bg-sky-100">Написать команде</button></div>{threads.length > 0 && <label className="flex h-9 items-center gap-2 rounded-lg bg-black/[.02] px-2 ring-1 ring-black/[.08]"><I.Search className="h-3.5 w-3.5 shrink-0 text-ink/40" /><input type="search" value={threadSearch} onChange={(e) => setThreadSearch(e.target.value)} placeholder="Поиск…" className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-ink/40" /></label>}</div>
         {showContacts && <ChatContacts onPick={pickContact} />}

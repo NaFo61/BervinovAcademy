@@ -328,10 +328,11 @@ class ChatMessageRefSerializer(serializers.ModelSerializer):
 
 class ChatAttachmentSerializer(serializers.ModelSerializer):
     url = serializers.SerializerMethodField()
+    image_path = serializers.SerializerMethodField()
 
     class Meta:
         model = ChatMessageAttachment
-        fields = ("kind", "url", "sort_order")
+        fields = ("kind", "url", "image_path", "sort_order")
 
     def get_url(self, obj):
         if not obj.file:
@@ -341,6 +342,15 @@ class ChatAttachmentSerializer(serializers.ModelSerializer):
         if request is not None:
             return request.build_absolute_uri(url)
         return url
+
+    def get_image_path(self, obj):
+        if not obj.file or obj.kind != ChatMessageAttachment.Kind.IMAGE:
+            return None
+        message_id = self.context.get("message_id") or obj.message.public_id
+        return (
+            f"/api/communication/chat/messages/{message_id}/"
+            f"image/?position={obj.sort_order}"
+        )
 
 
 class ChatMessageSerializer(serializers.ModelSerializer):
@@ -403,11 +413,18 @@ class ChatMessageSerializer(serializers.ModelSerializer):
                 {
                     "kind": kind,
                     "url": self._absolute_media_url(obj.attachment),
+                    "image_path": (
+                        f"/api/communication/chat/messages/{obj.public_id}/image/"
+                        if kind == ChatMessageAttachment.Kind.IMAGE
+                        else None
+                    ),
                     "sort_order": 0,
                 }
             ]
         return ChatAttachmentSerializer(
-            items, many=True, context=self.context
+            items,
+            many=True,
+            context={**self.context, "message_id": obj.public_id},
         ).data
 
     def get_attachment_url(self, obj):
