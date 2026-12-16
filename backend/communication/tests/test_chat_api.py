@@ -90,9 +90,14 @@ class TestChatApi:
             str(mentor_user.public_id),
             str(second.public_id),
         }
-        assert client.get(
+        found = client.get(f"{base}contacts/", {"q": "Мирон"}).data
+        assert [person["public_id"] for person in found["results"]] == [
+            str(second.public_id)
+        ]
+        self_open = client.get(
             f"{base}open/", {"user": str(first.public_id)}
-        ).status_code == status.HTTP_403_FORBIDDEN
+        )
+        assert self_open.status_code == status.HTTP_403_FORBIDDEN
 
         opened = client.get(f"{base}open/", {"user": str(second.public_id)})
         assert opened.status_code == status.HTTP_200_OK
