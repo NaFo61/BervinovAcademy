@@ -122,6 +122,8 @@ def mentor_may_message_student(*, mentor, student) -> bool:
 def can_open_thread(*, actor, other) -> bool:
     if actor.pk == other.pk:
         return False
+    if is_mentor_user(actor) and is_mentor_user(other):
+        return other.is_active
     if is_mentor_user(actor) and is_student_user(other):
         return mentor_may_message_student(mentor=actor, student=other)
     if is_student_user(actor) and is_mentor_user(other):
@@ -132,6 +134,9 @@ def can_open_thread(*, actor, other) -> bool:
 def normalize_thread_participants(*, actor, other) -> tuple[User, User]:
     if not can_open_thread(actor=actor, other=other):
         raise PermissionDenied("Нет доступа к диалогу с этим пользователем.")
+    if is_mentor_user(actor) and is_mentor_user(other):
+        # Keep the existing participant slots and use one order for both callers.
+        return (actor, other) if actor.pk < other.pk else (other, actor)
     if is_mentor_user(actor):
         return actor, other
     return other, actor
@@ -253,6 +258,14 @@ def open_thread(
 @transaction.atomic
 def get_or_create_thread(*, actor, other) -> DirectThread:
     mentor, student = normalize_thread_participants(actor=actor, other=other)
+    if is_mentor_user(student):
+        # A promoted student may already have a thread in the opposite order.
+        existing = DirectThread.objects.filter(
+            Q(mentor=mentor, student=student)
+            | Q(mentor=student, student=mentor)
+        ).first()
+        if existing is not None:
+            return existing
     thread, _created = DirectThread.objects.get_or_create(
         mentor=mentor,
         student=student,
@@ -584,7 +597,7 @@ def create_message(
         payload=_serialize_message_for_ws(message),
     )
 
-    # Уведомление собеседнику (ментор → студент и наоборот)
+    # Уведомление собеседнику
     if kind != ChatMessage.Kind.SYSTEM and sender is not None:
         recipient = (
             thread.student if sender.pk == thread.mentor_id else thread.mentor
@@ -603,8 +616,10 @@ def create_message(
             from communication.models import UserNotification
             from notify.dispatch import create_and_deliver, site_url
 
-            # In-app только для студента (ментор и так в кабинете).
-            persist = recipient.pk == thread.student_id
+            # Сотрудники получают личные сообщения коллег в уведомлениях.
+            persist = is_student_user(recipient) or (
+                is_mentor_user(sender) and is_mentor_user(recipient)
+            )
             other_id = (
                 thread.mentor.public_id
                 if recipient.pk == thread.student_id

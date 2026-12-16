@@ -37,18 +37,16 @@ class ChatThreadViewSet(
 
     @action(detail=False, methods=["get"])
     def contacts(self, request):
-        people = get_user_model().objects.none()
-        if chat_services.is_student_user(request.user):
-            people = (
-                get_user_model()
-                .objects.filter(is_active=True, role__in=("admin", "mentor"))
-                .order_by("role", "first_name", "last_name", "pk")
+        people = (
+            get_user_model()
+            .objects.filter(is_active=True, role__in=("admin", "mentor"))
+            .exclude(pk=request.user.pk)
+            .order_by("role", "first_name", "last_name", "pk")
+        )
+        for term in request.query_params.get("q", "")[:120].split():
+            people = people.filter(
+                Q(first_name__icontains=term) | Q(last_name__icontains=term)
             )
-            for term in request.query_params.get("q", "")[:120].split():
-                people = people.filter(
-                    Q(first_name__icontains=term)
-                    | Q(last_name__icontains=term)
-                )
         paginator = PageNumberPagination()
         paginator.page_size = 20
         page = paginator.paginate_queryset(people, request)

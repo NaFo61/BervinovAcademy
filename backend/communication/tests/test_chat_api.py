@@ -2,6 +2,7 @@
 
 import pytest
 from rest_framework import status
+from rest_framework.test import APIClient
 
 from communication.models import ChatMessage, DirectThread
 from content.models import Course
@@ -66,6 +67,50 @@ class TestChatApi:
             format="json",
         )
         assert sent.status_code == status.HTTP_201_CREATED
+
+    def test_team_members_can_find_and_message_each_other(self, mentor_user):
+        model = mentor_user.__class__
+        first = model.objects.create_user(
+            email="first@academy.test",
+            phone="+79001113001",
+            role="admin",
+            first_name="Кирилл",
+        )
+        second = model.objects.create_user(
+            email="second@academy.test",
+            phone="+79001113002",
+            role="admin",
+            first_name="Мирон",
+        )
+        client = APIClient()
+        client.force_authenticate(first)
+        base = "/api/communication/chat/threads/"
+        contacts = client.get(f"{base}contacts/").data["results"]
+        assert {person["public_id"] for person in contacts} == {
+            str(mentor_user.public_id),
+            str(second.public_id),
+        }
+        assert client.get(
+            f"{base}open/", {"user": str(first.public_id)}
+        ).status_code == status.HTTP_403_FORBIDDEN
+
+        opened = client.get(f"{base}open/", {"user": str(second.public_id)})
+        assert opened.status_code == status.HTTP_200_OK
+        thread_id = opened.data["public_id"]
+        messages = f"{base}{thread_id}/messages/"
+        sent = client.post(messages, {"body": "Привет!"}, format="json")
+        assert sent.status_code == status.HTTP_201_CREATED
+
+        client.force_authenticate(second)
+        reopened = client.get(f"{base}open/", {"user": str(first.public_id)})
+        assert reopened.status_code == status.HTTP_200_OK
+        assert reopened.data["public_id"] == thread_id
+        assert reopened.data["other_participant"]["public_id"] == str(
+            first.public_id
+        )
+        assert client.get(messages).status_code == status.HTTP_200_OK
+        reply = client.post(messages, {"body": "Привет!"}, format="json")
+        assert reply.status_code == status.HTTP_201_CREATED
 
     def test_mentor_opens_thread_with_any_student(
         self, mentor_client, mentor_user, student_user
