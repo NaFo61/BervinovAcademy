@@ -2660,8 +2660,9 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
   if (!token) {
     return (
       <div className="mx-auto max-w-md px-5 py-20 text-center">
-        <div className="text-2xl font-bold text-ink">Нужен вход</div>
-        <p className="mt-2 text-sm text-ink/60">Доска доступна после авторизации.</p>
+        <div className="text-2xl font-bold text-fg">Нужен вход</div>
+        <p className="mt-2 text-sm text-muted">Доска доступна после авторизации.</p>
+        <div className="mt-4"><window.ThemePicker /></div>
         <button
           type="button"
           onClick={() => navigate(Routes.AUTH)}
@@ -2679,7 +2680,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     item => item.type === 'text' && selectionIds.includes(item.id),
   );
   const fontControls = activeText && (
-    <div className="inline-flex items-center rounded-lg bg-sky-50 text-sky-900">
+    <div className="inline-flex items-center rounded-lg bg-info text-info-ink">
       {[-2, 2].map(delta => (
         <React.Fragment key={delta}>
           {delta > 0 && <output className="text-xs font-semibold">{activeText.size}</output>}
@@ -2704,11 +2705,11 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
   const showSize = !editor && (tool === 'pen' || (docRef.current.items || []).some(
     (item) => item.type === 'stroke' && selectionIds.includes(item.id),
   ));
-  const iconBtn = (active) => `h-9 w-9 rounded-xl inline-flex items-center justify-center ${active ? 'bg-sky-50 text-sky-800' : 'text-ink/70 hover:bg-black/[0.04]'} disabled:opacity-30`;
+  const iconBtn = (active) => `h-9 w-9 rounded-xl inline-flex items-center justify-center ${active ? 'bg-info text-info-ink' : 'text-secondary hover:bg-hover'} disabled:opacity-30`;
 
   return (
-    <div className={`${embedded ? 'absolute inset-0' : 'h-full'} min-h-0 bg-[#F6F8FC] flex flex-col`} data-board-embed={embedded ? '1' : '0'}>
-      {!embedded && <div className="shrink-0 h-8 px-2 flex items-center gap-2 border-b border-black/[0.08] bg-white">
+    <div className={`${embedded ? 'absolute inset-0' : 'h-full'} min-h-0 bg-paper flex flex-col`} data-board-embed={embedded ? '1' : '0'}>
+      {!embedded && <div className="shrink-0 h-8 px-2 flex items-center gap-2 border-b border-line bg-surface">
         <button
           type="button"
           data-board-back={backNav?.route ? '1' : '0'}
@@ -2719,24 +2720,25 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
           }}
           title={backNav?.title ? `К уроку: ${backNav.title}` : 'К уроку'}
           className={backNav?.route
-            ? 'h-7 px-2 rounded-lg bg-violet-50 text-xs font-medium text-violet-700 hover:bg-violet-100 shrink-0'
-            : 'h-7 px-2 rounded-lg text-xs font-medium text-ink/70 hover:bg-black/[0.04] shrink-0'}
+            ? 'h-7 px-2 rounded-lg bg-info text-xs font-medium text-link hover:bg-info-strong shrink-0'
+            : 'h-7 px-2 rounded-lg text-xs font-medium text-secondary hover:bg-hover shrink-0'}
         >
           {backNav?.route ? 'К уроку' : (!isOwn ? '← К ученикам' : '← Назад')}
         </button>
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-medium text-ink/60 truncate">
+          <div className="text-xs font-medium text-muted truncate">
             {isOwn ? 'Моя доска' : `Доска: ${ownerName || 'ученик'}`}
           </div>
         </div>
+        <window.ThemePicker compact />
       </div>}
       <div className="relative flex-1 min-h-0 overflow-hidden flex flex-col md:flex-row">
         <div style={pythonOpen ? { flexBasis: share + '%' } : undefined} className={pythonOpen
-          ? 'shrink-0 min-w-0 min-h-0 overflow-auto bg-white'
+          ? 'shrink-0 min-w-0 min-h-0 overflow-auto bg-surface'
           : 'contents'}>
           {(conditionHtml || sideImages.length > 0) && (
-            <aside className={pythonOpen ? 'p-3 border-b max-h-40 overflow-auto' : "shrink-0 md:w-[42%] max-h-[38vh] md:max-h-none md:h-full overflow-auto bg-white border-b md:border-b-0 md:border-r border-black/[0.08] p-3"} aria-label={conditionHtml ? 'Условие задания' : 'Схема задания'}>
-              <div className="text-[11px] font-semibold uppercase tracking-widest text-ink/45 mb-2">
+            <aside className={pythonOpen ? 'p-3 border-b max-h-40 overflow-auto' : "shrink-0 md:w-[42%] max-h-[38vh] md:max-h-none md:h-full overflow-auto bg-surface border-b md:border-b-0 md:border-r border-line p-3"} aria-label={conditionHtml ? 'Условие задания' : 'Схема задания'}>
+              <div className="text-[11px] font-semibold uppercase tracking-widest text-muted mb-2">
                 {conditionHtml ? 'Условие задания' : 'Схема задания'}
               </div>
               {conditionHtml && (
@@ -2747,7 +2749,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
                   key={src}
                   src={loadableImageSrc(src)}
                   alt="Схема задания"
-                  className="w-full h-auto rounded-lg ring-1 ring-black/[0.06] bg-[#fafafa] mb-3"
+                  className="w-full h-auto rounded-lg ring-1 ring-line bg-[#fafafa] mb-3"
                 />
               ))}
             </aside>
@@ -2759,8 +2761,8 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
         {pythonOpen && divider}
         <div className="relative flex-1 min-h-0 min-w-0 overflow-hidden">
           {error && (
-            <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 px-6 text-center bg-[#F6F8FC]">
-              <div className="text-sm text-rose-600">{error}</div>
+            <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 px-6 text-center bg-paper">
+              <div className="text-sm text-danger-ink">{error}</div>
               <button
                 type="button"
                 onClick={() => window.location.reload()}
@@ -2806,9 +2808,9 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
               style={{ left: 12, top: 72 }}
               onPointerDown={(event) => event.stopPropagation()}
             >
-              <div className="rounded-2xl bg-white p-2 shadow-soft ring-1 ring-sky-300">
+              <div className="rounded-2xl bg-surface p-2 shadow-soft ring-1 ring-control">
                 <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wide text-sky-800">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-info-ink">
                     {editor.mode === 'code' ? 'Код Python' : 'Текст'}
                   </span>
                   {fontControls}
@@ -2816,7 +2818,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
                     {editor.mode === 'code' && (
                       <button
                         type="button"
-                        className="h-8 rounded-lg bg-sky-50 px-2 text-xs font-semibold text-sky-800 ring-1 ring-sky-200"
+                        className="h-8 rounded-lg bg-info px-2 text-xs font-semibold text-info-ink ring-1 ring-control"
                         onMouseDown={(event) => event.preventDefault()}
                         onClick={() => {
                           const source = tidyText((editorRef.current || editor).text, 'code');
@@ -2886,12 +2888,14 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
                       });
                     }
                   }}
-                  className="block min-h-[6rem] w-full resize-y rounded-xl bg-white px-3 py-2 text-base leading-relaxed text-ink outline-none ring-1 ring-black/10"
+                  className="block min-h-[6rem] w-full resize-y rounded-xl bg-field px-3 py-2 text-base leading-relaxed text-fg outline-none ring-1 ring-control"
                   style={{
                     fontSize: editor.size,
                     fontFamily: editor.mode === 'code' ? fontCss('mono') : fontCss(editor.font),
                     fontStyle: editor.mode !== 'code' && editor.font === 'hand' ? 'italic' : 'normal',
                     color: editor.mode === 'code' ? '#0B1226' : readableInk(editor.color),
+                    background: '#fff',
+                    colorScheme: 'light',
                     caretColor: '#2563EB',
                   }}
                 />
@@ -2905,7 +2909,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
           )}
           <div className={`absolute ${placing ? 'top-14' : 'top-3'} left-3 right-3 z-20 flex flex-wrap items-center gap-2 pointer-events-none`}>
             <div
-              className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-2xl bg-white/95 p-1 shadow-soft ring-1 ring-black/[0.06]"
+              className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-2xl bg-surface p-1 shadow-soft ring-1 ring-line"
               onMouseDown={(event) => {
                 if (editorRef.current && event.target.closest && event.target.closest('button')) {
                   event.preventDefault();
@@ -2914,7 +2918,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
             >
               <button type="button" aria-pressed={!!pythonOpen} title={pythonOpen ? 'Свернуть Python' : 'Открыть Python рядом с доской'}
                 onClick={() => setPythonOpen(open => !open)}
-                className={`h-9 px-3 rounded-xl text-xs font-bold ${pythonOpen ? 'bg-violet-600 text-white' : 'bg-violet-50 text-violet-700'}`}>
+                className={`h-9 px-3 rounded-xl text-xs font-bold ${pythonOpen ? 'bg-violet-600 text-white' : 'bg-info text-link'}`}>
                 Python
               </button>
               <button type="button" title="Отменить (Ctrl+Z)" aria-label="Отменить" disabled={!canUndo} onClick={undo} className={iconBtn(false)}>
@@ -2923,7 +2927,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
               <button type="button" title="Повторить (Ctrl+Y)" aria-label="Повторить" disabled={!canRedo} onClick={redo} className={iconBtn(false)}>
                 <Icon><path d="m15 14 5-5-5-5" /><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13" /></Icon>
               </button>
-              <span className="mx-1 h-6 w-px bg-black/[0.08]" />
+              <span className="mx-1 h-6 w-px bg-hover" />
               <button type="button" title="Выбор (S)" aria-label="Выбор" aria-pressed={tool === 'select'} onClick={() => setTool('select')} className={iconBtn(tool === 'select')}>
                 <Icon><path d="M5 4l7 16 1.8-6.2L20 12z" /></Icon>
               </button>
@@ -2950,7 +2954,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
                 </button>
               )}
               {selectionIds.length > 0 && (
-                <button type="button" title="Удалить выделенное" aria-label="Удалить" onClick={removeSelection} className={`${iconBtn(false)} text-rose-700`}>
+                <button type="button" title="Удалить выделенное" aria-label="Удалить" onClick={removeSelection} className={`${iconBtn(false)} text-danger-ink`}>
                   <Icon><path d="M5 7h14" /><path d="M9 7V5h6v2" /><path d="M8 7l1 12h6l1-12" /></Icon>
                 </button>
               )}
@@ -2967,7 +2971,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
                     }
                     setStatus('Не удалось скопировать код');
                   }}
-                  className="h-9 rounded-xl px-2 text-xs font-semibold text-sky-800 hover:bg-sky-50"
+                  className="h-9 rounded-xl px-2 text-xs font-semibold text-info-ink hover:bg-info"
                 >
                   Копировать
                 </button>
@@ -2994,7 +2998,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
                   aria-pressed={penSize === row.value}
                   data-pen-size={row.value}
                   onClick={() => applyStyle({ size: row.value })}
-                  className={`h-9 rounded-xl px-2 inline-flex items-center gap-1.5 text-xs font-semibold ${penSize === row.value ? 'bg-sky-50 text-sky-800' : 'text-ink/70 hover:bg-black/[0.04]'}`}
+                  className={`h-9 rounded-xl px-2 inline-flex items-center gap-1.5 text-xs font-semibold ${penSize === row.value ? 'bg-info text-info-ink' : 'text-secondary hover:bg-hover'}`}
                 >
                   <span
                     className="inline-block rounded-full bg-current"
@@ -3015,7 +3019,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
                       aria-pressed={font === row.value}
                       data-font-choice={row.value}
                       onClick={() => applyStyle({ font: row.value })}
-                      className={`h-9 rounded-xl px-2 text-sm ${font === row.value ? 'bg-sky-50 text-sky-800' : 'text-ink/70 hover:bg-black/[0.04]'}`}
+                      className={`h-9 rounded-xl px-2 text-sm ${font === row.value ? 'bg-info text-info-ink' : 'text-secondary hover:bg-hover'}`}
                       style={{ fontFamily: row.css, fontStyle: row.value === 'hand' ? 'italic' : 'normal' }}
                     >
                       {row.label}
@@ -3023,7 +3027,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
                   ))}
                 </div>
               )}
-              <span className="mx-1 h-6 w-px bg-black/[0.08]" />
+              <span className="mx-1 h-6 w-px bg-hover" />
               {PEN_COLORS.map((swatch) => (
                 <button
                   key={swatch.value}
@@ -3036,11 +3040,11 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
                   style={{ background: swatch.value }}
                 />
               ))}
-              <span className="mx-1 h-6 w-px bg-black/[0.08]" />
+              <span className="mx-1 h-6 w-px bg-hover" />
               <button type="button" title="Отдалить" aria-label="Отдалить" onClick={() => zoomBy(1 / 1.2)} className={iconBtn(false)}>
                 <Icon><path d="M6 12h12" /></Icon>
               </button>
-              <span className="min-w-[3rem] text-center text-xs font-semibold text-ink/60">{Math.round(viewScale * 100)}%</span>
+              <span className="min-w-[3rem] text-center text-xs font-semibold text-muted">{Math.round(viewScale * 100)}%</span>
               <button type="button" title="Приблизить" aria-label="Приблизить" onClick={() => zoomBy(1.2)} className={iconBtn(false)}>
                 <Icon><path d="M12 6v12" /><path d="M6 12h12" /></Icon>
               </button>
@@ -3051,17 +3055,17 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
           </div>
           <div
             data-board-status={status}
-            className="absolute bottom-3 right-3 z-20 rounded-full bg-white/95 px-3 py-1 text-[12px] text-ink/60 ring-1 ring-black/[0.06]"
+            className="absolute bottom-3 right-3 z-20 rounded-full bg-raised px-3 py-1 text-[12px] text-muted ring-1 ring-line"
           >
             {status}
           </div>
           {notice && !error && (
-            <div className="absolute left-3 right-3 sm:left-auto sm:right-4 bottom-12 z-20 max-w-md rounded-xl bg-white/95 ring-1 ring-violet-200 shadow-soft px-4 py-3 text-sm text-ink/80">
+            <div className="absolute left-3 right-3 sm:left-auto sm:right-4 bottom-12 z-20 max-w-md rounded-xl bg-raised ring-1 ring-line shadow-soft px-4 py-3 text-sm text-secondary">
               {notice}
               <button
                 type="button"
                 onClick={() => setNotice('')}
-                className="mt-2 block text-[12px] font-semibold text-violet-700"
+                className="mt-2 block text-[12px] font-semibold text-link"
               >
                 Скрыть
               </button>

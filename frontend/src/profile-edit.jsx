@@ -100,7 +100,7 @@ function ProfileEditPage({ navigate, hashParams }) {
 
   if (loading) {
     return (
-      <div className="min-h-[50vh] flex flex-col items-center justify-center gap-3 text-ink/60">
+      <div className="min-h-[50vh] flex flex-col items-center justify-center gap-3 text-muted">
         <span className="w-8 h-8 rounded-full border-2 border-violet-500 border-t-transparent animate-spin"/>
         <div className="text-sm">Загружаем профиль…</div>
       </div>
@@ -111,7 +111,7 @@ function ProfileEditPage({ navigate, hashParams }) {
     return (
       <div className="max-w-md mx-auto px-5 py-20 text-center">
         <div className="text-2xl font-bold">Нужен вход</div>
-        <p className="text-sm text-ink/60 mt-2">Войди, чтобы редактировать профиль.</p>
+        <p className="text-sm text-muted mt-2">Войди, чтобы редактировать профиль.</p>
         <button type="button" onClick={() => navigate(Routes.AUTH)}
           className="mt-6 h-11 px-6 rounded-xl btn-grad btn-shimmer text-white text-sm font-semibold">
           Перейти ко входу
@@ -124,7 +124,7 @@ function ProfileEditPage({ navigate, hashParams }) {
     return (
       <div className="max-w-md mx-auto px-5 py-20 text-center">
         <div className="text-2xl font-bold">Не удалось загрузить</div>
-        <p className="text-sm text-ink/60 mt-2">{error || 'Ошибка'}</p>
+        <p className="text-sm text-muted mt-2">{error || 'Ошибка'}</p>
       </div>
     );
   }
@@ -135,35 +135,36 @@ function ProfileEditPage({ navigate, hashParams }) {
     <div data-screen-label="Profile Edit" className="min-h-screen pb-16 mesh-bg-dim">
       <div className="max-w-xl mx-auto px-5 sm:px-8 py-10">
         <button type="button" onClick={() => navigate(Routes.PROFILE)}
-          className="inline-flex items-center gap-1.5 text-sm text-ink/60 hover:text-violet-600 transition-colors mb-8">
+          className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-link transition-colors mb-8">
           <I.ChevronRight className="w-4 h-4 rotate-180"/> Назад в профиль
         </button>
 
         <h1 className="text-3xl font-extrabold tracking-tight">Редактирование профиля</h1>
-        <p className="text-sm text-ink/60 mt-2">Имя, фамилия, о себе и фото — видны в публичном профиле.</p>
+        <p className="text-sm text-muted mt-2">Имя, фамилия, о себе и фото — видны в публичном профиле.</p>
 
-        <form onSubmit={handleSubmit} className="mt-8 bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-soft p-6 sm:p-8 space-y-6">
+        <form onSubmit={handleSubmit} className="mt-8 bg-surface rounded-2xl ring-1 ring-line shadow-soft p-6 sm:p-8 space-y-6">
           <div className="flex flex-col sm:flex-row items-center gap-5">
             <div className="avatar-ring shrink-0">
               {avatarPreview ? (
-                <img src={avatarPreview} alt="" className="w-24 h-24 rounded-full object-cover bg-white"/>
+                <img src={avatarPreview} alt="" className="w-24 h-24 rounded-full object-cover bg-surface"/>
               ) : (
-                <div className="w-24 h-24 rounded-full bg-white flex items-center justify-center text-3xl font-extrabold grad-text">
+                <div className="w-24 h-24 rounded-full bg-surface flex items-center justify-center text-3xl font-extrabold grad-text">
                   {initials}
                 </div>
               )}
             </div>
             <div className="flex-1 w-full">
-              <label className="block text-xs font-semibold uppercase tracking-widest text-ink/55 mb-2">
+              <label htmlFor="profile-avatar" className="block text-xs font-semibold uppercase tracking-widest text-muted mb-2">
                 Аватар
               </label>
               <input
+                id="profile-avatar"
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 onChange={(e) => setAvatarFile(e.target.files?.[0] || null)}
-                className="block w-full text-sm text-ink/70 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-violet-500/10 file:text-violet-700 hover:file:bg-violet-500/15"
+                className="block w-full text-sm text-secondary file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-info file:text-link hover:file:bg-info"
               />
-              <p className="text-xs text-ink/45 mt-1.5">JPG, PNG или WebP</p>
+              <p className="text-xs text-muted mt-1.5">JPG, PNG или WebP</p>
             </div>
           </div>
 
@@ -173,7 +174,7 @@ function ProfileEditPage({ navigate, hashParams }) {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-widest text-ink/55 mb-2">
+            <label className="block text-xs font-semibold uppercase tracking-widest text-muted mb-2">
               О себе
             </label>
             <textarea
@@ -182,16 +183,16 @@ function ProfileEditPage({ navigate, hashParams }) {
               rows={4}
               maxLength={500}
               placeholder="Кратко о себе, целях обучения…"
-              className="w-full rounded-xl border border-black/[0.08] px-4 py-3 text-sm resize-y min-h-[100px] ring-grad"
+              className="w-full rounded-xl border border-control px-4 py-3 text-sm resize-y min-h-[100px] ring-grad"
             />
-            <p className="text-xs text-ink/45 mt-1 text-right">{bio.length}/500</p>
+            <p className="text-xs text-muted mt-1 text-right">{bio.length}/500</p>
           </div>
 
           {saveError && (
-            <p className="text-sm text-red-600 bg-red-50 rounded-xl px-4 py-3">{saveError}</p>
+            <p className="text-sm text-danger-ink bg-danger rounded-xl px-4 py-3">{saveError}</p>
           )}
           {saved && (
-            <p className="text-sm text-emerald-700 bg-emerald-50 rounded-xl px-4 py-3">Сохранено. Возвращаемся в профиль…</p>
+            <p className="text-sm text-success-ink bg-success rounded-xl px-4 py-3">Сохранено. Возвращаемся в профиль…</p>
           )}
 
           <div className="flex flex-wrap gap-3 pt-2">
@@ -200,7 +201,7 @@ function ProfileEditPage({ navigate, hashParams }) {
               {saving ? 'Сохраняем…' : 'Сохранить'}
             </button>
             <button type="button" onClick={() => navigate(Routes.PROFILE)}
-              className="h-11 px-6 rounded-xl bg-white ring-1 ring-black/[0.08] text-sm font-semibold hover:border-violet-300">
+              className="h-11 px-6 rounded-xl bg-surface ring-1 ring-control text-sm font-semibold hover:border-control">
               Отмена
             </button>
           </div>
@@ -221,7 +222,7 @@ function ProfileEditPage({ navigate, hashParams }) {
 function Field({ label, value, onChange, required, type = 'text', autoComplete, placeholder, disabled, hint }) {
   return (
     <div>
-      <label className="block text-xs font-semibold uppercase tracking-widest text-ink/55 mb-2">
+      <label className="block text-xs font-semibold uppercase tracking-widest text-muted mb-2">
         {label}{required ? ' *' : ''}
       </label>
       <input
@@ -232,9 +233,9 @@ function Field({ label, value, onChange, required, type = 'text', autoComplete, 
         disabled={disabled}
         autoComplete={autoComplete}
         placeholder={placeholder}
-        className="w-full h-11 rounded-xl border border-black/[0.08] px-4 text-sm ring-grad disabled:bg-black/[0.03] disabled:text-ink/55"
+        className="w-full h-11 rounded-xl border border-control px-4 text-sm ring-grad disabled:bg-hover disabled:text-muted"
       />
-      {hint ? <p className="text-xs text-ink/45 mt-1">{hint}</p> : null}
+      {hint ? <p className="text-xs text-muted mt-1">{hint}</p> : null}
     </div>
   );
 }
@@ -251,9 +252,9 @@ function EmailVerifySection({ user, onUser }) {
 
   if (!email) {
     return (
-      <section className="mt-8 bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-soft p-6 sm:p-8">
+      <section className="mt-8 bg-surface rounded-2xl ring-1 ring-line shadow-soft p-6 sm:p-8">
         <h2 className="text-xl font-extrabold tracking-tight">Подтверждение почты</h2>
-        <p className="text-sm text-ink/60 mt-1">
+        <p className="text-sm text-muted mt-1">
           Сначала укажи email в блоке «Восстановление доступа» ниже — затем можно подтвердить кодом из письма.
         </p>
       </section>
@@ -317,21 +318,21 @@ function EmailVerifySection({ user, onUser }) {
   };
 
   return (
-    <section className="mt-8 bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-soft p-6 sm:p-8 space-y-4">
+    <section className="mt-8 bg-surface rounded-2xl ring-1 ring-line shadow-soft p-6 sm:p-8 space-y-4">
       <div>
         <h2 className="text-xl font-extrabold tracking-tight">Подтверждение почты</h2>
-        <p className="text-sm text-ink/60 mt-1">
+        <p className="text-sm text-muted mt-1">
           Код придёт на {email}. Нужен, чтобы восстановить пароль и убедиться, что почта твоя.
         </p>
       </div>
 
       {verified ? (
-        <p className="text-sm font-medium text-emerald-700 bg-emerald-50 rounded-xl px-4 py-3">
+        <p className="text-sm font-medium text-success-ink bg-success rounded-xl px-4 py-3">
           Почта подтверждена
         </p>
       ) : (
         <>
-          <p className="text-sm text-amber-800 bg-amber-50 rounded-xl px-4 py-3">
+          <p className="text-sm text-warning-ink bg-warning rounded-xl px-4 py-3">
             Почта ещё не подтверждена
           </p>
           <div className="flex flex-wrap gap-2">
@@ -350,18 +351,18 @@ function EmailVerifySection({ user, onUser }) {
                 autoComplete="one-time-code"
               />
               {devCode ? (
-                <p className="text-xs text-ink/45">Dev-код: <span className="font-mono">{devCode}</span></p>
+                <p className="text-xs text-muted">Dev-код: <span className="font-mono">{devCode}</span></p>
               ) : null}
               <button type="submit" disabled={busy}
-                className="h-10 px-4 rounded-xl ring-1 ring-black/[0.08] text-sm font-semibold disabled:opacity-50">
+                className="h-10 px-4 rounded-xl ring-1 ring-control text-sm font-semibold disabled:opacity-50">
                 Подтвердить
               </button>
             </form>
           ) : null}
         </>
       )}
-      {err ? <p className="text-sm text-red-600">{err}</p> : null}
-      {info ? <p className="text-sm text-emerald-700">{info}</p> : null}
+      {err ? <p className="text-sm text-danger-ink">{err}</p> : null}
+      {info ? <p className="text-sm text-success-ink">{info}</p> : null}
     </section>
   );
 }
@@ -427,18 +428,18 @@ function RecoveryAccessSection({ user, onUser, headingRef }) {
   };
 
   return (
-    <section className="mt-8 bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-soft p-6 sm:p-8 space-y-5">
+    <section className="mt-8 bg-surface rounded-2xl ring-1 ring-line shadow-soft p-6 sm:p-8 space-y-5">
       <div>
         <h2 ref={headingRef} tabIndex={-1} className="scroll-mt-24 text-xl font-extrabold tracking-tight">
           Восстановление доступа
         </h2>
-        <p className="text-sm text-ink/60 mt-1">
+        <p className="text-sm text-muted mt-1">
           Пароль и контакты на случай, если вход через VK или Яндекс станет недоступен.
         </p>
       </div>
 
-      <div className="rounded-xl bg-black/[0.03] px-4 py-3 text-sm space-y-1.5">
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-ink/70">
+      <div className="rounded-xl bg-hover px-4 py-3 text-sm space-y-1.5">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-secondary">
           <span>Пароль: {hasPassword ? 'есть' : 'нет'}</span>
           <span>
             Email: {hasEmail ? (user.email || 'есть') : 'нет'}
@@ -446,8 +447,8 @@ function RecoveryAccessSection({ user, onUser, headingRef }) {
           </span>
           <span>Телефон: {hasPhone ? (user.phone || 'есть') : 'нет'}</span>
         </div>
-        <p className={`text-sm ${ready ? 'text-emerald-700' : 'text-ink/60'}`}>{statusLine}</p>
-        <p className="text-xs text-ink/45">
+        <p className={`text-sm ${ready ? 'text-success-ink' : 'text-muted'}`}>{statusLine}</p>
+        <p className="text-xs text-muted">
           Можно указать оба контакта — так надёжнее. Для восстановления хватит и одного.
         </p>
       </div>
@@ -471,8 +472,8 @@ function RecoveryAccessSection({ user, onUser, headingRef }) {
             />
           </>
         ) : (
-          <details className="rounded-xl border border-black/[0.06] px-4 py-3">
-            <summary className="cursor-pointer text-sm font-semibold text-ink/70">Сменить пароль</summary>
+          <details className="rounded-xl border border-line px-4 py-3">
+            <summary className="cursor-pointer text-sm font-semibold text-secondary">Сменить пароль</summary>
             <div className="mt-3 space-y-3">
               <Field
                 label="Текущий пароль"
@@ -526,8 +527,8 @@ function RecoveryAccessSection({ user, onUser, headingRef }) {
           )}
         </div>
 
-        {err && <p className="text-sm text-red-600 bg-red-50 rounded-xl px-4 py-3">{err}</p>}
-        {okMsg && <p className="text-sm text-emerald-700 bg-emerald-50 rounded-xl px-4 py-3">{okMsg}</p>}
+        {err && <p className="text-sm text-danger-ink bg-danger rounded-xl px-4 py-3">{err}</p>}
+        {okMsg && <p className="text-sm text-success-ink bg-success rounded-xl px-4 py-3">{okMsg}</p>}
 
         <button
           type="submit"
@@ -675,33 +676,33 @@ function AccountConnectPanel({ user, onUser }) {
           onCancel={() => setConfirmTelegram(false)}
         />
       )}
-      <div className="rounded-2xl ring-1 ring-sky-200/80 bg-sky-50/50 p-4 sm:p-5 space-y-3">
+      <div className="rounded-2xl ring-1 ring-line bg-info p-4 sm:p-5 space-y-3">
         <div className="min-w-0 flex-1">
-          <div className="font-bold text-ink">Telegram</div>
-          <p className="text-sm text-ink/60 mt-0.5">
+          <div className="font-bold text-fg">Telegram</div>
+          <p className="text-sm text-muted mt-0.5">
             Привяжи Telegram для доступа к занятиям и уведомлениям школы.
           </p>
           {telegram.linked ? (
-            <p className="text-sm text-emerald-700 mt-2 font-medium">Привязан {tgName}</p>
+            <p className="text-sm text-success-ink mt-2 font-medium">Привязан {tgName}</p>
           ) : (
-            <p className="text-sm text-ink/45 mt-2">Пока не привязан</p>
+            <p className="text-sm text-muted mt-2">Пока не привязан</p>
           )}
         </div>
-        {err && <p className="text-sm text-red-600">{err}</p>}
-        {hint && <p className="text-sm text-ink/70">{hint}</p>}
+        {err && <p className="text-sm text-danger-ink">{err}</p>}
+        {hint && <p className="text-sm text-secondary">{hint}</p>}
         <div className="flex flex-wrap gap-2">
           {challenge && !telegram.linked && (
             <form onSubmit={confirmIce} className="flex flex-wrap gap-2 items-center w-full">
               <a href={challenge} target="_blank" rel="noopener noreferrer" className="text-sm underline">Открыть Pivovarov ICE</a>
               <input aria-label="Код из Telegram" placeholder="6 цифр" inputMode="numeric" autoComplete="one-time-code"
                 required pattern="[0-9]{6}" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/[^0-9]/g, ''))}
-                className="w-28 rounded-xl p-2 bg-white ring-1 ring-black/10" />
+                className="w-28 rounded-xl p-2 bg-field ring-1 ring-control" />
               <button type="submit" disabled={busy || code.length !== 6} className="rounded-xl p-2 btn-grad text-white disabled:opacity-50">Подтвердить</button>
             </form>
           )}
           {telegram.linked ? (
             <button type="button" disabled={busy} onClick={() => setConfirmTelegram(true)}
-              className="h-10 px-4 rounded-xl text-sm font-semibold text-rose-600 ring-1 ring-rose-200 hover:bg-rose-50 disabled:opacity-50">
+              className="h-10 px-4 rounded-xl text-sm font-semibold text-danger-ink ring-1 ring-control hover:bg-danger disabled:opacity-50">
               Отвязать Telegram
             </button>
           ) : (
@@ -711,38 +712,38 @@ function AccountConnectPanel({ user, onUser }) {
             </button>
           )}
           <button type="button" onClick={refreshMe}
-            className="h-10 px-4 rounded-xl text-sm font-semibold ring-1 ring-black/[0.08] bg-white hover:bg-black/[0.02]">
+            className="h-10 px-4 rounded-xl text-sm font-semibold ring-1 ring-control bg-surface hover:bg-hover">
             Обновить статус
           </button>
           <button type="button" onClick={() => window.enableWebPushNotifications?.()}
-            className="h-10 px-4 rounded-xl text-sm font-semibold ring-1 ring-black/[0.08] bg-white hover:bg-black/[0.02]">
+            className="h-10 px-4 rounded-xl text-sm font-semibold ring-1 ring-control bg-surface hover:bg-hover">
             Уведомления
           </button>
         </div>
       </div>
 
-      <div className="rounded-2xl ring-1 ring-black/[0.06] bg-white p-4 sm:p-5 space-y-3">
-        <div className="font-bold text-ink">Вход через соцсети</div>
+      <div className="rounded-2xl ring-1 ring-line bg-surface p-4 sm:p-5 space-y-3">
+        <div className="font-bold text-fg">Вход через соцсети</div>
         <div className="flex flex-wrap gap-2">
           {oauth.yandex ? (
             <button type="button" disabled={busy} onClick={() => unlink('yandex')}
-              className="h-10 px-4 rounded-xl text-sm font-semibold text-rose-600 ring-1 ring-rose-200 hover:bg-rose-50 disabled:opacity-50">
+              className="h-10 px-4 rounded-xl text-sm font-semibold text-danger-ink ring-1 ring-control hover:bg-danger disabled:opacity-50">
               Отвязать Яндекс
             </button>
           ) : (
             <button type="button" disabled={busy} onClick={() => startLink('yandex')}
-              className="h-10 px-4 rounded-xl text-sm font-semibold ring-1 ring-black/[0.08] inline-flex items-center gap-2 disabled:opacity-50">
+              className="h-10 px-4 rounded-xl text-sm font-semibold ring-1 ring-control inline-flex items-center gap-2 disabled:opacity-50">
               <I.Yandex className="w-4 h-4" /> Привязать Яндекс
             </button>
           )}
           {oauth.vk ? (
             <button type="button" disabled={busy} onClick={() => unlink('vk')}
-              className="h-10 px-4 rounded-xl text-sm font-semibold text-rose-600 ring-1 ring-rose-200 hover:bg-rose-50 disabled:opacity-50">
+              className="h-10 px-4 rounded-xl text-sm font-semibold text-danger-ink ring-1 ring-control hover:bg-danger disabled:opacity-50">
               Отвязать VK
             </button>
           ) : (
             <button type="button" disabled={busy} onClick={() => startLink('vk')}
-              className="h-10 px-4 rounded-xl text-sm font-semibold ring-1 ring-black/[0.08] inline-flex items-center gap-2 disabled:opacity-50">
+              className="h-10 px-4 rounded-xl text-sm font-semibold ring-1 ring-control inline-flex items-center gap-2 disabled:opacity-50">
               <I.VK className="w-4 h-4" /> Привязать VK
             </button>
           )}

@@ -2,22 +2,22 @@
 .theory-content .solution-table {
   margin: 1rem 0 1.25rem;
   max-width: 100%;
-  border: 1px solid #dce5f1;
+  border: 1px solid rgb(var(--ba-line));
   border-radius: 14px;
-  background: #fff;
+  background: rgb(var(--ba-surface));
   color: var(--ink, #0b1226);
 }
 
 .solution-tree {
-  --tree-known: #1d4ed8;
-  --tree-free: #64748b;
-  --tree-found: #047857;
-  --tree-edge: #526785;
+  --tree-known: rgb(var(--ba-link));
+  --tree-free: rgb(var(--ba-muted));
+  --tree-found: rgb(var(--ba-success-ink));
+  --tree-edge: rgb(var(--ba-control));
 }
 
 .solution-tree figcaption {
   padding: .8rem 1rem;
-  border-bottom: 1px solid #e8eef6;
+  border-bottom: 1px solid rgb(var(--ba-line));
   font-weight: 650;
   font-size: .88rem;
 }
@@ -28,12 +28,12 @@
 }
 
 .solution-visual-scroll:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid rgb(var(--ba-focus));
   outline-offset: -2px;
 }
 
 .solution-tree .solution-visual-scroll {
-  background: #fff;
+  background: rgb(var(--ba-surface));
 }
 
 .solution-tree svg {
@@ -59,7 +59,7 @@
 }
 
 .solution-tree-link.is-free {
-  stroke: #8596af;
+  stroke: rgb(var(--ba-control));
   stroke-dasharray: 4 5;
 }
 
@@ -67,7 +67,7 @@
   stroke: var(--tree-found);
 }
 
-.solution-tree-bit-bg { fill: #fff; }
+.solution-tree-bit-bg { fill: rgb(var(--ba-surface)); }
 
 .solution-tree-bit,
 .solution-tree-root {
@@ -82,11 +82,11 @@
 }
 
 .solution-tree-bit.is-found { fill: var(--tree-found); }
-.solution-tree-node circle { fill: #fff; stroke-width: 1.7; }
+.solution-tree-node circle { fill: rgb(var(--ba-surface)); stroke-width: 1.7; }
 .solution-tree-node.is-junction circle { stroke: var(--tree-edge); }
 
 .solution-tree-node.is-known circle {
-  fill: #eff6ff;
+  fill: rgb(var(--ba-info));
   stroke: var(--tree-known);
 }
 
@@ -96,7 +96,7 @@
 }
 
 .solution-tree-node.is-found circle {
-  fill: #dcfce7;
+  fill: rgb(var(--ba-success));
   stroke: var(--tree-found);
 }
 
@@ -119,8 +119,8 @@
   gap: .35rem 1rem;
   align-items: center;
   padding: .7rem 1rem;
-  border-top: 1px solid #e8eef6;
-  color: #475569;
+  border-top: 1px solid rgb(var(--ba-line));
+  color: rgb(var(--ba-muted));
   font-size: .75rem;
 }
 
@@ -136,17 +136,17 @@
   height: .65rem;
   border-radius: 50%;
   border: 1px solid var(--tree-known);
-  background: #eff6ff;
+  background: rgb(var(--ba-info));
 }
 
 .solution-tree-key .is-free::before {
   border: 1px dashed var(--tree-free);
-  background: #fff;
+  background: rgb(var(--ba-surface));
 }
 
 .solution-tree-key .is-found::before {
   border-color: var(--tree-found);
-  background: #dcfce7;
+  background: rgb(var(--ba-success));
 }
 
 .theory-content .solution-table table {
@@ -159,16 +159,16 @@
 .theory-content .solution-table :is(th, td) {
   padding: .52rem .75rem;
   border: 0;
-  border-bottom: 1px solid #e8eef6;
+  border-bottom: 1px solid rgb(var(--ba-line));
 }
 
 .theory-content .solution-table th {
-  background: #eef4fc;
-  color: #253855;
+  background: rgb(var(--ba-info));
+  color: rgb(var(--ba-secondary));
   font-weight: 650;
 }
 
-.theory-content .solution-table tbody tr:nth-child(even) { background: #f8fafc; }
+.theory-content .solution-table tbody tr:nth-child(even) { background: var(--paper); }
 .theory-content .solution-table tr:last-child td { border-bottom: 0; }
 
 .theory-content .solution-table .solution-table-number {

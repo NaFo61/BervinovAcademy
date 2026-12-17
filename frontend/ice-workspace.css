@@ -1,22 +1,22 @@
 .ice-workspace {
-  --ice-ink: #0b1226;
-  --ice-muted: #475569;
-  --ice-accent: #2563eb;
-  --ice-line: #dbe3ee;
-  --ice-surface: #ffffff;
-  --ice-control: #ffffff;
-  --ice-selected: #eaf2ff;
-  --ice-stage: #f6f8fc;
-  --ice-sage: #166534;
-  --ice-sage-bg: #e8f5ed;
-  --ice-amber: #854d0e;
-  --ice-amber-bg: #fef3c7;
-  --ice-rose: #be123c;
-  --ice-rose-bg: #fff1f2;
-  --ice-received: #2563eb;
-  --ice-charged: #64748b;
-  --ice-forecast: #0891b2;
-  --ice-panel-shadow: 0 1px 2px #0b122608, 0 8px 26px #0b12260a;
+  --ice-ink: rgb(var(--ba-fg));
+  --ice-muted: rgb(var(--ba-muted));
+  --ice-accent: rgb(var(--ba-link));
+  --ice-line: rgb(var(--ba-line));
+  --ice-surface: rgb(var(--ba-surface));
+  --ice-control: rgb(var(--ba-field));
+  --ice-selected: rgb(var(--ba-info));
+  --ice-stage: rgb(var(--ba-page));
+  --ice-sage: rgb(var(--ba-success-ink));
+  --ice-sage-bg: rgb(var(--ba-success));
+  --ice-amber: rgb(var(--ba-warning-ink));
+  --ice-amber-bg: rgb(var(--ba-warning));
+  --ice-rose: rgb(var(--ba-danger-ink));
+  --ice-rose-bg: rgb(var(--ba-danger));
+  --ice-received: rgb(var(--ba-link));
+  --ice-charged: rgb(var(--ba-muted));
+  --ice-forecast: rgb(var(--ba-chart-forecast));
+  --ice-panel-shadow: 0 1px 2px rgb(var(--ba-panel-shadow) / 0.06), 0 8px 26px rgb(var(--ba-panel-shadow) / 0.08);
   --ice-ease: cubic-bezier(0.23, 1, 0.32, 1);
   container-type: inline-size;
   width: min(100%, 1380px);
@@ -29,25 +29,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-html.dark .ice-workspace {
-  --ice-ink: #f1f5f9;
-  --ice-muted: #cbd5e1;
-  --ice-accent: #93c5fd;
-  --ice-line: #334155;
-  --ice-surface: #0f172a;
-  --ice-control: #1e293b;
-  --ice-selected: #172e54;
-  --ice-stage: #0b1226;
-  --ice-sage: #86efac;
-  --ice-sage-bg: #153228;
-  --ice-amber: #fde68a;
-  --ice-amber-bg: #402c14;
-  --ice-rose: #fda4af;
-  --ice-rose-bg: #481d2b;
-  --ice-received: #60a5fa;
-  --ice-charged: #94a3b8;
-  --ice-forecast: #22d3ee;
-}
 
 .ice-workspace :where(h1, h2, h3, p) { margin: 0; }
 .ice-workspace :where(h2, h3) { font-weight: 680; letter-spacing: -0.02em; }
@@ -86,7 +67,7 @@ html.dark .ice-workspace {
   min-height: 38px;
   min-width: 0;
   max-width: 100%;
-  border: 1px solid var(--ice-line);
+  border: 1px solid rgb(var(--ba-control));
   border-radius: 10px;
   padding: 6px 9px;
   background: var(--ice-control);
@@ -103,7 +84,7 @@ html.dark .ice-workspace {
   align-items: center;
   justify-content: center;
   min-height: 38px;
-  border: 1px solid var(--ice-line);
+  border: 1px solid rgb(var(--ba-control));
   border-radius: 10px;
   padding: 6px 12px;
   background: var(--ice-control);
@@ -172,7 +153,7 @@ html.dark .ice-workspace {
 .ice-segments button[aria-pressed=true] {
   background: var(--ice-surface);
   color: var(--ice-ink);
-  box-shadow: 0 1px 3px #0b122620;
+  box-shadow: 0 1px 3px rgb(var(--ba-panel-shadow) / 0.18);
 }
 .ice-month {
   display: grid;

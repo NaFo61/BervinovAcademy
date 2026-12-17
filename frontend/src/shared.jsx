@@ -941,8 +941,8 @@ function IllustrationBlock({ src, alt, title, text, actions }) {
           className="mx-auto w-full max-w-[280px] sm:max-w-[320px] h-auto select-none pointer-events-none"
         />
       ) : null}
-      {title ? <div className="mt-5 text-[18px] font-extrabold text-ink">{title}</div> : null}
-      {text ? <p className="mt-2 text-sm text-ink/55 max-w-sm mx-auto leading-relaxed">{text}</p> : null}
+      {title ? <div className="mt-5 text-[18px] font-extrabold text-fg">{title}</div> : null}
+      {text ? <p className="mt-2 text-sm text-muted max-w-sm mx-auto leading-relaxed">{text}</p> : null}
       {actions ? (
         <div className="mt-5 flex flex-col sm:flex-row gap-2 justify-center items-center">
           {actions}
@@ -980,7 +980,7 @@ function LessonLoadPlaceholder({ kind, onLogin, onRetry, onCatalog }) {
         actions={
           <>
             <button type="button" onClick={onLogin} className={`btn-grad btn-shimmer text-white ${btn}`}>Войти</button>
-            <button type="button" onClick={onCatalog} className={`${btn} bg-white ring-1 ring-black/[0.08] text-ink`}>Каталог</button>
+            <button type="button" onClick={onCatalog} className={`${btn} bg-surface ring-1 ring-control text-fg`}>Каталог</button>
           </>
         }
       />
@@ -1010,7 +1010,7 @@ function LessonLoadPlaceholder({ kind, onLogin, onRetry, onCatalog }) {
       actions={
         <>
           <button type="button" onClick={onRetry} className={`btn-grad btn-shimmer text-white ${btn}`}>Повторить</button>
-          <button type="button" onClick={onCatalog} className={`${btn} bg-white ring-1 ring-black/[0.08] text-ink`}>Каталог</button>
+          <button type="button" onClick={onCatalog} className={`${btn} bg-surface ring-1 ring-control text-fg`}>Каталог</button>
         </>
       }
     />
@@ -1126,20 +1126,20 @@ function ConfirmDialog({
       aria-modal="true"
       aria-labelledby="ba-confirm-title"
     >
-      <button type="button" className="absolute inset-0 bg-ink/45 backdrop-blur-[2px]" aria-label="Закрыть" onClick={onCancel} />
-      <div className="relative w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-6 shadow-glow ring-1 ring-black/[0.08]">
+      <button type="button" className="absolute inset-0 bg-scrim/[0.72] backdrop-blur-[2px]" aria-label="Закрыть" onClick={onCancel} />
+      <div className="relative w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-surface p-6 shadow-glow ring-1 ring-line">
         {danger ? (
-          <div className="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-full bg-rose-50 text-rose-600 text-lg font-bold" aria-hidden="true">!</div>
+          <div className="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-full bg-danger text-danger-ink text-lg font-bold" aria-hidden="true">!</div>
         ) : null}
-        <div id="ba-confirm-title" className="text-lg font-bold text-ink">{title}</div>
-        {body ? <p className="mt-2 text-sm leading-relaxed text-ink/65 whitespace-pre-wrap">{body}</p> : null}
+        <div id="ba-confirm-title" className="text-lg font-bold text-fg">{title}</div>
+        {body ? <p className="mt-2 text-sm leading-relaxed text-secondary whitespace-pre-wrap">{body}</p> : null}
         <div className="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
           {!hideCancel ? (
             <button
               ref={cancelRef}
               type="button"
               onClick={onCancel}
-              className="h-11 px-4 rounded-xl text-sm font-semibold ring-1 ring-black/[0.08] bg-white"
+              className="h-11 px-4 rounded-xl text-sm font-semibold ring-1 ring-control bg-surface"
             >
               {cancelLabel}
             </button>
@@ -1148,7 +1148,7 @@ function ConfirmDialog({
             <button
               type="button"
               onClick={onExtra}
-              className="h-11 px-4 rounded-xl text-sm font-semibold ring-1 ring-violet-200 text-violet-700 bg-violet-50"
+              className="h-11 px-4 rounded-xl text-sm font-semibold ring-1 ring-control text-link bg-info"
             >
               {extraLabel}
             </button>
@@ -1923,8 +1923,8 @@ function LessonImageZoom({ src, alt, onClose }) {
   if (!src) return null;
   const tree = (
     <div className="fixed inset-0 z-[130] flex items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="Схема крупно">
-      <button type="button" className="absolute inset-0 bg-ink/75" aria-label="Закрыть" onClick={onClose} />
-      <img src={src} alt={alt || 'Схема'} className="relative max-w-[96vw] max-h-[92vh] w-auto h-auto object-contain rounded-xl bg-white shadow-glow" />
+      <button type="button" className="absolute inset-0 bg-scrim/[0.72]" aria-label="Закрыть" onClick={onClose} />
+      <img src={src} alt={alt || 'Схема'} className="relative max-w-[96vw] max-h-[92vh] w-auto h-auto object-contain rounded-xl bg-surface shadow-glow" />
     </div>
   );
   if (typeof ReactDOM !== 'undefined' && ReactDOM.createPortal) {
@@ -1966,7 +1966,7 @@ function renderExamTruthQuestion(statement) {
     rows: rows.map((row) => [...row.map((cell) => cell === 'пусто' ? '' : cell), result]),
   };
   return (
-    <div className="space-y-3 text-[15px] leading-relaxed text-ink/80">
+    <div className="space-y-3 text-[15px] leading-relaxed text-secondary">
       <p>Дана логическая функция от четырёх переменных.</p>
       <p className="ege-truth-formula">F = {formula}</p>
       <p>В таблице приведён фрагмент из трёх различных строк. Столбцы переменных не подписаны.</p>
@@ -2017,9 +2017,9 @@ function LessonAttachments({ items, navigate, lessonTitle, lessonId, hideImages,
   return (
     <div className="mt-5 space-y-4">
       {images.length > 0 && (
-        <div className={plain || !pictures.length ? 'mt-4' : 'rounded-2xl ring-1 ring-black/[0.06] bg-white p-3 sm:p-4'}>
+        <div className={plain || !pictures.length ? 'mt-4' : 'rounded-2xl ring-1 ring-line bg-surface p-3 sm:p-4'}>
           {!plain && pictures.length > 0 && (
-            <div className="text-xs font-semibold uppercase tracking-widest text-ink/50 mb-3">
+            <div className="text-xs font-semibold uppercase tracking-widest text-muted mb-3">
               Схема к заданию
             </div>
           )}
@@ -2044,12 +2044,12 @@ function LessonAttachments({ items, navigate, lessonTitle, lessonId, hideImages,
             {pairedAside.map((row) => {
               const href = mediaUrl(row.url) || row.url || '';
               return (
-                <figure key={row.public_id || row.name} className="flex justify-center overflow-hidden rounded-xl ring-1 ring-black/[0.06] bg-[#fafafa] p-2">
+                <figure key={row.public_id || row.name} className="flex justify-center overflow-hidden rounded-xl ring-1 ring-line bg-[#fafafa] p-2">
                   <button type="button" className="block max-w-full" onClick={() => href && setZoom({ src: href, alt: row.name || 'Схема задания' })}>
                     <img
                       src={href}
                       alt={row.name || 'Схема задания'}
-                      className="max-w-full w-auto h-auto max-h-[min(46vh,420px)] object-contain bg-white cursor-zoom-in rounded-lg"
+                      className="max-w-full w-auto h-auto max-h-[min(46vh,420px)] object-contain bg-surface cursor-zoom-in rounded-lg"
                     />
                   </button>
                 </figure>
@@ -2062,13 +2062,13 @@ function LessonAttachments({ items, navigate, lessonTitle, lessonId, hideImages,
               disabled={sheetBusy}
               onClick={sendToBoard}
               title="На личную доску"
-              className="mt-3 min-h-11 w-full sm:w-auto px-4 rounded-xl text-sm font-semibold text-violet-800 bg-violet-50 ring-1 ring-violet-200 hover:bg-violet-100 disabled:opacity-60"
+              className="mt-3 min-h-11 w-full sm:w-auto px-4 rounded-xl text-sm font-semibold text-link bg-info ring-1 ring-control hover:bg-info-strong disabled:opacity-60"
             >
               {sheetBusy ? 'Собираем…' : 'На личную доску'}
             </button>
           )}
           {!loggedIn && images.length > 0 && whiteboardFeatureEnabled() && (
-            <p className="mt-2 text-[12px] text-ink/45">
+            <p className="mt-2 text-[12px] text-muted">
               Войдите, чтобы рисовать на личной доске.
             </p>
           )}
@@ -2076,8 +2076,8 @@ function LessonAttachments({ items, navigate, lessonTitle, lessonId, hideImages,
       )}
       {zoom ? <LessonImageZoom src={zoom.src} alt={zoom.alt} onClose={() => setZoom(null)} /> : null}
       {files.length > 0 && (
-        <div className="rounded-2xl ring-1 ring-black/[0.06] bg-white p-3 sm:p-4">
-          <div className="text-[11px] font-semibold uppercase tracking-widest text-ink/45 mb-2">
+        <div className="rounded-2xl ring-1 ring-line bg-surface p-3 sm:p-4">
+          <div className="text-[11px] font-semibold uppercase tracking-widest text-muted mb-2">
             Файлы к заданию
           </div>
           <ul className="space-y-2">
@@ -2087,21 +2087,21 @@ function LessonAttachments({ items, navigate, lessonTitle, lessonId, hideImages,
               const isText = /\.(txt|csv|md)$/i.test(name);
               const busy = fileBusy === (row.public_id || name);
               return (
-                <li key={row.public_id || name} className="flex flex-col gap-2 rounded-xl bg-[#f6f7fb] px-3 py-2.5 sm:flex-row sm:items-center">
+                <li key={row.public_id || name} className="flex flex-col gap-2 rounded-xl bg-paper px-3 py-2.5 sm:flex-row sm:items-center">
                   <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white text-[10px] font-bold text-ink/55 ring-1 ring-black/[0.06]">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface text-[10px] font-bold text-muted ring-1 ring-line">
                       {ext}
                     </span>
                     <span className="min-w-0">
-                      <span className="block truncate text-[13px] font-semibold text-ink">{name}</span>
-                      <span className="block text-[11px] text-ink/45">{formatFileSize(row.size)}</span>
+                      <span className="block truncate text-[13px] font-semibold text-fg">{name}</span>
+                      <span className="block text-[11px] text-muted">{formatFileSize(row.size)}</span>
                     </span>
                   </div>
                   <div className="flex shrink-0 gap-2">
                     <button
                       type="button"
                       onClick={() => downloadLessonFile(row)}
-                      className="h-9 px-3 rounded-lg text-[12px] font-semibold text-ink bg-white ring-1 ring-black/[0.08] hover:bg-violet-50"
+                      className="h-9 px-3 rounded-lg text-[12px] font-semibold text-fg bg-surface ring-1 ring-control hover:bg-info"
                     >
                       Скачать
                     </button>
@@ -2117,7 +2117,7 @@ function LessonAttachments({ items, navigate, lessonTitle, lessonId, hideImages,
                             setFileBusy('');
                           }
                         }}
-                        className="h-9 px-3 rounded-lg text-[12px] font-semibold text-cyan-900 bg-cyan-50 ring-1 ring-cyan-200 hover:bg-cyan-100 disabled:opacity-50"
+                        className="h-9 px-3 rounded-lg text-[12px] font-semibold text-info-ink bg-info ring-1 ring-control hover:bg-info-strong disabled:opacity-50"
                       >
                         {busy ? 'Открываем…' : 'В интерпретатор'}
                       </button>
@@ -2227,28 +2227,28 @@ function LessonSummaryModal({ conferenceId, title, initial, onClose }) {
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8"
       role="dialog" aria-modal="true" aria-label="Конспект урока">
       <button type="button" aria-label="Закрыть" onClick={onClose}
-        className="absolute inset-0 bg-ink/55 backdrop-blur-sm"/>
-      <div className="relative w-full max-w-2xl max-h-[90vh] bg-white rounded-2xl shadow-glow ring-1 ring-black/[0.08] overflow-hidden flex flex-col">
-        <div className="px-5 py-4 border-b border-black/[0.06] flex items-center justify-between gap-3">
+        className="absolute inset-0 bg-ink/55 dialog-scrim backdrop-blur-sm"/>
+      <div className="relative w-full max-w-2xl max-h-[90vh] bg-surface rounded-2xl shadow-glow ring-1 ring-line overflow-hidden flex flex-col">
+        <div className="px-5 py-4 border-b border-line flex items-center justify-between gap-3">
           <div>
             <div className="font-bold text-lg">Конспект урока</div>
-            {title && <div className="text-sm text-ink/55 mt-0.5">{title}</div>}
+            {title && <div className="text-sm text-muted mt-0.5">{title}</div>}
           </div>
           <button type="button" onClick={onClose}
-            className="w-10 h-10 rounded-xl ring-1 ring-black/[0.08] hover:bg-black/[0.03] flex items-center justify-center">
+            className="w-10 h-10 rounded-xl ring-1 ring-control hover:bg-hover flex items-center justify-center">
             <I.X className="w-5 h-5"/>
           </button>
         </div>
-        <div className="flex-1 min-h-0 overflow-auto p-5 sm:p-6 text-sm text-ink/85 whitespace-pre-wrap">
-          {loading && <div className="py-12 text-center text-ink/50">Готовим конспект…</div>}
+        <div className="flex-1 min-h-0 overflow-auto p-5 sm:p-6 text-sm text-secondary whitespace-pre-wrap">
+          {loading && <div className="py-12 text-center text-muted">Готовим конспект…</div>}
           {!loading && error && (
-            <div className="py-12 text-center text-red-600">{error}</div>
+            <div className="py-12 text-center text-danger-ink">{error}</div>
           )}
           {!loading && !error && pending && (
-            <div className="py-12 text-center text-ink/50">Ещё обрабатываем аудио…</div>
+            <div className="py-12 text-center text-muted">Ещё обрабатываем аудио…</div>
           )}
           {!loading && !error && failed && (
-            <div className="py-12 text-center text-red-600">
+            <div className="py-12 text-center text-danger-ink">
               {summary?.error_message || 'Не удалось сделать конспект'}
             </div>
           )}
@@ -2257,7 +2257,7 @@ function LessonSummaryModal({ conferenceId, title, initial, onClose }) {
           )}
         </div>
         {!loading && text && (
-          <div className="px-5 py-4 border-t border-black/[0.06] flex justify-end">
+          <div className="px-5 py-4 border-t border-line flex justify-end">
             <button
               type="button"
               className="h-10 px-4 rounded-xl btn-grad text-white text-sm font-semibold"
@@ -2311,34 +2311,34 @@ function WhiteboardPreviewModal({ conferenceId, title, onClose }) {
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8"
       role="dialog" aria-modal="true" aria-label="Снимок доски">
       <button type="button" aria-label="Закрыть" onClick={onClose}
-        className="absolute inset-0 bg-ink/55 backdrop-blur-sm"/>
-      <div className="relative w-full max-w-5xl max-h-[90vh] bg-white rounded-2xl shadow-glow ring-1 ring-black/[0.08] overflow-hidden flex flex-col">
-        <div className="px-5 py-4 border-b border-black/[0.06] flex items-center justify-between gap-3">
+        className="absolute inset-0 bg-ink/55 dialog-scrim backdrop-blur-sm"/>
+      <div className="relative w-full max-w-5xl max-h-[90vh] bg-surface rounded-2xl shadow-glow ring-1 ring-line overflow-hidden flex flex-col">
+        <div className="px-5 py-4 border-b border-line flex items-center justify-between gap-3">
           <div>
             <div className="font-bold text-lg">Снимок доски</div>
-            {title && <div className="text-sm text-ink/55 mt-0.5">{title}</div>}
+            {title && <div className="text-sm text-muted mt-0.5">{title}</div>}
           </div>
-          <button type="button" onClick={onClose}
-            className="w-10 h-10 rounded-xl ring-1 ring-black/[0.08] hover:bg-black/[0.03] flex items-center justify-center">
+          <button type="button" aria-label="Закрыть снимок" onClick={onClose}
+            className="w-10 h-10 rounded-xl ring-1 ring-control hover:bg-hover flex items-center justify-center">
             <I.X className="w-5 h-5"/>
           </button>
         </div>
-        <div className="flex-1 min-h-0 overflow-auto bg-slate-50 p-4 sm:p-6">
-          {loading && <div className="py-16 text-center text-sm text-ink/50">Загрузка…</div>}
+        <div className="flex-1 min-h-0 overflow-auto bg-paper p-4 sm:p-6">
+          {loading && <div className="py-16 text-center text-sm text-muted">Загрузка…</div>}
           {!loading && error && (
-            <div className="py-16 text-center text-sm text-red-600">{error}</div>
+            <div className="py-16 text-center text-sm text-danger-ink">{error}</div>
           )}
           {!loading && !error && !board?.image_url && (
-            <div className="py-16 text-center text-sm text-ink/50">Снимок ещё не сохранён</div>
+            <div className="py-16 text-center text-sm text-muted">Снимок ещё не сохранён</div>
           )}
           {!loading && !error && board?.image_url && (
             <img src={board.image_url} alt="Снимок доски"
-              className="w-full h-auto rounded-xl ring-1 ring-black/[0.06] bg-white"/>
+              className="w-full h-auto rounded-xl ring-1 ring-line bg-white"/>
           )}
         </div>
         {!loading && !error && board?.image_url && (
-          <div className="px-5 py-4 border-t border-black/[0.06] flex flex-wrap items-center justify-between gap-3">
-            <div className="text-xs text-ink/45">
+          <div className="px-5 py-4 border-t border-line flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xs text-muted">
               {board.exported_at
                 ? `Сохранено ${new Date(board.exported_at).toLocaleString('ru-RU')}`
                 : ''}
@@ -2369,11 +2369,11 @@ function VideoExplanation({ video, title }) {
   const isFile = video.kind === 'file';
   return (
     <div className="mt-6">
-      <div className="text-xs font-semibold uppercase tracking-widest text-ink/55 mb-2 flex items-center gap-2">
+      <div className="text-xs font-semibold uppercase tracking-widest text-muted mb-2 flex items-center gap-2">
         <I.Play className="w-3.5 h-3.5"/>
         {label}
       </div>
-      <div className="rounded-2xl overflow-hidden ring-1 ring-black/[0.06] bg-black aspect-video shadow-soft">
+      <div className="rounded-2xl overflow-hidden ring-1 ring-line bg-black aspect-video shadow-soft">
         {isFile ? (
           <video controls className="w-full h-full bg-black" src={video.embed_url} />
         ) : (
@@ -2396,11 +2396,11 @@ function LessonInstructorNote({ text }) {
   const clean = dropStudentCoaching(text || '');
   if (!clean) return null;
   return (
-    <div className="mt-5 p-4 rounded-xl bg-violet-50/80 border border-violet-100">
-      <div className="text-[11px] font-semibold uppercase tracking-widest text-violet-600/80 mb-2">
+    <div className="mt-5 p-4 rounded-xl bg-info border border-line">
+      <div className="text-[11px] font-semibold uppercase tracking-widest text-link mb-2">
         Заметка преподавателя
       </div>
-      <p className="text-[14px] text-ink/75 leading-relaxed whitespace-pre-wrap">{clean}</p>
+      <p className="text-[14px] text-secondary leading-relaxed whitespace-pre-wrap">{clean}</p>
     </div>
   );
 }
@@ -2444,7 +2444,7 @@ function ReferenceSolutionContent({ referenceSolution, navigate, lessonId }) {
   const hasVideoContent = !!(referenceSolution && (referenceSolution.video || referenceSolution.has_video || referenceSolution.video_requires_pro));
   if (!referenceSolution || (!hasText && !hasAnswer && !hasVideoContent)) {
     return (
-      <p className="text-[13px] text-ink/45 text-center py-2">
+      <p className="text-[13px] text-muted text-center py-2">
         Материал эталонного решения ещё не добавлен.
       </p>
     );
@@ -2455,12 +2455,12 @@ function ReferenceSolutionContent({ referenceSolution, navigate, lessonId }) {
       {referenceSolution.video ? (
         <VideoExplanation video={referenceSolution.video} title="Видео-разбор"/>
       ) : referenceSolution.video_requires_pro ? (
-        <div className={`rounded-xl ring-1 ring-amber-200/80 bg-amber-50/80 p-4 ${hasText ? 'mb-6' : ''}`}>
+        <div className={`rounded-xl ring-1 ring-line bg-warning p-4 ${hasText ? 'mb-6' : ''}`}>
           <div className="flex items-start gap-3">
-            <I.Play className="w-5 h-5 text-amber-700 shrink-0 mt-0.5"/>
+            <I.Play className="w-5 h-5 text-warning-ink shrink-0 mt-0.5"/>
             <div>
-              <p className="text-[14px] font-semibold text-ink">Видео-разбор — в тарифе Про</p>
-              <p className="text-[12px] text-ink/55 mt-1 leading-relaxed">
+              <p className="text-[14px] font-semibold text-fg">Видео-разбор — в тарифе Про</p>
+              <p className="text-[12px] text-muted mt-1 leading-relaxed">
                 Текст эталона доступен всем. Видео с объяснением открывается по тарифу Про.
               </p>
             </div>
@@ -2470,7 +2470,7 @@ function ReferenceSolutionContent({ referenceSolution, navigate, lessonId }) {
       {hasText && (
         <div
           ref={hostRef}
-          className={`theory-content text-ink/85 ${referenceSolution.video || referenceSolution.video_requires_pro ? 'mt-6' : ''}`}
+          className={`theory-content text-secondary ${referenceSolution.video || referenceSolution.video_requires_pro ? 'mt-6' : ''}`}
           dangerouslySetInnerHTML={{ __html: renderTaskSolutionHtml(solutionText) }}
         />
       )}
@@ -2501,10 +2501,10 @@ function InlineReferenceSolution({ referenceSolution, unlocked, loggedIn, onLogi
 
   if (unlocked && loggedIn) {
     return (
-      <div id="lesson-reference-solution" className="rounded-2xl ring-1 ring-violet-200/60 bg-white p-5 shadow-soft">
+      <div id="lesson-reference-solution" className="rounded-2xl ring-1 ring-line bg-surface p-5 shadow-soft">
         <div className="flex items-center gap-2 mb-4">
-          <I.Play className="w-4 h-4 text-violet-600"/>
-          <h3 className="text-[14px] font-bold text-ink">Эталонное решение</h3>
+          <I.Play className="w-4 h-4 text-link"/>
+          <h3 className="text-[14px] font-bold text-fg">Эталонное решение</h3>
         </div>
         <ReferenceSolutionContent referenceSolution={referenceSolution} navigate={navigate} lessonId={lessonId} />
       </div>
@@ -2512,26 +2512,26 @@ function InlineReferenceSolution({ referenceSolution, unlocked, loggedIn, onLogi
   }
 
   return (
-    <div id="lesson-reference-solution" className="relative rounded-2xl overflow-hidden ring-1 ring-black/[0.06] bg-white">
+    <div id="lesson-reference-solution" className="relative rounded-2xl overflow-hidden ring-1 ring-line bg-surface">
       <div className="p-5 blur-md select-none pointer-events-none opacity-70" aria-hidden="true">
-        <div className="aspect-video bg-gradient-to-br from-violet-100/80 to-cyan-100/80 rounded-xl mb-4 flex items-center justify-center">
-          <div className="w-14 h-14 rounded-full bg-white/60 flex items-center justify-center">
-            <I.Play className="w-6 h-6 text-violet-400"/>
+        <div className="aspect-video bg-gradient-to-br from-info to-info rounded-xl mb-4 flex items-center justify-center">
+          <div className="w-14 h-14 rounded-full bg-surface flex items-center justify-center">
+            <I.Play className="w-6 h-6 text-link"/>
           </div>
         </div>
         <div className="space-y-2">
-          <div className="h-3 bg-black/[0.08] rounded-full w-full"/>
-          <div className="h-3 bg-black/[0.08] rounded-full w-4/5"/>
-          <pre className="mt-3 p-3 rounded-lg bg-black/[0.04] text-[11px] font-mono text-ink/40 leading-relaxed">{`def solve():\n    return answer`}</pre>
+          <div className="h-3 bg-hover rounded-full w-full"/>
+          <div className="h-3 bg-hover rounded-full w-4/5"/>
+          <pre className="mt-3 p-3 rounded-lg bg-hover text-[11px] font-mono text-muted leading-relaxed">{`def solve():\n    return answer`}</pre>
         </div>
       </div>
-      <div className="absolute inset-0 flex items-center justify-center bg-white/55 backdrop-blur-[2px]">
+      <div className="absolute inset-0 flex items-center justify-center bg-surface backdrop-blur-[2px]">
         <div className="text-center px-6 py-4 max-w-sm">
           {!unlocked ? (
             <>
               <div className="text-2xl mb-2 opacity-80">🔒</div>
-              <p className="text-[14px] font-semibold text-ink/80">Эталонное решение</p>
-              <p className="text-[12px] text-ink/50 mt-2 leading-relaxed">
+              <p className="text-[14px] font-semibold text-secondary">Эталонное решение</p>
+              <p className="text-[12px] text-muted mt-2 leading-relaxed">
                 Откроется после правильного ответа
                 {remaining > 0 && (
                   <> или ещё {remaining} {pluralErrors(remaining)} ({fails} из {SOLUTION_FAIL_THRESHOLD})</>
@@ -2540,8 +2540,8 @@ function InlineReferenceSolution({ referenceSolution, unlocked, loggedIn, onLogi
             </>
           ) : (
             <>
-              <p className="text-[14px] font-semibold text-violet-800">Разбор доступен</p>
-              <p className="text-[12px] text-ink/50 mt-1 mb-3">Войдите, чтобы посмотреть</p>
+              <p className="text-[14px] font-semibold text-link">Разбор доступен</p>
+              <p className="text-[12px] text-muted mt-1 mb-3">Войдите, чтобы посмотреть</p>
               {onLogin && (
                 <button type="button" onClick={onLogin}
                   className="h-10 px-5 rounded-xl btn-grad text-white text-sm font-semibold">
@@ -2622,22 +2622,22 @@ function LessonCommentsBlock({ lessonKind, lessonId, onLogin, className }) {
   };
 
   return (
-    <div className={className || 'mt-12 pt-8 border-t border-black/[0.06]'}>
+    <div className={className || 'mt-12 pt-8 border-t border-line'}>
       <div className="flex items-center gap-2 mb-5">
-        <I.Chat className="w-4 h-4 text-ink/45"/>
-        <h2 className="text-[15px] font-bold text-ink">Обсуждение</h2>
-        <span className="text-[11px] text-ink/40">{items.length}</span>
+        <I.Chat className="w-4 h-4 text-muted"/>
+        <h2 className="text-[15px] font-bold text-fg">Обсуждение</h2>
+        <span className="text-[11px] text-muted">{items.length}</span>
       </div>
 
       {loading ? (
-        <p className="text-sm text-ink/45">Загружаем комментарии…</p>
+        <p className="text-sm text-muted">Загружаем комментарии…</p>
       ) : items.length === 0 ? (
-        <p className="text-sm text-ink/45 mb-5">Пока нет комментариев. Будьте первым!</p>
+        <p className="text-sm text-muted mb-5">Пока нет комментариев. Будьте первым!</p>
       ) : (
         <div className="space-y-4 mb-6">
           {items.map((c) => (
             <div key={c.public_id} className="flex gap-3">
-              <div className="w-9 h-9 rounded-full bg-violet-500/10 shrink-0 overflow-hidden flex items-center justify-center text-sm font-bold text-violet-600">
+              <div className="w-9 h-9 rounded-full bg-info shrink-0 overflow-hidden flex items-center justify-center text-sm font-bold text-link">
                 {c.author?.avatar ? (
                   <img src={c.author.avatar} alt="" className="w-full h-full object-cover"/>
                 ) : (
@@ -2646,18 +2646,18 @@ function LessonCommentsBlock({ lessonKind, lessonId, onLogin, className }) {
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="text-[13px] font-semibold text-ink">
+                  <span className="text-[13px] font-semibold text-fg">
                     {c.author?.display_name || 'Пользователь'}
                   </span>
-                  <span className="text-[11px] text-ink/40">{formatCommentDate(c.created_at)}</span>
+                  <span className="text-[11px] text-muted">{formatCommentDate(c.created_at)}</span>
                   {c.is_mine && (
                     <button type="button" onClick={() => remove(c.public_id)}
-                      className="text-[11px] text-rose-500 hover:text-rose-700 ml-auto">
+                      className="text-[11px] text-danger-ink hover:text-danger-ink ml-auto">
                       Удалить
                     </button>
                   )}
                 </div>
-                <p className="mt-1 text-[14px] text-ink/75 leading-relaxed whitespace-pre-wrap">{c.body}</p>
+                <p className="mt-1 text-[14px] text-secondary leading-relaxed whitespace-pre-wrap">{c.body}</p>
               </div>
             </div>
           ))}
@@ -2665,16 +2665,16 @@ function LessonCommentsBlock({ lessonKind, lessonId, onLogin, className }) {
       )}
 
       {loggedIn ? (
-        <div className="rounded-2xl ring-1 ring-black/[0.06] bg-white p-4 shadow-soft">
+        <div className="rounded-2xl ring-1 ring-line bg-surface p-4 shadow-soft">
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={3}
             maxLength={4000}
             placeholder="Напишите комментарий…"
-            className="w-full resize-y text-[14px] text-ink/80 placeholder:text-ink/35 focus:outline-none"
+            className="w-full resize-y text-[14px] text-secondary placeholder:text-muted focus:outline-none"
           />
-          {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+          {error && <p className="mt-2 text-sm text-danger-ink">{error}</p>}
           <div className="mt-3 flex justify-end">
             <button type="button" onClick={submit} disabled={!text.trim() || submitting}
               className="h-10 px-5 rounded-xl btn-grad text-white text-sm font-semibold disabled:opacity-40">
@@ -2684,7 +2684,7 @@ function LessonCommentsBlock({ lessonKind, lessonId, onLogin, className }) {
         </div>
       ) : (
         <button type="button" onClick={onLogin}
-          className="text-sm text-violet-600 font-semibold hover:text-violet-800 transition-colors">
+          className="text-sm text-link font-semibold hover:text-link transition-colors">
           Войдите, чтобы оставить комментарий →
         </button>
       )}
@@ -2709,7 +2709,7 @@ function LessonDiscussionSection({
   const loggedIn = !!getAccessToken();
 
   return (
-    <div id="lesson-discussion" className="mt-12 pt-8 border-t border-black/[0.06]">
+    <div id="lesson-discussion" className="mt-12 pt-8 border-t border-line">
       {showReferenceSolution && (
         <InlineReferenceSolution
           referenceSolution={referenceSolution}
@@ -3121,16 +3121,16 @@ function NotificationBell({ navigate }) {
         )}
       </button>
       {open && (
-        <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-glow ring-1 ring-black/[0.08] z-50 overflow-hidden">
-          <div className="px-4 py-3 border-b border-black/[0.06] font-semibold text-sm">Уведомления</div>
+        <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-raised rounded-2xl shadow-glow ring-1 ring-line z-50 overflow-hidden">
+          <div className="px-4 py-3 border-b border-line font-semibold text-sm">Уведомления</div>
           {items.length === 0 ? (
-            <div className="px-4 py-8 text-center text-sm text-ink/45">Нет новых</div>
+            <div className="px-4 py-8 text-center text-sm text-muted">Нет новых</div>
           ) : (
-            <ul className="max-h-80 overflow-y-auto divide-y divide-black/[0.06]">
+            <ul className="max-h-80 overflow-y-auto divide-y divide-line">
               {items.map((note) => (
                 <li key={note.public_id} className="px-4 py-3">
                   <div className="text-sm font-medium">{note.title}</div>
-                  {note.body ? <div className="text-xs text-ink/55 mt-0.5">{note.body}</div> : null}
+                  {note.body ? <div className="text-xs text-muted mt-0.5">{note.body}</div> : null}
                   {note.kind === 'conference_invite' && note.conference && (
                     <div className="mt-2 flex gap-2">
                       <button type="button" onClick={() => join(note)}
@@ -3138,7 +3138,7 @@ function NotificationBell({ navigate }) {
                         Присоединиться
                       </button>
                       <button type="button" onClick={() => dismiss(note)}
-                        className="h-8 px-3 rounded-lg text-xs font-semibold text-ink/55 hover:bg-black/[0.04]">
+                        className="h-8 px-3 rounded-lg text-xs font-semibold text-muted hover:bg-hover">
                         Отклонить
                       </button>
                     </div>
@@ -3154,7 +3154,7 @@ function NotificationBell({ navigate }) {
                         О тарифе Про
                       </button>
                       <button type="button" onClick={() => dismiss(note)}
-                        className="h-8 px-3 rounded-lg text-xs font-semibold text-ink/55 hover:bg-black/[0.04]">
+                        className="h-8 px-3 rounded-lg text-xs font-semibold text-muted hover:bg-hover">
                         Скрыть
                       </button>
                     </div>
@@ -3197,7 +3197,7 @@ function NotificationBell({ navigate }) {
                         Открыть
                       </button>
                       <button type="button" onClick={() => dismiss(note)}
-                        className="h-8 px-3 rounded-lg text-xs font-semibold text-ink/55 hover:bg-black/[0.04]">
+                        className="h-8 px-3 rounded-lg text-xs font-semibold text-muted hover:bg-hover">
                         Скрыть
                       </button>
                     </div>
@@ -3206,16 +3206,61 @@ function NotificationBell({ navigate }) {
               ))}
             </ul>
           )}
-          <div className="px-4 py-2 border-t border-black/[0.06] flex items-center justify-between gap-2">
+          <div className="px-4 py-2 border-t border-line flex items-center justify-between gap-2">
             <button type="button" onClick={() => { setOpen(false); navigate(Routes.CONFERENCES); }}
-              className="text-xs font-semibold text-violet-600 hover:underline">
+              className="text-xs font-semibold text-link hover:underline">
               Все созвоны
             </button>
             <button type="button" onClick={() => window.enableWebPushNotifications?.()}
-              className="text-xs font-semibold text-ink/45 hover:text-violet-600">
+              className="text-xs font-semibold text-muted hover:text-link">
               Уведомления
             </button>
           </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ThemePicker({ compact = false }) {
+  const theme = window.AcademyTheme;
+  const mode = React.useSyncExternalStore(theme.subscribe, theme.getMode);
+  const [open, setOpen] = React.useState(false);
+  const id = React.useId();
+  const button = React.useRef(null);
+  const select = React.useRef(null);
+
+  React.useEffect(() => {
+    if (open) select.current?.focus();
+  }, [open]);
+
+  return (
+    <div className={compact ? 'relative shrink-0' : 'px-2 py-1'} onKeyDown={(event) => {
+      if (event.key !== 'Escape' || !open) return;
+      event.stopPropagation();
+      setOpen(false);
+      button.current?.focus();
+    }}>
+      <button ref={button} type="button" aria-expanded={open} aria-controls={open ? id : undefined}
+        className="inline-flex min-h-7 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-secondary hover:bg-hover"
+        onClick={() => setOpen(value => !value)}>
+        Тема <I.ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+      </button>
+      {open && (
+        <div className={compact ? 'absolute right-0 top-full z-[65] rounded-xl border border-line bg-raised p-2 shadow-soft' : 'pt-1'}>
+          <select ref={select} id={id} aria-label="Тема" value={mode}
+            onChange={event => {
+              theme.setMode(event.target.value);
+              if (compact) {
+                setOpen(false);
+                button.current?.focus();
+              }
+            }}
+            className="h-9 w-full min-w-[8.75rem] rounded-lg border border-control bg-field px-2 text-sm text-fg">
+            <option value="light">Светлая</option>
+            <option value="dark">Тёмная</option>
+            <option value="system">Как в системе</option>
+          </select>
         </div>
       )}
     </div>
@@ -3293,32 +3338,30 @@ function UserMenu({
         className="site-header__user-trigger"
         aria-label={recoveryLabel ? `Меню аккаунта · ${recoveryLabel}` : 'Меню аккаунта'}
         aria-expanded={open}
-        aria-haspopup="menu"
         onClick={() => setOpen((v) => !v)}
       >
-        <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-sky-50 text-[11px] font-bold text-sky-700 ring-1 ring-sky-200/80">
+        <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-info text-[11px] font-bold text-info-ink ring-1 ring-line">
           {initials}
           {recoveryLabel && (
-            <span aria-hidden="true" className="site-header__recovery-dot absolute -right-0.5 -top-0.5 ring-2 ring-white" />
+            <span aria-hidden="true" className="site-header__recovery-dot absolute -right-0.5 -top-0.5 ring-2 ring-surface" />
           )}
         </span>
-        <I.ChevronDown className={`w-3.5 h-3.5 text-ink/45 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <I.ChevronDown className={`w-3.5 h-3.5 text-muted transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div className="site-header__user-menu" role="menu">
+        <div className="site-header__user-menu">
           <div className="site-header__user-head">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sky-50 text-sm font-bold text-sky-700 ring-1 ring-sky-200/80 shrink-0">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-info text-sm font-bold text-info-ink ring-1 ring-line shrink-0">
               {initials}
             </span>
             <div className="min-w-0">
-              <div className="text-sm font-semibold text-ink truncate">{displayName || 'Аккаунт'}</div>
-              {email ? <div className="text-xs text-ink/45 truncate mt-0.5">{email}</div> : null}
+              <div className="text-sm font-semibold text-fg truncate">{displayName || 'Аккаунт'}</div>
+              {email ? <div className="text-xs text-muted truncate mt-0.5">{email}</div> : null}
             </div>
           </div>
           {recoveryLabel && (
             <button
               type="button"
-              role="menuitem"
               onClick={() => go(Routes.PROFILE_EDIT, { section: 'recovery' })}
               className="site-header__user-item site-header__user-recovery"
             >
@@ -3334,7 +3377,6 @@ function UserMenu({
                 <a
                   key={item.id}
                   href={item.href}
-                  role="menuitem"
                   className="site-header__user-item"
                 >
                   <Icon className="site-header__user-ico" />
@@ -3346,7 +3388,6 @@ function UserMenu({
               <button
                 key={item.id}
                 type="button"
-                role="menuitem"
                 onClick={item.action}
                 className={`site-header__user-item ${item.active ? 'is-active' : ''}`}
               >
@@ -3356,9 +3397,9 @@ function UserMenu({
             );
           })}
           <div className="site-header__user-sep" />
+          <ThemePicker />
           <button
             type="button"
-            role="menuitem"
             onClick={(e) => {
               setOpen(false);
               onLogout(e);
@@ -3516,10 +3557,10 @@ function TopNav({ route, navigate, recovery }) {
             <I.Logo className="h-full w-full" />
           </span>
           <span className="leading-none hidden sm:block">
-            <span className="block font-extrabold tracking-tight text-[14px] text-ink">
+            <span className="block font-extrabold tracking-tight text-[14px] text-fg">
               Bervinov<span className="grad-text">Academy</span>
             </span>
-            <span className="mt-0.5 block text-[9px] uppercase tracking-[0.18em] text-ink/40">
+            <span className="mt-0.5 block text-[9px] uppercase tracking-[0.18em] text-muted">
               курсы и занятия
             </span>
           </span>
@@ -3541,14 +3582,14 @@ function TopNav({ route, navigate, recovery }) {
         <div className="flex-1 min-w-0" />
 
         <form onSubmit={submitSearch} className="site-header__search">
-          <I.Search className="w-4 h-4 text-ink/40 shrink-0" />
+          <I.Search className="w-4 h-4 text-muted shrink-0" />
           <input
             ref={searchRef}
             type="search"
             value={searchDraft}
             onChange={(e) => setSearchDraft(e.target.value)}
             placeholder="Найти курс…"
-            className="flex-1 min-w-0 bg-transparent text-sm text-ink/80 placeholder:text-ink/35 outline-none"
+            className="flex-1 min-w-0 bg-transparent text-sm text-secondary placeholder:text-muted outline-none"
             aria-label="Поиск курсов"
           />
         </form>
@@ -3556,7 +3597,7 @@ function TopNav({ route, navigate, recovery }) {
         <div className="flex items-center gap-0.5 shrink-0">
           <button
             type="button"
-            className="site-header__icon-btn xl:hidden"
+            className="site-header__icon-btn site-header__menu-btn"
             aria-label="Поиск курсов"
             onClick={() => {
               setMobileOpen(true);
@@ -3566,6 +3607,7 @@ function TopNav({ route, navigate, recovery }) {
             <I.Search className="w-5 h-5" />
           </button>
 
+          {!session && <div className="hidden xl:block"><ThemePicker compact /></div>}
           {session ? (
             <>
               <button
@@ -3576,7 +3618,7 @@ function TopNav({ route, navigate, recovery }) {
               >
                 <I.Chat className="w-5 h-5" />
                 {chatUnread > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full grad-bg text-white text-[10px] font-bold flex items-center justify-center">
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full btn-grad text-white text-[10px] font-bold flex items-center justify-center">
                     {chatUnread > 99 ? '99+' : chatUnread}
                   </span>
                 )}
@@ -3623,9 +3665,9 @@ function TopNav({ route, navigate, recovery }) {
         <div className="site-header__panel xl:hidden">
           <form
             onSubmit={submitSearch}
-            className="flex items-center gap-2 h-11 px-3 mb-3 rounded-xl bg-ink/[0.035] border border-ink/[0.08]"
+            className="flex items-center gap-2 h-11 px-3 mb-3 rounded-xl bg-hover border border-line"
           >
-            <I.Search className="w-4 h-4 text-ink/40 shrink-0" />
+            <I.Search className="w-4 h-4 text-muted shrink-0" />
             <input
               ref={searchRef}
               type="search"
@@ -3644,8 +3686,8 @@ function TopNav({ route, navigate, recovery }) {
                 onClick={() => go(l.id)}
                 className={`h-11 rounded-xl text-sm font-semibold transition-colors ${
                   route === l.id
-                    ? 'bg-sky-50 text-sky-800 ring-1 ring-sky-200'
-                    : 'bg-ink/[0.03] text-ink/75 hover:bg-ink/[0.06]'
+                    ? 'bg-info text-info-ink ring-1 ring-control'
+                    : 'bg-hover text-secondary hover:bg-hover'
                 }`}
               >
                 {l.label}
@@ -3658,8 +3700,8 @@ function TopNav({ route, navigate, recovery }) {
                   onClick={() => go(Routes.PROFILE)}
                   className={`h-11 rounded-xl text-sm font-semibold transition-colors ${
                     route === Routes.PROFILE
-                      ? 'bg-sky-50 text-sky-800 ring-1 ring-sky-200'
-                      : 'bg-ink/[0.03] text-ink/75 hover:bg-ink/[0.06]'
+                      ? 'bg-info text-info-ink ring-1 ring-control'
+                      : 'bg-hover text-secondary hover:bg-hover'
                   }`}
                 >
                   Профиль
@@ -3669,8 +3711,8 @@ function TopNav({ route, navigate, recovery }) {
                   onClick={() => go(Routes.PROFILE_EDIT)}
                   className={`h-11 rounded-xl text-sm font-semibold transition-colors ${
                     route === Routes.PROFILE_EDIT
-                      ? 'bg-sky-50 text-sky-800 ring-1 ring-sky-200'
-                      : 'bg-ink/[0.03] text-ink/75 hover:bg-ink/[0.06]'
+                      ? 'bg-info text-info-ink ring-1 ring-control'
+                      : 'bg-hover text-secondary hover:bg-hover'
                   }`}
                 >
                   Настройки
@@ -3681,15 +3723,15 @@ function TopNav({ route, navigate, recovery }) {
                     onClick={() => go(Routes.MENTOR)}
                     className={`h-11 rounded-xl text-sm font-semibold transition-colors ${
                       route === Routes.MENTOR
-                        ? 'bg-sky-50 text-sky-800 ring-1 ring-sky-200'
-                        : 'bg-ink/[0.03] text-ink/75 hover:bg-ink/[0.06]'
+                        ? 'bg-info text-info-ink ring-1 ring-control'
+                        : 'bg-hover text-secondary hover:bg-hover'
                     }`}
                   >
                     Ментор
                   </button>
                 )}
                 {isAdmin && <a href="/admin/analytics/"
-                  className="flex h-11 items-center justify-center rounded-xl bg-sky-50 text-sm font-semibold text-sky-800 ring-1 ring-sky-200">
+                  className="flex h-11 items-center justify-center rounded-xl bg-info text-sm font-semibold text-info-ink ring-1 ring-line">
                   Аналитика школы
                 </a>}
                 {(isMentor || lessonsEnabled) && (
@@ -3698,29 +3740,30 @@ function TopNav({ route, navigate, recovery }) {
                     onClick={() => go(Routes.LESSONS)}
                     className={`h-11 rounded-xl text-sm font-semibold transition-colors ${
                       route === Routes.LESSONS
-                        ? 'bg-sky-50 text-sky-800 ring-1 ring-sky-200'
-                        : 'bg-ink/[0.03] text-ink/75 hover:bg-ink/[0.06]'
+                        ? 'bg-info text-info-ink ring-1 ring-control'
+                        : 'bg-hover text-secondary hover:bg-hover'
                     }`}
                   >
                     Расписание
                   </button>
                 )}
-                {(isMentor || isAdmin) && <button type="button" onClick={() => go(Routes.ICE_STATISTICS)} className="h-11 rounded-xl bg-ink/[0.03] text-sm font-semibold text-ink/75">Статистика</button>}
+                {(isMentor || isAdmin) && <button type="button" onClick={() => go(Routes.ICE_STATISTICS)} className="h-11 rounded-xl bg-hover text-sm font-semibold text-secondary">Статистика</button>}
                 {isAdmin && (
-                  <a href="/admin/" className="h-11 rounded-xl text-sm font-semibold bg-ink/[0.03] text-ink/75 flex items-center justify-center">
+                  <a href="/admin/" className="h-11 rounded-xl text-sm font-semibold bg-hover text-secondary flex items-center justify-center">
                     Школа
                   </a>
                 )}
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="h-11 rounded-xl text-sm font-semibold text-rose-600 bg-rose-50/80 col-span-2"
+                  className="h-11 rounded-xl text-sm font-semibold text-danger-ink bg-danger col-span-2"
                 >
                   Выйти
                 </button>
               </>
             )}
           </nav>
+          <div className="mt-2"><ThemePicker /></div>
         </div>
       )}
     </header>
@@ -3781,12 +3824,12 @@ function EmailVerificationBanner({ me, navigate }) {
     <div
       role="region"
       aria-label="Подтверждение почты"
-      className="border-b border-sky-200/80 bg-sky-50/95 text-ink"
+      className="border-b border-line bg-info text-fg"
     >
       <div className="max-w-7xl mx-auto px-5 sm:px-8 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
         <div className="min-w-0 flex-1">
           <div className="text-sm font-semibold">Подтверди почту</div>
-          <p className="text-xs sm:text-sm text-ink/65 mt-0.5">
+          <p className="text-xs sm:text-sm text-secondary mt-0.5">
             Пришлём код на {me.email}. Так можно восстановить пароль, если забудешь.
           </p>
         </div>
@@ -3801,7 +3844,7 @@ function EmailVerificationBanner({ me, navigate }) {
           <button
             type="button"
             onClick={onEmailLater}
-            className="h-9 px-3 rounded-xl text-sm font-semibold text-ink/60 hover:bg-black/[0.04] shrink-0"
+            className="h-9 px-3 rounded-xl text-sm font-semibold text-muted hover:bg-hover shrink-0"
           >
             Позже
           </button>
@@ -3809,7 +3852,7 @@ function EmailVerificationBanner({ me, navigate }) {
             type="button"
             onClick={onEmailLater}
             aria-label="Закрыть"
-            className="w-9 h-9 rounded-xl text-ink/45 hover:bg-black/[0.04] text-lg leading-none shrink-0"
+            className="w-9 h-9 rounded-xl text-muted hover:bg-hover text-lg leading-none shrink-0"
           >
             ×
           </button>
@@ -3821,22 +3864,22 @@ function EmailVerificationBanner({ me, navigate }) {
 
 function Footer({ navigate }) {
   return (
-    <footer className="mt-20 border-t border-black/5 bg-white">
+    <footer className="mt-20 border-t border-line bg-surface">
       <div className="max-w-7xl mx-auto px-5 sm:px-8 py-14 grid grid-cols-2 md:grid-cols-5 gap-10">
         <div className="col-span-2">
           <div className="flex items-center gap-2.5 mb-4">
             <I.Logo className="w-9 h-9" />
             <div>
               <div className="font-bold tracking-tight">Bervinov<span className="grad-text">Academy</span></div>
-              <div className="text-[10px] text-ink/50 uppercase tracking-widest">платформа для учёбы</div>
+              <div className="text-[10px] text-muted uppercase tracking-widest">платформа для учёбы</div>
             </div>
           </div>
-          <p className="text-sm text-ink/60 max-w-sm leading-relaxed">
+          <p className="text-sm text-muted max-w-sm leading-relaxed">
             Занятия с учениками: ЕГЭ по информатике и другим предметам, IT с нуля. Урок, практика и разбор с преподавателем.
           </p>
           <div className="mt-5 flex items-center gap-3">
-            <a className="w-10 h-10 rounded-xl bg-black/[0.04] hover:bg-violet-500/10 hover:text-violet-600 flex items-center justify-center transition-colors text-ink/60" href="#"><I.VK className="w-4 h-4" /></a>
-            <a className="w-10 h-10 rounded-xl bg-black/[0.04] hover:bg-violet-500/10 hover:text-violet-600 flex items-center justify-center transition-colors text-ink/60" href="#"><I.Mail className="w-4 h-4" /></a>
+            <a className="w-10 h-10 rounded-xl bg-hover hover:bg-info hover:text-link flex items-center justify-center transition-colors text-muted" href="#"><I.VK className="w-4 h-4" /></a>
+            <a className="w-10 h-10 rounded-xl bg-hover hover:bg-info hover:text-link flex items-center justify-center transition-colors text-muted" href="#"><I.Mail className="w-4 h-4" /></a>
           </div>
         </div>
         <FooterCol title="Курсы" items={[
@@ -3852,8 +3895,8 @@ function Footer({ navigate }) {
         { label: 'Профиль', onClick: () => navigate(Routes.PROFILE) }]
         } />
       </div>
-      <div className="border-t border-black/5">
-        <div className="max-w-7xl mx-auto px-5 sm:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-ink/50">
+      <div className="border-t border-line">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted">
           <div>© 2026 Bervinov Academy</div>
           <div className="flex items-center gap-5">
             <a href="#">Условия</a><a href="#">Конфиденциальность</a><a href="#">Cookies</a>
@@ -3867,10 +3910,10 @@ function Footer({ navigate }) {
 function FooterCol({ title, items }) {
   return (
     <div>
-      <div className="text-xs font-semibold uppercase tracking-widest text-ink/80 mb-3">{title}</div>
-      <ul className="space-y-2 text-sm text-ink/60">
+      <div className="text-xs font-semibold uppercase tracking-widest text-secondary mb-3">{title}</div>
+      <ul className="space-y-2 text-sm text-muted">
         {items.map((it, i) =>
-        <li key={i}><button onClick={it.onClick} className="hover:text-violet-600 transition-colors text-left">{it.label}</button></li>
+        <li key={i}><button onClick={it.onClick} className="hover:text-link transition-colors text-left">{it.label}</button></li>
         )}
       </ul>
     </div>);
@@ -3897,9 +3940,10 @@ function CourseCover({ course, className = '', big = false }) {
       </svg>
       {/* glow blob */}
       <div className="absolute -top-10 -right-10 w-40 h-40 rounded-full bg-white/25 blur-2xl" />
-      <div className="absolute bottom-3 left-4 text-white">
-        <div className={`font-bold ${big ? 'text-5xl' : 'text-3xl'} font-mono leading-none opacity-90`}>{course.accentEmoji}</div>
-        <div className="text-[10px] uppercase tracking-widest opacity-80 mt-1">{course.cat}</div>
+      <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/80 to-transparent" aria-hidden="true" />
+      <div className="absolute bottom-3 left-4 rounded-md bg-ink px-2 py-1 text-white">
+        <div className={`font-bold ${big ? 'text-5xl' : 'text-3xl'} font-mono leading-none`}>{course.accentEmoji}</div>
+        <div className="text-[10px] uppercase tracking-widest mt-1">{course.cat}</div>
       </div>
     </div>);
 
@@ -3916,44 +3960,44 @@ function CourseCard({ course, onOpen, delay = 0, enrollment = null }) {
       viewport={{ once: true, margin: '-60px' }}
       transition={{ duration: 0.5, delay, ease: [0.16, 1, 0.3, 1] }}
       whileHover={{ y: -4 }}
-      className="bg-white rounded-2xl shadow-soft overflow-hidden ring-1 ring-black/[0.04] hover:shadow-glow transition-shadow cursor-pointer flex flex-col"
+      className="bg-surface rounded-2xl shadow-soft overflow-hidden ring-1 ring-line hover:shadow-glow transition-shadow cursor-pointer flex flex-col"
       onClick={onOpen}>
 
       <CourseCover course={course} />
       <div className="p-5 flex flex-col gap-3 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
           {enrolled && (
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 uppercase tracking-wider">
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-success text-success-ink uppercase tracking-wider">
               {enrollment.status === 'completed' ? 'Завершён' : `В процессе · ${progress}%`}
             </span>
           )}
           {course.tags.slice(0, 3).map((t) =>
-          <span key={t} className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-violet-500/10 text-violet-600 uppercase tracking-wider">{t}</span>
+          <span key={t} className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-info text-link uppercase tracking-wider">{t}</span>
           )}
         </div>
         <h3 className="font-semibold text-lg leading-snug">{course.title}</h3>
-        <p className="text-sm text-ink/60 line-clamp-2">{course.desc}</p>
-        <div className="flex items-center gap-4 text-xs text-ink/60 mt-1">
-          <span className="flex items-center gap-1"><I.Star className="w-3.5 h-3.5 text-flame-500" />{course.rating}</span>
+        <p className="text-sm text-muted line-clamp-2">{course.desc}</p>
+        <div className="flex items-center gap-4 text-xs text-muted mt-1">
+          <span className="flex items-center gap-1"><I.Star className="w-3.5 h-3.5 text-link" />{course.rating}</span>
           <span className="flex items-center gap-1"><I.Users className="w-3.5 h-3.5" />{course.students.toLocaleString('ru-RU')}</span>
           <span className="flex items-center gap-1"><I.Book className="w-3.5 h-3.5" />{course.lessons} уроков</span>
         </div>
         <div className="mt-1">
-          <div className="flex items-center justify-between text-[10px] uppercase tracking-widest text-ink/40 mb-1.5">
+          <div className="flex items-center justify-between text-[10px] uppercase tracking-widest text-muted mb-1.5">
             <span>{enrolled ? 'Ваш прогресс' : 'Популярность'}</span>
             <span>{enrolled ? `${progress}%` : `${course.popularity}%`}</span>
           </div>
-          <div className="h-1.5 bg-black/[0.05] rounded-full overflow-hidden">
+          <div className="h-1.5 bg-hover rounded-full overflow-hidden">
             <M.div initial={{ width: 0 }} whileInView={{ width: `${enrolled ? progress : course.popularity}%` }}
             viewport={{ once: true }} transition={{ duration: 1, delay: delay + 0.2, ease: 'easeOut' }}
             className="h-full grad-bg rounded-full" />
           </div>
         </div>
-        <div className="flex items-center justify-between mt-2 pt-3 border-t border-black/[0.05]">
+        <div className="flex items-center justify-between mt-2 pt-3 border-t border-line">
           <div className="text-[15px] font-bold">
-            {course.fromApi ? <span className="text-ink/50 font-medium text-sm">Из каталога</span> : `${course.price.toLocaleString('ru-RU')} ₽`}
+            {course.fromApi ? <span className="text-muted font-medium text-sm">Из каталога</span> : `${course.price.toLocaleString('ru-RU')} ₽`}
           </div>
-          <button className="text-sm font-semibold text-violet-600 inline-flex items-center gap-1 group/btn">
+          <button className="text-sm font-semibold text-link inline-flex items-center gap-1 group/btn">
             Подробнее <I.ChevronRight className="w-4 h-4 group-hover/btn:translate-x-0.5 transition-transform" />
           </button>
         </div>
@@ -4087,6 +4131,7 @@ Object.assign(window, {
   fetchConferenceLessonSummary,
   uploadBoardAsset,
   fetchNotifications,
+  ThemePicker,
   WhiteboardPreviewModal,
   LessonSummaryModal,
   VideoExplanation,

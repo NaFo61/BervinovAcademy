@@ -26,42 +26,42 @@ function formatProUntil(iso) {
 
 function NewStudentsBlock({ count, items, loading, onOpenProfile, onOpenBoard }) {
   return (
-    <div className="bg-white rounded-2xl ring-1 ring-black/[0.04] shadow-soft p-5">
+    <div className="bg-surface rounded-2xl ring-1 ring-line shadow-soft p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="font-bold text-lg">Новые ученики</h2>
-          <p className="text-sm text-ink/55 mt-1">Записались на ваши курсы за 7 дней</p>
+          <p className="text-sm text-muted mt-1">Записались на ваши курсы за 7 дней</p>
         </div>
         <div className="text-right">
           <div className="text-3xl font-extrabold tracking-tight">{loading ? '…' : count}</div>
-          <div className="text-[11px] text-ink/45">за неделю</div>
+          <div className="text-[11px] text-muted">за неделю</div>
         </div>
       </div>
       {loading ? (
-        <p className="text-sm text-ink/50 mt-4">Загрузка…</p>
+        <p className="text-sm text-muted mt-4">Загрузка…</p>
       ) : count === 0 ? (
-        <p className="text-sm text-ink/50 mt-4">Пока нет новых учеников</p>
+        <p className="text-sm text-muted mt-4">Пока нет новых учеников</p>
       ) : (
-        <ul className="mt-4 divide-y divide-black/[0.05]">
+        <ul className="mt-4 divide-y divide-line">
           {items.map((row) => (
             <li key={`${row.user_public_id}-${row.course_public_id}`}
               className="py-3 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <button type="button"
                   onClick={() => onOpenProfile(row.user_public_id)}
-                  className="text-sm font-semibold text-violet-600 hover:underline">
+                  className="text-sm font-semibold text-link hover:underline">
                   {studentName(row)}
                 </button>
-                <div className="text-xs text-ink/50 mt-0.5">{row.course_title || 'Курс'}</div>
+                <div className="text-xs text-muted mt-0.5">{row.course_title || 'Курс'}</div>
               </div>
               <div className="flex items-center gap-3">
                 {onOpenBoard && (
                   <button type="button" onClick={() => onOpenBoard(row.user_public_id)}
-                    className="text-xs font-semibold text-violet-600 hover:underline">
+                    className="text-xs font-semibold text-link hover:underline">
                     Доска
                   </button>
                 )}
-                <div className="text-xs text-ink/45">{formatEnrollDate(row.started_at)}</div>
+                <div className="text-xs text-muted">{formatEnrollDate(row.started_at)}</div>
               </div>
             </li>
           ))}
@@ -74,7 +74,7 @@ function NewStudentsBlock({ count, items, loading, onOpenProfile, onOpenBoard })
 function MentorLink({ children, onClick, className }) {
   return (
     <button type="button" onClick={onClick}
-      className={`text-violet-600 text-xs font-semibold hover:underline inline-flex items-center gap-1 ${className || ''}`}>
+      className={`text-link text-xs font-semibold hover:underline inline-flex items-center gap-1 ${className || ''}`}>
       {children}
     </button>
   );
@@ -84,7 +84,7 @@ function SubmissionFeedback({ testResults }) {
   const tr = testResults || {};
   if (!tr.failed_test_number && !tr.actual_output && !tr.expected_output) return null;
   return (
-    <div className="mt-3 p-3 rounded-xl bg-amber-50 ring-1 ring-amber-200 text-xs text-amber-900">
+    <div className="mt-3 p-3 rounded-xl bg-warning ring-1 ring-line text-xs text-warning-ink">
       {tr.failed_test_number != null && (
         <div>Упал тест №{tr.failed_test_number}</div>
       )}
@@ -92,7 +92,7 @@ function SubmissionFeedback({ testResults }) {
         <div className="mt-1 font-mono whitespace-pre-wrap">Факт: {tr.actual_output}</div>
       )}
       {tr.expected_output != null && (
-        <div className="mt-1 font-mono whitespace-pre-wrap text-emerald-800">Ожидалось: {tr.expected_output}</div>
+        <div className="mt-1 font-mono whitespace-pre-wrap text-success-ink">Ожидалось: {tr.expected_output}</div>
       )}
     </div>
   );
@@ -101,37 +101,37 @@ function SubmissionFeedback({ testResults }) {
 function ChallengeTestsPanel({ challenge, loading, onClose }) {
   if (!challenge && !loading) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" onClick={onClose}>
-      <div className="bg-white rounded-2xl shadow-glow max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6"
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/[0.72]" onClick={onClose}>
+      <div className="bg-surface rounded-2xl shadow-glow max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6"
         onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3 mb-4">
           <div>
             <div className="text-lg font-bold">{loading ? 'Загрузка…' : challenge?.title}</div>
             {!loading && challenge && (
-              <div className="text-xs text-ink/50 mt-1">
+              <div className="text-xs text-muted mt-1">
                 {challenge.course_title} · {challenge.test_cases?.length || 0} тестов (включая скрытые)
               </div>
             )}
           </div>
-          <button type="button" onClick={onClose} className="text-ink/45 hover:text-ink text-xl leading-none">×</button>
+          <button type="button" onClick={onClose} className="text-muted hover:text-fg text-xl leading-none">×</button>
         </div>
         {loading ? (
-          <div className="py-8 text-center text-sm text-ink/50">Загружаем тесты…</div>
+          <div className="py-8 text-center text-sm text-muted">Загружаем тесты…</div>
         ) : (
           <div className="space-y-3">
             {(challenge?.test_cases || []).map((tc, i) => (
               <div key={tc.public_id || i}
-                className={`rounded-xl ring-1 p-4 text-[13px] font-mono ${tc.is_hidden ? 'ring-amber-200 bg-amber-50/50' : 'ring-black/[0.06] bg-black/[0.02]'}`}>
+                className={`rounded-xl ring-1 p-4 text-[13px] font-mono ${tc.is_hidden ? 'ring-line bg-warning' : 'ring-line bg-hover'}`}>
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-widest text-ink/45">
+                  <span className="text-[11px] font-semibold uppercase tracking-widest text-muted">
                     Тест {tc.order_index ?? (i + 1)}
                   </span>
                   {tc.is_hidden && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-800">скрытый</span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-warning text-warning-ink">скрытый</span>
                   )}
                 </div>
-                <div><span className="text-ink/50">вход: </span><pre className="whitespace-pre-wrap mt-0.5">{tc.input_data}</pre></div>
-                <div className="mt-2"><span className="text-ink/50">ожидается: </span><pre className="whitespace-pre-wrap mt-0.5 text-emerald-700">{tc.expected_output}</pre></div>
+                <div><span className="text-muted">вход: </span><pre className="whitespace-pre-wrap mt-0.5">{tc.input_data}</pre></div>
+                <div className="mt-2"><span className="text-muted">ожидается: </span><pre className="whitespace-pre-wrap mt-0.5 text-success-ink">{tc.expected_output}</pre></div>
               </div>
             ))}
           </div>
@@ -271,7 +271,7 @@ function MentorPage({ navigate, hashParams }) {
     const previous = person.assigned_mentor?.public_id || null;
     if (isAdmin) return (
       <select aria-label="Наставник ученика" disabled={assignBusy === id} value={previous || ''}
-        className="max-w-full rounded-lg border border-black/10 bg-white p-2 text-sm"
+        className="max-w-full rounded-lg border border-control bg-field p-2 text-sm"
         onChange={e => claimStudent(id, e.target.value || null, previous)}>
         <option value="">Без ментора</option>
         {assignableMentors.map(m => <option key={m.public_id} value={m.public_id}>{mentorPersonName(m)}</option>)}
@@ -279,7 +279,7 @@ function MentorPage({ navigate, hashParams }) {
     );
     if (previous && previous !== myPublicId) return mentorPersonName(person.assigned_mentor);
     return <button type="button" disabled={assignBusy === id}
-      className="px-3 py-2 rounded-lg text-sm font-semibold bg-violet-50 text-violet-700 disabled:opacity-40"
+      className="px-3 py-2 rounded-lg text-sm font-semibold bg-info text-link disabled:opacity-40"
       onClick={() => claimStudent(id, previous ? null : myPublicId, previous)}>
       {previous ? 'Снять с себя' : 'Взять к себе'}
     </button>;
@@ -491,7 +491,7 @@ function MentorPage({ navigate, hashParams }) {
     return (
       <div className="max-w-md mx-auto px-5 py-20 text-center">
         <div className="text-2xl font-bold">Нужен вход</div>
-        <p className="text-sm text-ink/60 mt-2">Панель ментора доступна после авторизации.</p>
+        <p className="text-sm text-muted mt-2">Панель ментора доступна после авторизации.</p>
         <button type="button" onClick={() => navigate(Routes.AUTH)}
           className="mt-6 h-11 px-6 rounded-xl btn-grad text-white text-sm font-semibold">
           Войти
@@ -504,9 +504,9 @@ function MentorPage({ navigate, hashParams }) {
     return (
       <div className="max-w-md mx-auto px-5 py-20 text-center">
         <div className="text-2xl font-bold">Нет доступа</div>
-        <p className="text-sm text-ink/60 mt-2">Раздел только для менторов и администраторов.</p>
+        <p className="text-sm text-muted mt-2">Раздел только для менторов и администраторов.</p>
         <button type="button" onClick={() => navigate(Routes.CATALOG)}
-          className="mt-6 h-11 px-6 rounded-xl bg-white ring-1 ring-black/[0.08] text-sm font-semibold">
+          className="mt-6 h-11 px-6 rounded-xl bg-surface ring-1 ring-control text-sm font-semibold">
           В каталог
         </button>
       </div>
@@ -523,14 +523,14 @@ function MentorPage({ navigate, hashParams }) {
         />
       )}
 
-      <section className="mesh-bg border-b border-black/[0.04] py-10">
+      <section className="mesh-bg border-b border-line py-10">
         <div className="max-w-7xl mx-auto px-5 sm:px-8">
           <h1 className="text-3xl font-extrabold tracking-tight">Рабочее место ментора</h1>
-          <p className="text-sm text-ink/60 mt-2 max-w-2xl">
+          <p className="text-sm text-muted mt-2 max-w-2xl">
             Главный список — все, кто зарегистрировался, даже если ещё не записались на курс. Про выдаётся кнопкой, без почты и без админки.
           </p>
           {isAdmin && (
-            <a href="/admin/" className="inline-block mt-3 text-xs font-semibold text-violet-600 hover:underline">
+            <a href="/admin/" className="inline-block mt-3 text-xs font-semibold text-link hover:underline">
               Открыть управление школой (/admin) ↗
             </a>
           )}
@@ -539,7 +539,7 @@ function MentorPage({ navigate, hashParams }) {
 
       <div className="max-w-7xl mx-auto px-5 sm:px-8 py-8 space-y-6">
         {error && (
-          <div className="p-4 rounded-xl bg-red-50 text-red-700 text-sm ring-1 ring-red-200">{error}</div>
+          <div className="p-4 rounded-xl bg-danger text-danger-ink text-sm ring-1 ring-line">{error}</div>
         )}
 
         {tab !== 'archive' && tab !== 'students' && (
@@ -556,7 +556,7 @@ function MentorPage({ navigate, hashParams }) {
           {['students', 'courses', 'lessons', 'editor', 'archive', 'generate', 'code', 'quiz', 'exams', 'calls'].map((id) => (
             <button key={id} type="button" onClick={() => setTab(id)}
               className={`h-10 px-4 rounded-xl text-sm font-semibold transition-colors ${
-                tab === id ? 'grad-bg text-white shadow-soft' : 'bg-white ring-1 ring-black/[0.06] text-ink/70'
+                tab === id ? 'btn-grad text-white shadow-soft' : 'bg-surface ring-1 ring-control text-secondary'
               }`}>
               {id === 'courses' && 'Курсы'}
               {id === 'lessons' && 'Занятия'}
@@ -571,16 +571,16 @@ function MentorPage({ navigate, hashParams }) {
             </button>
           ))}
           <button type="button" onClick={() => navigate(Routes.CONFERENCES)}
-            className="h-10 px-4 rounded-xl text-sm font-semibold bg-white ring-1 ring-black/[0.06] text-violet-600 ml-auto">
+            className="h-10 px-4 rounded-xl text-sm font-semibold bg-surface ring-1 ring-control text-link ml-auto">
             История созвонов →
           </button>
         </div>
 
         <div className={`flex flex-wrap gap-3 items-center ${tab === 'lessons' ? 'hidden' : ''}`}>
-          <label className="inline-flex items-center gap-2 h-10 pl-3 pr-2 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm text-ink min-w-[220px] max-w-full">
-            <span className="text-ink/40 shrink-0">Курс</span>
+          <label className="inline-flex items-center gap-2 h-10 pl-3 pr-2 rounded-xl bg-surface ring-1 ring-line text-sm text-fg min-w-[220px] max-w-full">
+            <span className="text-muted shrink-0">Курс</span>
             <select value={selectedCourse || ''} onChange={(e) => { setSelectedCourse(e.target.value); setSelectedStudent(null); }}
-              className="course-switch h-10 bg-transparent text-sm text-ink">
+              className="course-switch h-10 bg-transparent text-sm text-fg">
               {courses.map((c) => (
                 <option key={c.course_public_id} value={c.course_public_id}>{c.course_title}</option>
               ))}
@@ -593,14 +593,14 @@ function MentorPage({ navigate, hashParams }) {
           )}
           {selectedStudent && (
             <button type="button" onClick={() => setSelectedStudent(null)}
-              className="text-xs text-violet-600 underline">
+              className="text-xs text-link underline">
               Сбросить фильтр ученика
             </button>
           )}
         </div>
 
         {loading ? (
-          <div className="py-16 text-center text-ink/50 text-sm">Загрузка…</div>
+          <div className="py-16 text-center text-muted text-sm">Загрузка…</div>
         ) : tab === 'lessons' ? (
           <window.MentorLessonsPanel isAdmin={isAdmin} mentors={assignableMentors} />
         ) : tab === 'archive' ? (
@@ -610,13 +610,13 @@ function MentorPage({ navigate, hashParams }) {
               setTab('generate');
             }} />
           ) : (
-            <div className="py-16 text-center text-ink/50 text-sm">Сначала выберите курс.</div>
+            <div className="py-16 text-center text-muted text-sm">Сначала выберите курс.</div>
           )
         ) : tab === 'generate' ? (
           selectedCourse && window.TaskGeneratePanel ? (
             <window.TaskGeneratePanel key={selectedCourse} courseId={selectedCourse} initialItemId={assignmentItem} />
           ) : (
-            <div className="py-16 text-center text-ink/50 text-sm">Сначала выберите курс.</div>
+            <div className="py-16 text-center text-muted text-sm">Сначала выберите курс.</div>
           )
         ) : tab === 'editor' ? (
           selectedCourse ? (
@@ -627,14 +627,14 @@ function MentorPage({ navigate, hashParams }) {
               onCoursesRefresh={reloadCourses}
             />
           ) : (
-            <div className="py-16 text-center text-ink/50 text-sm">Создайте курс во вкладке «Редактор» или попросите владельца назначить вам курс.</div>
+            <div className="py-16 text-center text-muted text-sm">Создайте курс во вкладке «Редактор» или попросите владельца назначить вам курс.</div>
           )
         ) : tab === 'exams' ? (
           <div className="space-y-6">
-            <div className="bg-white rounded-2xl ring-1 ring-black/[0.04] shadow-soft p-5">
+            <div className="bg-surface rounded-2xl ring-1 ring-line shadow-soft p-5">
               <h3 className="font-bold text-lg mb-2">Контрольные курса</h3>
               {(examOutline || []).length === 0 ? (
-                <p className="text-sm text-ink/50">Пока нет КР — создайте во вкладке «Редактор».</p>
+                <p className="text-sm text-muted">Пока нет КР — создайте во вкладке «Редактор».</p>
               ) : (
                 <ul className="space-y-2 text-sm">
                   {examOutline.map((ex) => (
@@ -645,15 +645,15 @@ function MentorPage({ navigate, hashParams }) {
                   ))}
                 </ul>
               )}
-              <p className="text-xs text-ink/45 mt-3">
+              <p className="text-xs text-muted mt-3">
                 Выдайте unlock (первый доступ) или retake (пересдача) ученику ниже.
               </p>
             </div>
 
-            <div className="bg-white rounded-2xl ring-1 ring-black/[0.04] shadow-soft overflow-x-auto">
+            <div className="bg-surface rounded-2xl ring-1 ring-line shadow-soft overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-left text-ink/45 border-b border-black/[0.06]">
+                  <tr className="text-left text-muted border-b border-line">
                     <th className="p-4 font-semibold">Ученик</th>
                     <th className="p-4 font-semibold">КР</th>
                     <th className="p-4 font-semibold">Статус</th>
@@ -663,9 +663,9 @@ function MentorPage({ navigate, hashParams }) {
                 </thead>
                 <tbody>
                   {examAttempts.length === 0 ? (
-                    <tr><td colSpan={5} className="p-8 text-center text-ink/45">Попыток пока нет</td></tr>
+                    <tr><td colSpan={5} className="p-8 text-center text-muted">Попыток пока нет</td></tr>
                   ) : examAttempts.map((row) => (
-                    <tr key={row.public_id} className="border-b border-black/[0.04]">
+                    <tr key={row.public_id} className="border-b border-line">
                       <td className="p-4">
                         <MentorLink onClick={() => openProfile(row.student?.public_id)}>
                           {[row.student?.first_name, row.student?.last_name].filter(Boolean).join(' ') || 'Ученик'}
@@ -674,7 +674,7 @@ function MentorPage({ navigate, hashParams }) {
                       <td className="p-4">{row.exam_title}</td>
                       <td className="p-4">
                         <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${
-                          row.passed ? 'bg-emerald-500/12 text-emerald-700' : 'bg-amber-500/12 text-amber-800'
+                          row.passed ? 'bg-success text-success-ink' : 'bg-warning text-warning-ink'
                         }`}>
                           {row.status}{row.passed ? ' · зачёт' : ''}
                         </span>
@@ -685,13 +685,13 @@ function MentorPage({ navigate, hashParams }) {
                           <button type="button"
                             disabled={grantBusy === `${row.exam_public_id}-${row.student?.public_id}-unlock`}
                             onClick={() => grantExam(row.exam_public_id, row.student?.public_id, 'unlock')}
-                            className="text-xs font-semibold px-2 py-1 rounded-md bg-violet-50 text-violet-700 disabled:opacity-40">
+                            className="text-xs font-semibold px-2 py-1 rounded-md bg-info text-link disabled:opacity-40">
                             Unlock
                           </button>
                           <button type="button"
                             disabled={grantBusy === `${row.exam_public_id}-${row.student?.public_id}-retake`}
                             onClick={() => grantExam(row.exam_public_id, row.student?.public_id, 'retake')}
-                            className="text-xs font-semibold px-2 py-1 rounded-md bg-amber-50 text-amber-800 disabled:opacity-40">
+                            className="text-xs font-semibold px-2 py-1 rounded-md bg-warning text-warning-ink disabled:opacity-40">
                             Retake
                           </button>
                         </div>
@@ -703,20 +703,20 @@ function MentorPage({ navigate, hashParams }) {
             </div>
 
             {(students || []).length > 0 && (examOutline || []).length > 0 && (
-              <div className="bg-white rounded-2xl ring-1 ring-black/[0.04] shadow-soft p-5 space-y-3">
+              <div className="bg-surface rounded-2xl ring-1 ring-line shadow-soft p-5 space-y-3">
                 <h3 className="font-bold">Выдать доступ ученику без попытки</h3>
                 <div className="flex flex-wrap gap-3 items-end">
                   <div>
-                    <div className="text-[11px] text-ink/45 mb-1">Ученик</div>
-                    <select id="grant-student" className="h-10 px-3 rounded-xl bg-paper ring-1 ring-black/[0.08] text-sm min-w-[180px]">
+                    <div className="text-[11px] text-muted mb-1">Ученик</div>
+                    <select id="grant-student" className="h-10 px-3 rounded-xl bg-paper ring-1 ring-control text-sm min-w-[180px]">
                       {students.map((s) => (
                         <option key={s.user_public_id} value={s.user_public_id}>{studentName(s)}</option>
                       ))}
                     </select>
                   </div>
                   <div>
-                    <div className="text-[11px] text-ink/45 mb-1">КР</div>
-                    <select id="grant-exam" className="h-10 px-3 rounded-xl bg-paper ring-1 ring-black/[0.08] text-sm min-w-[180px]">
+                    <div className="text-[11px] text-muted mb-1">КР</div>
+                    <select id="grant-exam" className="h-10 px-3 rounded-xl bg-paper ring-1 ring-control text-sm min-w-[180px]">
                       {examOutline.map((ex) => (
                         <option key={ex.public_id} value={ex.public_id}>{ex.title}</option>
                       ))}
@@ -737,7 +737,7 @@ function MentorPage({ navigate, hashParams }) {
                       const eid = document.getElementById('grant-exam')?.value;
                       if (sid && eid) grantExam(eid, sid, 'retake');
                     }}
-                    className="h-10 px-4 rounded-xl bg-white ring-1 ring-black/[0.08] text-sm font-semibold">
+                    className="h-10 px-4 rounded-xl bg-surface ring-1 ring-control text-sm font-semibold">
                     Retake
                   </button>
                 </div>
@@ -748,13 +748,13 @@ function MentorPage({ navigate, hashParams }) {
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {courses.map((c) => (
               <div key={c.course_public_id}
-                className="text-left bg-white rounded-2xl ring-1 ring-black/[0.04] shadow-soft p-5">
+                className="text-left bg-surface rounded-2xl ring-1 ring-line shadow-soft p-5">
                 <div className="font-bold text-lg">{c.course_title}</div>
                 <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
-                  <div><span className="text-ink/45">Учеников</span><div className="font-semibold">{c.students_count}</div></div>
-                  <div><span className="text-ink/45">Средний %</span><div className="font-semibold">{c.avg_percent}%</div></div>
-                  <div><span className="text-ink/45">В процессе</span><div className="font-semibold">{c.active_count}</div></div>
-                  <div><span className="text-ink/45">Завершили</span><div className="font-semibold">{c.completed_count}</div></div>
+                  <div><span className="text-muted">Учеников</span><div className="font-semibold">{c.students_count}</div></div>
+                  <div><span className="text-muted">Средний %</span><div className="font-semibold">{c.avg_percent}%</div></div>
+                  <div><span className="text-muted">В процессе</span><div className="font-semibold">{c.active_count}</div></div>
+                  <div><span className="text-muted">Завершили</span><div className="font-semibold">{c.completed_count}</div></div>
                 </div>
                 <div className="mt-4 flex flex-wrap gap-3">
                   <MentorLink onClick={() => { setSelectedCourse(c.course_public_id); setTab('editor'); }}>
@@ -772,7 +772,7 @@ function MentorPage({ navigate, hashParams }) {
           </div>
         ) : tab === 'calls' ? (
           <div className="space-y-4">
-            <p className="text-sm text-ink/55">
+            <p className="text-sm text-muted">
               Пригласите любого пользователя на видеозвонок или откройте полную историю.
             </p>
             <button type="button" onClick={() => navigate(Routes.CONFERENCES)}
@@ -782,17 +782,17 @@ function MentorPage({ navigate, hashParams }) {
           </div>
         ) : tab === 'students' ? (
           <div className="space-y-6">
-          <div className="bg-white rounded-2xl ring-1 ring-black/[0.04] shadow-soft overflow-x-auto">
+          <div className="bg-surface rounded-2xl ring-1 ring-line shadow-soft overflow-x-auto">
             <div className="p-5 pb-2">
               <h2 className="font-bold text-lg">Кто зарегистрировался</h2>
-              <p className="text-sm text-ink/55 mt-1">
+              <p className="text-sm text-muted mt-1">
                 Все, кто завёл аккаунт. Курс и личный ментор — разные вещи: человек может быть в списке без ментора и без курса.
                 {peopleLoading ? '' : ` Всего: ${peopleCount}.`}
               </p>
             </div>
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-ink/45 border-b border-black/[0.06]">
+                <tr className="text-left text-muted border-b border-line">
                   <th className="p-4 font-semibold">Человек</th>
                   <th className="p-4 font-semibold">Почта</th>
                   <th className="p-4 font-semibold">На курсе</th>
@@ -802,24 +802,24 @@ function MentorPage({ navigate, hashParams }) {
               </thead>
               <tbody>
                 {peopleLoading ? (
-                  <tr><td colSpan={5} className="p-8 text-center text-ink/45">Загрузка…</td></tr>
+                  <tr><td colSpan={5} className="p-8 text-center text-muted">Загрузка…</td></tr>
                 ) : people.length === 0 ? (
-                  <tr><td colSpan={5} className="p-8 text-center text-ink/45">Пока никто не регистрировался</td></tr>
+                  <tr><td colSpan={5} className="p-8 text-center text-muted">Пока никто не регистрировался</td></tr>
                 ) : people.map((person) => (
-                  <tr key={person.user_public_id} className="border-b border-black/[0.04] hover:bg-black/[0.015]">
+                  <tr key={person.user_public_id} className="border-b border-line hover:bg-hover">
                     <td className="p-4">
                       <MentorLink onClick={() => openProfile(person.user_public_id)} className="text-sm font-medium">
                         {studentName(person)}
                       </MentorLink>
                     </td>
-                    <td className="p-4 text-ink/60">{person.email || person.phone || '—'}</td>
+                    <td className="p-4 text-muted">{person.email || person.phone || '—'}</td>
                     <td className="p-4">
                       <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${
                         person.is_my_student
-                          ? 'bg-violet-500/10 text-violet-700'
+                          ? 'bg-info text-link'
                           : person.on_course
-                            ? 'bg-emerald-500/12 text-emerald-700'
-                            : 'bg-amber-500/15 text-amber-800'
+                            ? 'bg-success text-success-ink'
+                            : 'bg-warning text-warning-ink'
                       }`}>
                         {personMark(person)}
                       </span>
@@ -838,7 +838,7 @@ function MentorPage({ navigate, hashParams }) {
                           {proBusy === person.user_public_id ? 'Выдаём…' : 'Выдать про'}
                         </button>
                         {person.is_pro && (
-                          <span className="text-[11px] font-semibold text-emerald-700">
+                          <span className="text-[11px] font-semibold text-success-ink">
                             Про до {formatProUntil(person.pro_ends_at) || '…'}
                           </span>
                         )}
@@ -850,7 +850,7 @@ function MentorPage({ navigate, hashParams }) {
                           type="button"
                           disabled={deleteBusy === person.user_public_id}
                           onClick={() => setDeleteAsk(person)}
-                          className="text-xs font-semibold px-2 py-1 rounded-md bg-rose-50 text-rose-700 disabled:opacity-40"
+                          className="text-xs font-semibold px-2 py-1 rounded-md bg-danger text-danger-ink disabled:opacity-40"
                         >
                           {deleteBusy === person.user_public_id ? 'Удаляю…' : 'Удалить'}
                         </button>
@@ -863,10 +863,10 @@ function MentorPage({ navigate, hashParams }) {
           </div>
           <div>
             <h3 className="font-bold text-base mb-3">Прогресс на выбранном курсе</h3>
-          <div className="bg-white rounded-2xl ring-1 ring-black/[0.04] shadow-soft overflow-x-auto">
+          <div className="bg-surface rounded-2xl ring-1 ring-line shadow-soft overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-ink/45 border-b border-black/[0.06]">
+                <tr className="text-left text-muted border-b border-line">
                   <th className="p-4 font-semibold">Ученик</th>
                   <th className="p-4 font-semibold">Email</th>
                   <th className="p-4 font-semibold">Ментор</th>
@@ -877,30 +877,30 @@ function MentorPage({ navigate, hashParams }) {
               </thead>
               <tbody>
                 {students.length === 0 ? (
-                  <tr><td colSpan={6} className="p-8 text-center text-ink/45">Пока никто не записался</td></tr>
+                  <tr><td colSpan={6} className="p-8 text-center text-muted">Пока никто не записался</td></tr>
                 ) : students.map((s) => (
-                  <tr key={s.user_public_id} className="border-b border-black/[0.04] hover:bg-black/[0.015]">
+                  <tr key={s.user_public_id} className="border-b border-line hover:bg-hover">
                     <td className="p-4">
                       <MentorLink onClick={() => openProfile(s.user_public_id)} className="text-sm font-medium">
                         {studentName(s)}
                       </MentorLink>
                     </td>
-                    <td className="p-4 text-ink/60">{s.email || s.phone || '—'}</td>
+                    <td className="p-4 text-muted">{s.email || s.phone || '—'}</td>
                     <td className="p-4 min-w-[180px]">
                       {assignment(s)}
                     </td>
                     <td className="p-4">
                       <div className="flex items-center gap-2">
-                        <div className="w-20 h-1.5 bg-black/[0.06] rounded-full overflow-hidden">
+                        <div className="w-20 h-1.5 bg-hover rounded-full overflow-hidden">
                           <div className="h-full grad-bg" style={{ width: `${s.percent}%` }}/>
                         </div>
                         <span>{s.percent}%</span>
                       </div>
-                      <div className="text-xs text-ink/45 mt-1">{s.completed_steps}/{s.total_steps} шагов</div>
+                      <div className="text-xs text-muted mt-1">{s.completed_steps}/{s.total_steps} шагов</div>
                     </td>
                     <td className="p-4">
                       <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${
-                        s.enrollment_status === 'completed' ? 'bg-emerald-500/12 text-emerald-700' : 'bg-violet-500/10 text-violet-600'
+                        s.enrollment_status === 'completed' ? 'bg-success text-success-ink' : 'bg-info text-link'
                       }`}>
                         {s.enrollment_status === 'completed' ? 'Завершён' : 'В процессе'}
                       </span>
@@ -925,12 +925,12 @@ function MentorPage({ navigate, hashParams }) {
         ) : tab === 'code' ? (
           <div className="space-y-3">
             {courseMeta && (
-              <div className="text-sm text-ink/55">{courseMeta.course_title} · отправок: {filteredCode.length}</div>
+              <div className="text-sm text-muted">{courseMeta.course_title} · отправок: {filteredCode.length}</div>
             )}
             {filteredCode.length === 0 ? (
-              <div className="p-8 text-center bg-white rounded-2xl text-ink/45 text-sm">Нет отправок кода</div>
+              <div className="p-8 text-center bg-surface rounded-2xl text-muted text-sm">Нет отправок кода</div>
             ) : filteredCode.map((row) => (
-              <div key={row.public_id} className="bg-white rounded-2xl ring-1 ring-black/[0.04] shadow-soft p-5">
+              <div key={row.public_id} className="bg-surface rounded-2xl ring-1 ring-line shadow-soft p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <MentorLink
@@ -938,7 +938,7 @@ function MentorPage({ navigate, hashParams }) {
                       onClick={() => openLearn(row.course_public_id, row.module_public_id, 'coding', row.challenge_public_id)}>
                       {row.challenge_title}
                     </MentorLink>
-                    <div className="text-xs text-ink/50 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <div className="text-xs text-muted mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                       <MentorLink onClick={() => openProfile(row.student?.public_id)}>
                         {studentName(row)}
                       </MentorLink>
@@ -946,7 +946,7 @@ function MentorPage({ navigate, hashParams }) {
                     </div>
                   </div>
                   <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${
-                    row.status === 'completed' ? 'bg-emerald-500/12 text-emerald-700' : 'bg-amber-500/12 text-amber-700'
+                    row.status === 'completed' ? 'bg-success text-success-ink' : 'bg-warning text-warning-ink'
                   }`}>
                     {row.status} · {row.tests_passed}/{row.total_tests}
                   </span>
@@ -954,7 +954,7 @@ function MentorPage({ navigate, hashParams }) {
                 <pre className="mt-4 p-4 rounded-xl bg-[#0f172a] text-slate-100 text-xs font-mono overflow-x-auto whitespace-pre-wrap">{row.code}</pre>
                 <SubmissionFeedback testResults={row.test_results}/>
                 {row.error_message && (
-                  <p className="mt-2 text-xs text-red-600">{row.error_message}</p>
+                  <p className="mt-2 text-xs text-danger-ink">{row.error_message}</p>
                 )}
                 <div className="mt-3 flex flex-wrap gap-3 items-center">
                   <MentorLink onClick={() => openLearn(row.course_public_id, row.module_public_id, 'coding', row.challenge_public_id)}>
@@ -964,7 +964,7 @@ function MentorPage({ navigate, hashParams }) {
                     <I.Code className="w-3.5 h-3.5"/> Все тесты
                   </MentorLink>
                   <MentorLink onClick={() => openProfile(row.student?.public_id)}>Профиль ученика</MentorLink>
-                  <span className="text-[11px] text-ink/40 ml-auto">
+                  <span className="text-[11px] text-muted ml-auto">
                     {new Date(row.submitted_at).toLocaleString('ru-RU')}
                   </span>
                 </div>
@@ -974,9 +974,9 @@ function MentorPage({ navigate, hashParams }) {
         ) : (
           <div className="space-y-3">
             {filteredQuiz.length === 0 ? (
-              <div className="p-8 text-center bg-white rounded-2xl text-ink/45 text-sm">Нет ответов на тесты</div>
+              <div className="p-8 text-center bg-surface rounded-2xl text-muted text-sm">Нет ответов на тесты</div>
             ) : filteredQuiz.map((row) => (
-              <div key={`${row.kind}-${row.public_id}`} className="bg-white rounded-2xl ring-1 ring-black/[0.04] shadow-soft p-5">
+              <div key={`${row.kind}-${row.public_id}`} className="bg-surface rounded-2xl ring-1 ring-line shadow-soft p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <MentorLink
                     className="text-base font-semibold"
@@ -984,19 +984,19 @@ function MentorPage({ navigate, hashParams }) {
                     {row.question_title}
                   </MentorLink>
                   <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${
-                    row.is_correct ? 'bg-emerald-500/12 text-emerald-700' : 'bg-red-500/12 text-red-700'
+                    row.is_correct ? 'bg-success text-success-ink' : 'bg-danger text-danger-ink'
                   }`}>
                     {row.is_correct ? 'Верно' : 'Ошибка'}
                   </span>
                 </div>
-                <div className="text-xs text-ink/50 mt-1 flex flex-wrap items-center gap-x-2">
+                <div className="text-xs text-muted mt-1 flex flex-wrap items-center gap-x-2">
                   <MentorLink onClick={() => openProfile(row.student?.public_id)}>
                     {studentName(row)}
                   </MentorLink>
                   {row.student?.email ? <span>· {row.student.email}</span> : null}
                   {row.course_title ? <span>· {row.course_title}</span> : null}
                 </div>
-                <div className="mt-3 text-sm text-ink/75">
+                <div className="mt-3 text-sm text-secondary">
                   {row.kind === 'radio' ? (
                     <span>Ответ: <strong>{row.selected_answer}</strong></span>
                   ) : (
@@ -1008,7 +1008,7 @@ function MentorPage({ navigate, hashParams }) {
                     <I.Play className="w-3.5 h-3.5"/> Открыть задание
                   </MentorLink>
                   <MentorLink onClick={() => openProfile(row.student?.public_id)}>Профиль ученика</MentorLink>
-                  <span className="text-[11px] text-ink/40 ml-auto">
+                  <span className="text-[11px] text-muted ml-auto">
                     {new Date(row.created_at).toLocaleString('ru-RU')}
                   </span>
                 </div>

@@ -209,7 +209,7 @@ function LessonsPage({ navigate }) {
     return (
       <section className="max-w-3xl mx-auto px-5 py-16">
         <h1 className="text-3xl font-extrabold">Занятия</h1>
-        <p className="mt-3 text-ink/70">Войдите в кабинет, чтобы увидеть свои занятия.</p>
+        <p className="mt-3 text-secondary">Войдите в кабинет, чтобы увидеть свои занятия.</p>
         <button type="button" onClick={() => navigate(window.Routes.AUTH)} className="mt-6 h-11 px-5 rounded-xl btn-grad text-white font-semibold">
           Войти
         </button>
@@ -224,36 +224,36 @@ function LessonsPage({ navigate }) {
     <section className="max-w-3xl mx-auto px-5 py-10 space-y-6">
       <div>
         <h1 className="text-3xl font-extrabold tracking-tight">Занятия</h1>
-        <p className="mt-2 text-sm text-ink/60">
+        <p className="mt-2 text-sm text-muted">
           Запись к своему ментору. Подписка с ответами и нейронкой сюда не входит.
         </p>
       </div>
-      {error && <div className="p-4 rounded-xl bg-red-50 text-red-700 text-sm ring-1 ring-red-200">{error}</div>}
-      {hint && <div className="p-4 rounded-xl bg-emerald-50 text-emerald-800 text-sm ring-1 ring-emerald-200">{hint}</div>}
+      {error && <div className="p-4 rounded-xl bg-danger text-danger-ink text-sm ring-1 ring-line">{error}</div>}
+      {hint && <div className="p-4 rounded-xl bg-success text-success-ink text-sm ring-1 ring-line">{hint}</div>}
       {loading || !me ? (
-        <p className="text-sm text-ink/50">Загрузка…</p>
+        <p className="text-sm text-muted">Загрузка…</p>
       ) : me.reason === 'no_access' ? (
-        <div className="p-5 rounded-2xl bg-white ring-1 ring-black/[0.06]">
+        <div className="p-5 rounded-2xl bg-surface ring-1 ring-line">
           <p className="font-semibold">Занятия с ментором вам не открыты.</p>
-          <p className="mt-2 text-sm text-ink/65">Курс можно решать как раньше. Запись появляется, когда администратор выдаёт доступ.</p>
+          <p className="mt-2 text-sm text-secondary">Курс можно решать как раньше. Запись появляется, когда администратор выдаёт доступ.</p>
         </div>
       ) : me.reason === 'no_mentor' ? (
-        <div className="p-5 rounded-2xl bg-white ring-1 ring-black/[0.06]">
+        <div className="p-5 rounded-2xl bg-surface ring-1 ring-line">
           <p className="font-semibold">Ментор ещё не назначен.</p>
-          <p className="mt-2 text-sm text-ink/65">Когда администратор укажет ментора, здесь появится свободное время.</p>
+          <p className="mt-2 text-sm text-secondary">Когда администратор укажет ментора, здесь появится свободное время.</p>
         </div>
       ) : (
         <>
           {!me.telegram_linked && window.getAccessToken() && (
-            <div className="p-4 rounded-2xl bg-amber-50 ring-1 ring-amber-200 text-sm">
+            <div className="p-4 rounded-2xl bg-warning ring-1 ring-line text-sm">
               <p>Привяжите Telegram, чтобы приходило напоминание за сутки и за час.</p>
               <button type="button" disabled={busy} onClick={linkTelegram} className="mt-3 h-10 px-4 rounded-xl bg-ink text-white text-sm font-semibold">
                 Привязать Telegram
               </button>
             </div>
           )}
-          <div className="p-5 rounded-2xl bg-white ring-1 ring-black/[0.06] space-y-2">
-            <p className="text-sm text-ink/55">Ментор</p>
+          <div className="p-5 rounded-2xl bg-surface ring-1 ring-line space-y-2">
+            <p className="text-sm text-muted">Ментор</p>
             <p className="font-semibold">{me.mentor?.name || '—'}</p>
             <p className="text-sm">{moneyLine(me.balance_kop)}</p>
             <form onSubmit={sendPayment} className="flex flex-wrap gap-2 pt-2">
@@ -262,25 +262,25 @@ function LessonsPage({ navigate }) {
                 onChange={(event) => setPayRub(event.target.value)}
                 inputMode="decimal"
                 placeholder="Сумма, ₽"
-                className="h-11 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm w-36"
+                className="h-11 px-3 rounded-xl ring-1 ring-control text-sm w-36"
               />
               <button type="submit" disabled={busy} className="h-11 px-4 rounded-xl btn-grad text-white text-sm font-semibold">
                 Я оплатил
               </button>
             </form>
             {pendingPay.length > 0 && (
-              <p className="text-sm text-ink/60">Ждёт подтверждения: {pendingPay.map((item) => rub(item.amount_kop)).join(', ')}</p>
+              <p className="text-sm text-muted">Ждёт подтверждения: {pendingPay.map((item) => rub(item.amount_kop)).join(', ')}</p>
             )}
           </div>
-          <div className="p-5 rounded-2xl bg-white ring-1 ring-black/[0.06] space-y-4">
+          <div className="p-5 rounded-2xl bg-surface ring-1 ring-line space-y-4">
             <div className="flex flex-wrap gap-3 items-end">
               <label className="text-sm">
-                <span className="block text-ink/55 mb-1">День</span>
-                <input type="date" value={day} onChange={(event) => setDay(event.target.value)} className="h-11 px-3 rounded-xl ring-1 ring-black/[0.08]" />
+                <span className="block text-muted mb-1">День</span>
+                <input type="date" value={day} onChange={(event) => setDay(event.target.value)} className="h-11 px-3 rounded-xl ring-1 ring-control" />
               </label>
               <label className="text-sm">
-                <span className="block text-ink/55 mb-1">Длительность</span>
-                <select value={duration || ''} onChange={(event) => setDuration(Number(event.target.value))} className="h-11 px-3 rounded-xl ring-1 ring-black/[0.08] bg-white">
+                <span className="block text-muted mb-1">Длительность</span>
+                <select value={duration || ''} onChange={(event) => setDuration(Number(event.target.value))} className="h-11 px-3 rounded-xl ring-1 ring-control bg-field">
                   {(me.tariffs || []).map((tariff) => (
                     <option key={tariff.duration_minutes} value={tariff.duration_minutes}>
                       {tariff.duration_minutes} мин · {rub(tariff.price_kop)}
@@ -289,15 +289,15 @@ function LessonsPage({ navigate }) {
                 </select>
               </label>
             </div>
-            {movingId && <p className="text-sm text-violet-700">Выберите новое время. Текущее занятие отменится только после успешного переноса.</p>}
+            {movingId && <p className="text-sm text-link">Выберите новое время. Текущее занятие отменится только после успешного переноса.</p>}
             {(me.tariffs || []).length === 0 ? (
-              <p className="text-sm text-ink/55">Ментор ещё не указал цены. Запись откроется после этого.</p>
+              <p className="text-sm text-muted">Ментор ещё не указал цены. Запись откроется после этого.</p>
             ) : slots.length === 0 ? (
-              <p className="text-sm text-ink/55">На этот день свободного времени нет.</p>
+              <p className="text-sm text-muted">На этот день свободного времени нет.</p>
             ) : (
               <div className="flex flex-wrap gap-2">
                 {slots.map((slot) => (
-                  <button key={slot} type="button" disabled={busy} onClick={() => bookOrMove(slot)} className="h-10 px-3 rounded-xl bg-ink/[0.04] hover:bg-violet-500/10 text-sm font-semibold">
+                  <button key={slot} type="button" disabled={busy} onClick={() => bookOrMove(slot)} className="h-10 px-3 rounded-xl bg-hover hover:bg-info text-sm font-semibold">
                     {whenLabel(slot)}
                   </button>
                 ))}
@@ -317,23 +317,23 @@ function LessonList({ title, items, busy, onCancel, onMove, movingId }) {
     <div className="space-y-3">
       <h2 className="text-lg font-bold">{title}</h2>
       {items.length === 0 ? (
-        <p className="text-sm text-ink/45">Пока пусто.</p>
+        <p className="text-sm text-muted">Пока пусто.</p>
       ) : items.map((item) => (
-        <article key={item.public_id} className="p-4 rounded-2xl bg-white ring-1 ring-black/[0.06]">
+        <article key={item.public_id} className="p-4 rounded-2xl bg-surface ring-1 ring-line">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="font-semibold">{whenLabel(item.starts_at)}</p>
-            <p className="text-sm text-ink/55">{LESSON_STATUS[item.status] || item.status} · {rub(item.price_kop)}</p>
+            <p className="text-sm text-muted">{LESSON_STATUS[item.status] || item.status} · {rub(item.price_kop)}</p>
           </div>
-          <p className="text-sm text-ink/60 mt-1">{item.duration_minutes} мин · {item.mentor?.name}</p>
-          {item.homework_status === 'done' && <p className="text-sm text-emerald-700 mt-2">Домашка сдана</p>}
-          {item.homework_status === 'not_done' && <p className="text-sm text-amber-700 mt-2">Домашка не сдана</p>}
-          {item.learned_note && <p className="text-sm text-ink/70 mt-1">Чему научился: {item.learned_note}</p>}
+          <p className="text-sm text-muted mt-1">{item.duration_minutes} мин · {item.mentor?.name}</p>
+          {item.homework_status === 'done' && <p className="text-sm text-success-ink mt-2">Домашка сдана</p>}
+          {item.homework_status === 'not_done' && <p className="text-sm text-warning-ink mt-2">Домашка не сдана</p>}
+          {item.learned_note && <p className="text-sm text-secondary mt-1">Чему научился: {item.learned_note}</p>}
           {item.status === 'booked' && onCancel && (
             <div className="mt-3 flex gap-2">
-              <button type="button" disabled={busy} onClick={() => onMove(movingId === item.public_id ? null : item.public_id)} className="h-9 px-3 rounded-lg text-sm font-semibold ring-1 ring-black/[0.08]">
+              <button type="button" disabled={busy} onClick={() => onMove(movingId === item.public_id ? null : item.public_id)} className="h-9 px-3 rounded-lg text-sm font-semibold ring-1 ring-control">
                 {movingId === item.public_id ? 'Отмена переноса' : 'Перенести'}
               </button>
-              <button type="button" disabled={busy} onClick={() => onCancel(item.public_id)} className="h-9 px-3 rounded-lg text-sm font-semibold text-rose-600 bg-rose-50">
+              <button type="button" disabled={busy} onClick={() => onCancel(item.public_id)} className="h-9 px-3 rounded-lg text-sm font-semibold text-danger-ink bg-danger">
                 Отменить
               </button>
             </div>
@@ -606,10 +606,10 @@ function MentorLessonsPanel({ isAdmin, mentors }) {
 
   return (
     <div className="space-y-4">
-      {error && <div className="p-4 rounded-xl bg-red-50 text-red-700 text-sm ring-1 ring-red-200">{error}</div>}
-      {hint && <div className="p-4 rounded-xl bg-emerald-50 text-emerald-800 text-sm ring-1 ring-emerald-200">{hint}</div>}
+      {error && <div className="p-4 rounded-xl bg-danger text-danger-ink text-sm ring-1 ring-line">{error}</div>}
+      {hint && <div className="p-4 rounded-xl bg-success text-success-ink text-sm ring-1 ring-line">{hint}</div>}
       {ice && (
-        <div className={`p-4 rounded-2xl text-sm ring-1 ${ice.ice_linked ? 'bg-emerald-50 ring-emerald-200 text-emerald-900' : 'bg-amber-50 ring-amber-200 text-amber-950'}`}>
+        <div className={`p-4 rounded-2xl text-sm ring-1 ${ice.ice_linked ? 'bg-success ring-line text-success-ink' : 'bg-warning ring-line text-warning-ink'}`}>
           <p className="font-semibold">Кабинет в Telegram-боте</p>
           {ice.ice_linked ? (
             <p className="mt-1">
@@ -622,10 +622,10 @@ function MentorLessonsPanel({ isAdmin, mentors }) {
           )}
           <div className="mt-3 flex flex-wrap gap-2">
             {!ice.telegram_linked && (
-              <a href="/profile-edit" className="h-9 px-3 rounded-lg text-sm font-semibold bg-white ring-1 ring-black/10 inline-flex items-center">Привязать Telegram</a>
+              <a href="/profile-edit" className="h-9 px-3 rounded-lg text-sm font-semibold bg-surface ring-1 ring-line inline-flex items-center">Привязать Telegram</a>
             )}
             {ice.bot_url && (
-              <a href={ice.bot_url} target="_blank" rel="noreferrer" className="h-9 px-3 rounded-lg text-sm font-semibold bg-white ring-1 ring-black/10 inline-flex items-center">
+              <a href={ice.bot_url} target="_blank" rel="noreferrer" className="h-9 px-3 rounded-lg text-sm font-semibold bg-surface ring-1 ring-line inline-flex items-center">
                 Открыть @{ice.bot_username || 'бот'}
               </a>
             )}
@@ -639,12 +639,12 @@ function MentorLessonsPanel({ isAdmin, mentors }) {
         </div>
       )}
       {isAdmin && (
-        <form onSubmit={grant} className="p-4 rounded-2xl bg-white ring-1 ring-black/[0.06] space-y-3">
+        <form onSubmit={grant} className="p-4 rounded-2xl bg-surface ring-1 ring-line space-y-3">
           <p className="font-semibold">Выдать занятия ученику с Авито</p>
-          <p className="text-sm text-ink/60">Подписка при этом не включается. Ученик платит за каждое занятие.</p>
+          <p className="text-sm text-muted">Подписка при этом не включается. Ученик платит за каждое занятие.</p>
           <div className="flex flex-wrap gap-2">
-            <input value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Почта ученика" className="h-11 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm min-w-[220px]" />
-            <select value={mentorId} onChange={(event) => setMentorId(event.target.value)} className="h-11 px-3 rounded-xl ring-1 ring-black/[0.08] bg-white text-sm">
+            <input value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Почта ученика" className="h-11 px-3 rounded-xl ring-1 ring-control text-sm min-w-[220px]" />
+            <select value={mentorId} onChange={(event) => setMentorId(event.target.value)} className="h-11 px-3 rounded-xl ring-1 ring-control bg-field text-sm">
               <option value="">Ментор</option>
               {(mentors || []).map((mentor) => (
                 <option key={mentor.public_id} value={mentor.public_id}>
@@ -658,16 +658,16 @@ function MentorLessonsPanel({ isAdmin, mentors }) {
       )}
       <div className="flex flex-wrap gap-2">
         {tabs.map(([id, label]) => (
-          <button key={id} type="button" onClick={() => setSection(id)} className={`h-10 px-4 rounded-xl text-sm font-semibold ${section === id ? 'bg-ink text-white' : 'bg-white ring-1 ring-black/[0.06]'}`}>
+          <button key={id} type="button" onClick={() => setSection(id)} className={`h-10 px-4 rounded-xl text-sm font-semibold ${section === id ? 'bg-ink text-white' : 'bg-surface ring-1 ring-control'}`}>
             {label}
           </button>
         ))}
       </div>
       {section === 'calendar' && (
-        <div className="p-4 rounded-2xl bg-white ring-1 ring-black/[0.06] space-y-3">
+        <div className="p-4 rounded-2xl bg-surface ring-1 ring-line space-y-3">
           <label className="text-sm block">
-            <span className="text-ink/55">Часовой пояс</span>
-            <input value={timezoneName} onChange={(event) => setTimezoneName(event.target.value)} className="mt-1 h-11 px-3 rounded-xl ring-1 ring-black/[0.08] block w-full max-w-xs" />
+            <span className="text-muted">Часовой пояс</span>
+            <input value={timezoneName} onChange={(event) => setTimezoneName(event.target.value)} className="mt-1 h-11 px-3 rounded-xl ring-1 ring-control block w-full max-w-xs" />
           </label>
           {windows.map((item, index) => (
             <div key={WEEKDAYS[index]} className="flex flex-wrap items-center gap-2 text-sm">
@@ -683,52 +683,52 @@ function MentorLessonsPanel({ isAdmin, mentors }) {
                 const next = windows.slice();
                 next[index] = { ...item, start: event.target.value };
                 setWindows(next);
-              }} className="h-10 px-2 rounded-lg ring-1 ring-black/[0.08]" />
+              }} className="h-10 px-2 rounded-lg ring-1 ring-control" />
               <span>—</span>
               <input type="time" value={item.end} disabled={!item.on} onChange={(event) => {
                 const next = windows.slice();
                 next[index] = { ...item, end: event.target.value };
                 setWindows(next);
-              }} className="h-10 px-2 rounded-lg ring-1 ring-black/[0.08]" />
+              }} className="h-10 px-2 rounded-lg ring-1 ring-control" />
             </div>
           ))}
           <button type="button" disabled={busy} onClick={saveWindows} className="h-11 px-4 rounded-xl btn-grad text-white text-sm font-semibold">Сохранить окна</button>
         </div>
       )}
       {section === 'prices' && (
-        <div className="p-4 rounded-2xl bg-white ring-1 ring-black/[0.06] space-y-3">
+        <div className="p-4 rounded-2xl bg-surface ring-1 ring-line space-y-3">
           {tariffs.map((item, index) => (
             <div key={index} className="flex flex-wrap gap-2">
               <input type="number" min="15" value={item.duration_minutes} onChange={(event) => {
                 const next = tariffs.slice();
                 next[index] = { ...item, duration_minutes: event.target.value };
                 setTariffs(next);
-              }} className="h-11 px-3 rounded-xl ring-1 ring-black/[0.08] w-28" />
+              }} className="h-11 px-3 rounded-xl ring-1 ring-control w-28" />
               <input value={item.rub} onChange={(event) => {
                 const next = tariffs.slice();
                 next[index] = { ...item, rub: event.target.value };
                 setTariffs(next);
-              }} placeholder="Цена, ₽" className="h-11 px-3 rounded-xl ring-1 ring-black/[0.08] w-32" />
+              }} placeholder="Цена, ₽" className="h-11 px-3 rounded-xl ring-1 ring-control w-32" />
             </div>
           ))}
           <div className="flex gap-2">
-            <button type="button" onClick={() => setTariffs(tariffs.concat([{ duration_minutes: 90, rub: '' }]))} className="h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm font-semibold">Ещё цена</button>
+            <button type="button" onClick={() => setTariffs(tariffs.concat([{ duration_minutes: 90, rub: '' }]))} className="h-10 px-3 rounded-xl ring-1 ring-control text-sm font-semibold">Ещё цена</button>
             <button type="button" disabled={busy} onClick={saveTariffs} className="h-10 px-4 rounded-xl btn-grad text-white text-sm font-semibold">Сохранить цены</button>
           </div>
         </div>
       )}
       {section === 'list' && (
         <div className="space-y-2">
-          {lessons.length === 0 && <p className="text-sm text-ink/50">Записей нет.</p>}
+          {lessons.length === 0 && <p className="text-sm text-muted">Записей нет.</p>}
           {lessons.map((item) => (
-            <article key={item.public_id} className="p-4 rounded-2xl bg-white ring-1 ring-black/[0.06]">
+            <article key={item.public_id} className="p-4 rounded-2xl bg-surface ring-1 ring-line">
               <p className="font-semibold">{whenLabel(item.starts_at)} · {item.student?.name}</p>
-              <p className="text-sm text-ink/55">{LESSON_STATUS[item.status]} · {item.duration_minutes} мин · {rub(item.price_kop)}</p>
+              <p className="text-sm text-muted">{LESSON_STATUS[item.status]} · {item.duration_minutes} мин · {rub(item.price_kop)}</p>
               {item.status === 'booked' && (
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <button type="button" disabled={busy} onClick={() => act(`/api/tutoring/lessons/${item.public_id}/done/`)} className="h-9 px-3 rounded-lg text-sm font-semibold bg-emerald-50 text-emerald-800">Проведён</button>
-                  <button type="button" disabled={busy} onClick={() => act(`/api/tutoring/lessons/${item.public_id}/missed/`)} className="h-9 px-3 rounded-lg text-sm font-semibold bg-amber-50 text-amber-800">Не пришёл</button>
-                  <button type="button" disabled={busy} onClick={() => act(`/api/tutoring/lessons/${item.public_id}/cancel/`)} className="h-9 px-3 rounded-lg text-sm font-semibold text-rose-600 bg-rose-50">Отменить</button>
+                  <button type="button" disabled={busy} onClick={() => act(`/api/tutoring/lessons/${item.public_id}/done/`)} className="h-9 px-3 rounded-lg text-sm font-semibold bg-success text-success-ink">Проведён</button>
+                  <button type="button" disabled={busy} onClick={() => act(`/api/tutoring/lessons/${item.public_id}/missed/`)} className="h-9 px-3 rounded-lg text-sm font-semibold bg-warning text-warning-ink">Не пришёл</button>
+                  <button type="button" disabled={busy} onClick={() => act(`/api/tutoring/lessons/${item.public_id}/cancel/`)} className="h-9 px-3 rounded-lg text-sm font-semibold text-danger-ink bg-danger">Отменить</button>
                 </div>
               )}
             </article>
@@ -737,29 +737,29 @@ function MentorLessonsPanel({ isAdmin, mentors }) {
       )}
       {section === 'study' && (
         <div className="space-y-3">
-          <p className="text-sm text-ink/60">После занятия отметьте, сдал ли ученик домашку, и коротко запишите, чему научился.</p>
+          <p className="text-sm text-muted">После занятия отметьте, сдал ли ученик домашку, и коротко запишите, чему научился.</p>
           {lessons.filter((item) => item.status === 'done' && item.homework_status !== 'done').length > 0 && (
-            <div className="p-4 rounded-2xl bg-amber-50 ring-1 ring-amber-200 text-sm">
+            <div className="p-4 rounded-2xl bg-warning ring-1 ring-line text-sm">
               <p className="font-semibold mb-1">Ещё не отметили «сдал»</p>
               {lessons.filter((item) => item.status === 'done' && item.homework_status !== 'done').map((item) => (
                 <p key={item.public_id}>{item.student?.name} · {whenLabel(item.starts_at)}</p>
               ))}
             </div>
           )}
-          {lessons.filter((item) => item.status !== 'cancelled').length === 0 && <p className="text-sm text-ink/50">Занятий пока нет.</p>}
+          {lessons.filter((item) => item.status !== 'cancelled').length === 0 && <p className="text-sm text-muted">Занятий пока нет.</p>}
           {lessons.filter((item) => item.status !== 'cancelled').map((item) => {
             const draft = journal[item.public_id] || { homework_status: '', learned_note: '' };
             return (
-              <article key={item.public_id} className="p-4 rounded-2xl bg-white ring-1 ring-black/[0.06] space-y-3">
+              <article key={item.public_id} className="p-4 rounded-2xl bg-surface ring-1 ring-line space-y-3">
                 <p className="font-semibold">{item.student?.name} · {whenLabel(item.starts_at)}</p>
-                <p className="text-sm text-ink/55">{LESSON_STATUS[item.status]}</p>
+                <p className="text-sm text-muted">{LESSON_STATUS[item.status]}</p>
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => setJournal({ ...journal, [item.public_id]: { ...draft, homework_status: 'done' } })} className={`h-9 px-3 rounded-lg text-sm font-semibold ${draft.homework_status === 'done' ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-800'}`}>Сдал</button>
-                  <button type="button" onClick={() => setJournal({ ...journal, [item.public_id]: { ...draft, homework_status: 'not_done' } })} className={`h-9 px-3 rounded-lg text-sm font-semibold ${draft.homework_status === 'not_done' ? 'bg-amber-600 text-white' : 'bg-amber-50 text-amber-800'}`}>Не сдал</button>
+                  <button type="button" onClick={() => setJournal({ ...journal, [item.public_id]: { ...draft, homework_status: 'done' } })} className={`h-9 px-3 rounded-lg text-sm font-semibold ${draft.homework_status === 'done' ? 'bg-emerald-600 text-white' : 'bg-success text-success-ink'}`}>Сдал</button>
+                  <button type="button" onClick={() => setJournal({ ...journal, [item.public_id]: { ...draft, homework_status: 'not_done' } })} className={`h-9 px-3 rounded-lg text-sm font-semibold ${draft.homework_status === 'not_done' ? 'bg-amber-600 text-white' : 'bg-warning text-warning-ink'}`}>Не сдал</button>
                 </div>
                 <label className="block text-sm">
-                  <span className="text-ink/55">Чему научился</span>
-                  <textarea value={draft.learned_note} onChange={(event) => setJournal({ ...journal, [item.public_id]: { ...draft, learned_note: event.target.value } })} rows={3} maxLength={2000} className="mt-1 w-full px-3 py-2 rounded-xl ring-1 ring-black/[0.08] text-sm" placeholder="Например: циклы и условие в задаче 17" />
+                  <span className="text-muted">Чему научился</span>
+                  <textarea value={draft.learned_note} onChange={(event) => setJournal({ ...journal, [item.public_id]: { ...draft, learned_note: event.target.value } })} rows={3} maxLength={2000} className="mt-1 w-full px-3 py-2 rounded-xl ring-1 ring-control text-sm" placeholder="Например: циклы и условие в задаче 17" />
                 </label>
                 <button type="button" disabled={busy} onClick={() => saveJournal(item.public_id)} className="h-10 px-4 rounded-xl btn-grad text-white text-sm font-semibold">Сохранить</button>
               </article>
@@ -771,20 +771,20 @@ function MentorLessonsPanel({ isAdmin, mentors }) {
         <div className="space-y-4">
           <div>
             <h3 className="font-bold mb-2">Ждут решения</h3>
-            {(money.pending || []).length === 0 && <p className="text-sm text-ink/50">Никто не прислал оплату.</p>}
+            {(money.pending || []).length === 0 && <p className="text-sm text-muted">Никто не прислал оплату.</p>}
             {(money.pending || []).map((claim) => (
-              <article key={claim.public_id} className="p-4 mb-2 rounded-2xl bg-white ring-1 ring-black/[0.06]">
+              <article key={claim.public_id} className="p-4 mb-2 rounded-2xl bg-surface ring-1 ring-line">
                 <p className="font-semibold">{claim.student?.name} · {rub(claim.amount_kop)}</p>
                 <div className="mt-3 flex gap-2">
-                  <button type="button" disabled={busy} onClick={() => act(`/api/tutoring/payment-claims/${claim.public_id}/confirm/`)} className="h-9 px-3 rounded-lg text-sm font-semibold bg-emerald-50 text-emerald-800">Подтвердить</button>
-                  <button type="button" disabled={busy} onClick={() => act(`/api/tutoring/payment-claims/${claim.public_id}/reject/`)} className="h-9 px-3 rounded-lg text-sm font-semibold text-rose-600 bg-rose-50">Отклонить</button>
+                  <button type="button" disabled={busy} onClick={() => act(`/api/tutoring/payment-claims/${claim.public_id}/confirm/`)} className="h-9 px-3 rounded-lg text-sm font-semibold bg-success text-success-ink">Подтвердить</button>
+                  <button type="button" disabled={busy} onClick={() => act(`/api/tutoring/payment-claims/${claim.public_id}/reject/`)} className="h-9 px-3 rounded-lg text-sm font-semibold text-danger-ink bg-danger">Отклонить</button>
                 </div>
               </article>
             ))}
           </div>
           <div>
             <h3 className="font-bold mb-2">Не оплатили</h3>
-            {(money.debtors || []).length === 0 && <p className="text-sm text-ink/50">Долгов нет.</p>}
+            {(money.debtors || []).length === 0 && <p className="text-sm text-muted">Долгов нет.</p>}
             {(money.debtors || []).map((row) => (
               <p key={row.student.public_id} className="text-sm py-1">{row.student.name} · {moneyLine(row.balance_kop)}</p>
             ))}
@@ -803,24 +803,24 @@ function MentorLessonsPanel({ isAdmin, mentors }) {
                 key={id}
                 type="button"
                 onClick={() => { setStatsMode(id); setStatsOffset(0); }}
-                className={`h-10 px-4 rounded-xl text-sm font-semibold ${statsMode === id ? 'bg-ink text-white' : 'bg-white ring-1 ring-black/[0.06]'}`}
+                className={`h-10 px-4 rounded-xl text-sm font-semibold ${statsMode === id ? 'bg-ink text-white' : 'bg-surface ring-1 ring-control'}`}
               >
                 {label}
               </button>
             ))}
             <div className="flex items-center gap-1 ml-auto">
-              <button type="button" aria-label="Назад" onClick={() => setStatsOffset((value) => value - 1)} className="h-10 w-10 rounded-xl bg-white ring-1 ring-black/[0.06] font-bold">‹</button>
-              <button type="button" aria-label="Вперёд" onClick={() => setStatsOffset((value) => value + 1)} className="h-10 w-10 rounded-xl bg-white ring-1 ring-black/[0.06] font-bold">›</button>
+              <button type="button" aria-label="Назад" onClick={() => setStatsOffset((value) => value - 1)} className="h-10 w-10 rounded-xl bg-surface ring-1 ring-control font-bold">‹</button>
+              <button type="button" aria-label="Вперёд" onClick={() => setStatsOffset((value) => value + 1)} className="h-10 w-10 rounded-xl bg-surface ring-1 ring-control font-bold">›</button>
             </div>
           </div>
-          {!stats && <p className="text-sm text-ink/50">Загружаем статистику…</p>}
+          {!stats && <p className="text-sm text-muted">Загружаем статистику…</p>}
           {stats && (
             <>
-              <div className="p-5 rounded-2xl bg-white ring-1 ring-black/[0.06]">
-                <p className="text-sm text-ink/55">{period.headline}</p>
+              <div className="p-5 rounded-2xl bg-surface ring-1 ring-line">
+                <p className="text-sm text-muted">{period.headline}</p>
                 <p className="mt-1 text-3xl sm:text-4xl font-extrabold tracking-tight">{rub(stats.received_kop)}</p>
-                <p className="mt-2 text-sm text-ink/50">{period.forecast}: {rub(stats.forecast_kop)}</p>
-                {stats.source === 'ice' && <p className="mt-2 text-xs text-emerald-700">Источник: общий кабинет с ботом</p>}
+                <p className="mt-2 text-sm text-muted">{period.forecast}: {rub(stats.forecast_kop)}</p>
+                {stats.source === 'ice' && <p className="mt-2 text-xs text-success-ink">Источник: общий кабинет с ботом</p>}
               </div>
               <div className="grid sm:grid-cols-3 gap-3">
                 <StatCard title="Начислено" value={rub(stats.charged_kop)} />
@@ -833,13 +833,13 @@ function MentorLessonsPanel({ isAdmin, mentors }) {
                 <StatCard title="Не пришёл" value={String(stats.no_show_count || 0)} />
               </div>
               {(stats.buckets || []).length > 0 && (
-                <div className="p-4 rounded-2xl bg-white ring-1 ring-black/[0.06]">
+                <div className="p-4 rounded-2xl bg-surface ring-1 ring-line">
                   <p className="text-sm font-semibold mb-3">По периодам</p>
                   <StatsBars buckets={stats.buckets} group={stats.group || period.group} />
                 </div>
               )}
               {(stats.debtors || []).length > 0 && (
-                <div className="p-4 rounded-2xl bg-white ring-1 ring-black/[0.06]">
+                <div className="p-4 rounded-2xl bg-surface ring-1 ring-line">
                   <p className="text-sm font-semibold mb-2">Должники</p>
                   {stats.debtors.map((row) => (
                     <p key={row.student_id || row.student?.public_id} className="text-sm py-1">
@@ -879,7 +879,7 @@ function StatsBars({ buckets, group }) {
               <span className="w-1.5 sm:w-2 rounded-sm bg-emerald-600" style={{ height: height(item.received_kop) }} title={`Получено ${rub(item.received_kop)}`} />
               <span className="w-1.5 sm:w-2 rounded-sm bg-amber-400" style={{ height: height(item.forecast_kop) }} title={`Прогноз ${rub(item.forecast_kop)}`} />
             </div>
-            <span className="text-[10px] text-ink/50 truncate w-full text-center">{label}</span>
+            <span className="text-[10px] text-muted truncate w-full text-center">{label}</span>
           </div>
         );
       })}
@@ -889,8 +889,8 @@ function StatsBars({ buckets, group }) {
 
 function StatCard({ title, value }) {
   return (
-    <div className="p-4 rounded-2xl bg-white ring-1 ring-black/[0.06]">
-      <p className="text-xs text-ink/50">{title}</p>
+    <div className="p-4 rounded-2xl bg-surface ring-1 ring-line">
+      <p className="text-xs text-muted">{title}</p>
       <p className="mt-1 text-xl font-extrabold">{value}</p>
     </div>
   );
@@ -1310,7 +1310,7 @@ function UnifiedLessons({ children, tutorMode, isAdmin }) {
   if (!session) return <p className="p-5">Загружаем расписание…</p>;
   if (!session.enabled) return children;
   if (!session.linked) return (
-    <section className="p-6 rounded-2xl bg-white space-y-4">
+    <section className="p-6 rounded-2xl bg-surface space-y-4">
       <h2 className="font-bold text-xl">Занятия в Pivovarov ICE</h2>
       <p>Привяжите Telegram в профиле. Расписание и оплаты будут общими на сайте и в боте.</p>
       <a href="/profile-edit" className="inline-flex p-3 rounded-xl btn-grad text-white">Привязать Telegram</a>

@@ -7,6 +7,9 @@ import {
   createTLStore,
   getHashForString,
   getSnapshot,
+  getUserPreferences,
+  setUserPreferences,
+  useTldrawCurrentUser,
   loadSnapshot,
   Tldraw,
   uniqueId,
@@ -14,6 +17,23 @@ import {
 import 'tldraw/tldraw.css';
 
 const mounts = new Map();
+
+function useAcademyBoardUser() {
+  const theme = window.AcademyTheme;
+  const colorScheme = React.useSyncExternalStore(theme.subscribe, theme.getResolved);
+  const [preferences, setPreferences] = React.useState(getUserPreferences);
+  const update = React.useCallback((next) => {
+    if (next.colorScheme && next.colorScheme !== theme.getResolved()) {
+      theme.setMode(next.colorScheme);
+    }
+    const { colorScheme: storedScheme, ...otherPreferences } = getUserPreferences();
+    const { colorScheme: ignored, ...updatedPreferences } = next;
+    const updated = { ...otherPreferences, ...updatedPreferences, colorScheme: storedScheme };
+    setUserPreferences(updated);
+    setPreferences(updated);
+  }, [theme]);
+  return useTldrawCurrentUser({ userPreferences: { ...preferences, colorScheme }, setUserPreferences: update });
+}
 
 function appBasePath() {
   const meta = document.querySelector('meta[name="app-base"]');
@@ -185,8 +205,8 @@ function WhiteboardStatus({ children, loadingText, errorText }) {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: '#f8fafc',
-        color: '#0B1226',
+        background: 'var(--paper)',
+        color: 'var(--ink)',
         font: '14px/1.45 system-ui, sans-serif',
         textAlign: 'center',
         padding: '16px',
@@ -288,6 +308,7 @@ function restoreSnapshotIfEmpty(editor, snapshot) {
 }
 
 function WhiteboardEditor({ container, roomId, syncBaseUrl, syncToken, licenseKey, initialSnapshot }) {
+  const user = useAcademyBoardUser();
   const rootRef = React.useRef(null);
   const editorRef = React.useRef(null);
   const cleanupRef = React.useRef(null);
@@ -331,7 +352,7 @@ function WhiteboardEditor({ container, roomId, syncBaseUrl, syncToken, licenseKe
       <WhiteboardStatus>
         <div>
           <div style={{ fontWeight: 650 }}>Не удалось подключить доску</div>
-          <div style={{ marginTop: 8, fontSize: 12, color: '#64748b' }}>
+          <div style={{ marginTop: 8, fontSize: 12, color: 'rgb(var(--ba-muted))' }}>
             {store.error?.message || 'Нет связи с доской'}
           </div>
         </div>
@@ -347,7 +368,7 @@ function WhiteboardEditor({ container, roomId, syncBaseUrl, syncToken, licenseKe
     <div ref={rootRef} className="whiteboard-root absolute inset-0 z-[2] pointer-events-auto">
       <Tldraw
         store={liveStore}
-        inferDarkMode={false}
+        user={user}
         autoFocus
         licenseKey={licenseKey || undefined}
         assetUrls={assetUrls}
@@ -540,6 +561,7 @@ async function exportPngBlob() {
   const result = await editor.toImage(shapeIds, {
     format: 'png',
     background: true,
+    darkMode: false,
     scale: 2,
   });
   return result.blob;
@@ -560,6 +582,7 @@ function exportSnapshotJson() {
 }
 
 function WhiteboardReadOnly({ container, snapshot, licenseKey }) {
+  const user = useAcademyBoardUser();
   const rootRef = React.useRef(null);
   const store = React.useMemo(() => {
     const next = createTLStore();
@@ -574,7 +597,7 @@ function WhiteboardReadOnly({ container, snapshot, licenseKey }) {
     <div ref={rootRef} className="whiteboard-root absolute inset-0 z-[2]">
       <Tldraw
         store={store}
-        inferDarkMode={false}
+        user={user}
         licenseKey={licenseKey || undefined}
         assetUrls={assetUrls}
         options={{ maxPages: 1 }}

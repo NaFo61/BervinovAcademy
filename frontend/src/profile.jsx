@@ -67,7 +67,7 @@ function ProfilePage({ navigate, hashParams }) {
 
   if (loading) {
     return (
-      <div data-screen-label="04 Profile" className="min-h-[50vh] flex flex-col items-center justify-center gap-3 text-ink/60">
+      <div data-screen-label="04 Profile" className="min-h-[50vh] flex flex-col items-center justify-center gap-3 text-muted">
         <span className="w-8 h-8 rounded-full border-2 border-violet-500 border-t-transparent animate-spin"/>
         <div className="text-sm">Загружаем профиль…</div>
       </div>
@@ -90,7 +90,7 @@ function ProfilePage({ navigate, hashParams }) {
     return (
       <div data-screen-label="04 Profile" className="max-w-md mx-auto px-5 py-20 text-center">
         <div className="text-2xl font-bold">Нужен вход</div>
-        <p className="text-sm text-ink/60 mt-2">Чтобы увидеть профиль, войди или зарегистрируйся.</p>
+        <p className="text-sm text-muted mt-2">Чтобы увидеть профиль, войди или зарегистрируйся.</p>
         <button type="button" onClick={() => navigate(window.Routes.AUTH)}
           className="mt-6 h-11 px-6 rounded-xl btn-grad btn-shimmer text-white text-sm font-semibold shadow-soft">
           Перейти ко входу
@@ -103,9 +103,9 @@ function ProfilePage({ navigate, hashParams }) {
     return (
       <div data-screen-label="04 Profile" className="max-w-md mx-auto px-5 py-20 text-center">
         <div className="text-2xl font-bold">Не удалось загрузить</div>
-        <p className="text-sm text-ink/60 mt-2">{error}</p>
+        <p className="text-sm text-muted mt-2">{error}</p>
         <button type="button" onClick={() => window.location.reload()}
-          className="mt-6 h-11 px-6 rounded-xl bg-white ring-1 ring-black/[0.08] text-sm font-semibold">
+          className="mt-6 h-11 px-6 rounded-xl bg-surface ring-1 ring-control text-sm font-semibold">
           Обновить страницу
         </button>
       </div>
@@ -124,7 +124,7 @@ function ProfilePage({ navigate, hashParams }) {
           </div>
           {user.role === 'student' && <div className="max-w-7xl mx-auto px-5 sm:px-8 mt-5">
             <button type="button" onClick={() => navigate(window.Routes.MESSAGES, { contacts: '1' })}
-              className="rounded-xl bg-sky-50 px-4 py-2 text-sm font-bold text-sky-900 ring-1 ring-sky-200">
+              className="rounded-xl bg-info px-4 py-2 text-sm font-bold text-info-ink ring-1 ring-control">
               Написать администратору или ментору
             </button>
           </div>}
@@ -203,12 +203,12 @@ function ProfileHeader({ user, navigate, isOwnProfile }) {
   };
 
   return (
-    <section className="relative mesh-bg pt-12 pb-10 border-b border-black/[0.04]">
+    <section className="relative mesh-bg pt-12 pb-10 border-b border-line">
       <FloatingShapes/>
       <div className="relative max-w-7xl mx-auto px-5 sm:px-8">
         {!isOwnProfile && (
           <button type="button" onClick={() => navigate(window.Routes.MENTOR)}
-            className="mb-4 text-sm text-violet-600 font-semibold inline-flex items-center gap-1 hover:underline">
+            className="mb-4 text-sm text-link font-semibold inline-flex items-center gap-1 hover:underline">
             <I.ChevronRight className="w-4 h-4 rotate-180"/> К панели ментора
           </button>
         )}
@@ -218,10 +218,10 @@ function ProfileHeader({ user, navigate, isOwnProfile }) {
               <img
                 src={window.mediaUrl(user.avatar)}
                 alt=""
-                className="w-28 h-28 rounded-full object-cover bg-white"
+                className="w-28 h-28 rounded-full object-cover bg-surface"
               />
             ) : (
-              <div className="w-28 h-28 rounded-full bg-white flex items-center justify-center text-4xl font-extrabold grad-text">
+              <div className="w-28 h-28 rounded-full bg-surface flex items-center justify-center text-4xl font-extrabold grad-text">
                 {initials}
               </div>
             )}
@@ -229,7 +229,7 @@ function ProfileHeader({ user, navigate, isOwnProfile }) {
           <div className="flex-1">
             <div className="flex items-center gap-3 flex-wrap">
               <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">{fullName}</h1>
-              <span className="inline-flex items-center gap-1.5 grad-bg text-white text-xs font-bold px-2.5 py-1 rounded-md uppercase tracking-widest">
+              <span className="inline-flex items-center gap-1.5 btn-grad text-white text-xs font-bold px-2.5 py-1 rounded-md uppercase tracking-widest">
                 <I.Trophy className="w-3 h-3"/> {roleLabel(user.role)}
               </span>
               {isOwnProfile && user.subscription?.is_pro && (
@@ -238,7 +238,7 @@ function ProfileHeader({ user, navigate, isOwnProfile }) {
                 </span>
               )}
             </div>
-            <div className="mt-2 flex items-center gap-4 text-sm text-ink/60 flex-wrap">
+            <div className="mt-2 flex items-center gap-4 text-sm text-muted flex-wrap">
               {user.email && (
                 <span className="inline-flex items-center gap-1.5"><I.Mail className="w-3.5 h-3.5"/> {user.email}</span>
               )}
@@ -246,25 +246,25 @@ function ProfileHeader({ user, navigate, isOwnProfile }) {
                 <span className="inline-flex items-center gap-1.5"><I.Calendar className="w-3.5 h-3.5"/> С нами с {joined}</span>
               )}
               {isOwnProfile && user.subscription?.is_pro && user.subscription?.ends_at && (
-                <span className="inline-flex items-center gap-1.5 text-amber-800/80 font-medium">
+                <span className="inline-flex items-center gap-1.5 text-warning-ink font-medium">
                   Про до {formatJoined(user.subscription.ends_at)}
                 </span>
               )}
               {isOwnProfile && user.subscription?.is_pro && !user.subscription?.ends_at && user.subscription?.staff_bypass && (
-                <span className="inline-flex items-center gap-1.5 text-amber-800/80 font-medium">
+                <span className="inline-flex items-center gap-1.5 text-warning-ink font-medium">
                   Про · без срока
                 </span>
               )}
               {user.public_id && (
-                <span className="inline-flex items-center gap-1.5 font-mono text-xs text-ink/45">id: {user.public_id}</span>
+                <span className="inline-flex items-center gap-1.5 font-mono text-xs text-muted">id: {user.public_id}</span>
               )}
             </div>
             {user.bio && (
-              <p className="mt-3 text-sm text-ink/70 max-w-2xl leading-relaxed">{user.bio}</p>
+              <p className="mt-3 text-sm text-secondary max-w-2xl leading-relaxed">{user.bio}</p>
             )}
             {isOwnProfile && !user.subscription?.is_pro && user.role === 'student' && (
               <button type="button" onClick={() => navigate(window.Routes.PRO)}
-                className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-violet-700 hover:underline">
+                className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-link hover:underline">
                 Узнать про тариф Про <I.ChevronRight className="w-4 h-4"/>
               </button>
             )}
@@ -274,7 +274,7 @@ function ProfileHeader({ user, navigate, isOwnProfile }) {
             {isOwnProfile ? (
               <>
                 <button type="button" onClick={() => navigate(window.Routes.PROFILE_EDIT)}
-                  className="h-10 px-4 rounded-xl bg-white border border-black/[0.06] text-sm font-medium hover:border-violet-300 transition-colors">
+                  className="h-10 px-4 rounded-xl bg-surface border border-control text-sm font-medium hover:border-control transition-colors">
                   Настройки
                 </button>
                 {!user.subscription?.is_pro && user.role === 'student' ? (
@@ -292,7 +292,7 @@ function ProfileHeader({ user, navigate, isOwnProfile }) {
             ) : isMentorViewer ? (
               <>
                 <button type="button" onClick={() => window.openChatWithUser(navigate, user.public_id)}
-                  className="h-10 px-4 rounded-xl bg-white border border-black/[0.06] text-sm font-medium hover:border-violet-300 transition-colors">
+                  className="h-10 px-4 rounded-xl bg-surface border border-control text-sm font-medium hover:border-control transition-colors">
                   Написать
                 </button>
                 <button type="button" disabled={callBusy} onClick={startCall}
@@ -300,7 +300,7 @@ function ProfileHeader({ user, navigate, isOwnProfile }) {
                   <I.Video className="w-3.5 h-3.5"/> {callBusy ? 'Создаём…' : 'Начать созвон'}
                 </button>
                 <button type="button" onClick={() => navigate(window.Routes.MENTOR)}
-                  className="h-10 px-4 rounded-xl bg-white border border-black/[0.06] text-sm font-medium hover:border-violet-300 transition-colors">
+                  className="h-10 px-4 rounded-xl bg-surface border border-control text-sm font-medium hover:border-control transition-colors">
                   Панель ментора
                 </button>
               </>
@@ -308,7 +308,7 @@ function ProfileHeader({ user, navigate, isOwnProfile }) {
           </div>
         </div>
         {callError && (
-          <p className="mt-3 text-sm text-red-600">{callError}</p>
+          <p className="mt-3 text-sm text-danger-ink">{callError}</p>
         )}
 
         {isOwnProfile && (
@@ -333,14 +333,14 @@ function MetricCard({ tint, Icon, label, value, sub, big }) {
   return (
     <FM.motion.div initial={{ opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
       transition={{ duration: 0.5 }}
-      className="bg-white rounded-2xl p-5 ring-1 ring-black/[0.04] shadow-soft flex items-center gap-4">
-      <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl" style={{ background: `${tint}18`, color: tint }}>
+      className="bg-surface rounded-2xl p-5 ring-1 ring-line shadow-soft flex items-center gap-4">
+      <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl" style={{ background: `${tint}18`, color: 'rgb(var(--ba-link))' }}>
         {big || <Icon className="w-7 h-7"/>}
       </div>
       <div className="flex-1">
-        <div className="text-xs font-semibold uppercase tracking-widest text-ink/55">{label}</div>
+        <div className="text-xs font-semibold uppercase tracking-widest text-muted">{label}</div>
         <div className="text-3xl font-extrabold mt-0.5 tabular-nums">{value}</div>
-        <div className="text-xs text-ink/50 mt-0.5">{sub}</div>
+        <div className="text-xs text-muted mt-0.5">{sub}</div>
       </div>
     </FM.motion.div>
   );
@@ -368,16 +368,16 @@ function ActivityChart({ activity }) {
         <LineChart data={data} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
           <defs>
             <linearGradient id="actLine" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#2563EB"/>
-              <stop offset="100%" stopColor="#06B6D4"/>
+              <stop offset="0%" stopColor="rgb(var(--ba-link))"/>
+              <stop offset="100%" stopColor="rgb(var(--ba-chart-forecast))"/>
             </linearGradient>
           </defs>
-          <CartesianGrid stroke="rgba(17,24,39,0.06)" vertical={false}/>
-          <XAxis dataKey="day" tick={{ fill: '#9CA3AF', fontSize: 10 }} axisLine={false} tickLine={false} interval={4}/>
-          <YAxis tick={{ fill: '#9CA3AF', fontSize: 10 }} axisLine={false} tickLine={false} width={28}/>
+          <CartesianGrid stroke="rgb(var(--ba-line))" vertical={false}/>
+          <XAxis dataKey="day" tick={{ fill: 'rgb(var(--ba-muted))', fontSize: 10 }} axisLine={false} tickLine={false} interval={4}/>
+          <YAxis tick={{ fill: 'rgb(var(--ba-muted))', fontSize: 10 }} axisLine={false} tickLine={false} width={28}/>
           <Tooltip content={<ChartTooltip suffix=" задач"/>}/>
           <Line type="monotone" dataKey="tasks" stroke="url(#actLine)" strokeWidth={2.5}
-            dot={false} activeDot={{ r: 5, fill: '#2563EB' }}
+            dot={false} activeDot={{ r: 5, fill: 'rgb(var(--ba-link))' }}
             animationDuration={1400} animationEasing="ease-out"/>
         </LineChart>
       </ResponsiveContainer>
@@ -401,14 +401,14 @@ function SkillsChart({ enrollments }) {
         <RadarChart data={data} outerRadius="78%">
           <defs>
             <linearGradient id="radarFill" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#2563EB" stopOpacity={0.5}/>
-              <stop offset="100%" stopColor="#06B6D4" stopOpacity={0.4}/>
+              <stop offset="0%" stopColor="rgb(var(--ba-link))" stopOpacity={0.5}/>
+              <stop offset="100%" stopColor="rgb(var(--ba-chart-forecast))" stopOpacity={0.4}/>
             </linearGradient>
           </defs>
-          <PolarGrid stroke="rgba(17,24,39,0.08)"/>
-          <PolarAngleAxis dataKey="skill" tick={{ fill: '#6B7280', fontSize: 11, fontWeight: 500 }}/>
+          <PolarGrid stroke="rgb(var(--ba-line))"/>
+          <PolarAngleAxis dataKey="skill" tick={{ fill: 'rgb(var(--ba-muted))', fontSize: 11, fontWeight: 500 }}/>
           <PolarRadiusAxis tick={false} axisLine={false} domain={[0, 100]}/>
-          <Radar dataKey="value" stroke="#2563EB" strokeWidth={2}
+          <Radar dataKey="value" stroke="rgb(var(--ba-link))" strokeWidth={2}
             fill="url(#radarFill)"
             animationDuration={1400} animationEasing="ease-out"/>
         </RadarChart>
@@ -437,9 +437,9 @@ function CoursesProgressChart({ enrollments }) {
       tint="#0EA5E9">
       <ResponsiveContainer width="100%" height={220}>
         <BarChart data={data} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-          <CartesianGrid stroke="rgba(17,24,39,0.06)" vertical={false}/>
-          <XAxis dataKey="name" tick={{ fill: '#9CA3AF', fontSize: 11 }} axisLine={false} tickLine={false}/>
-          <YAxis tick={{ fill: '#9CA3AF', fontSize: 10 }} axisLine={false} tickLine={false} width={28}
+          <CartesianGrid stroke="rgb(var(--ba-line))" vertical={false}/>
+          <XAxis dataKey="name" tick={{ fill: 'rgb(var(--ba-muted))', fontSize: 11 }} axisLine={false} tickLine={false}/>
+          <YAxis tick={{ fill: 'rgb(var(--ba-muted))', fontSize: 10 }} axisLine={false} tickLine={false} width={28}
             domain={[0, 100]}/>
           <Tooltip content={<ChartTooltip suffix="%"/>}/>
           <Bar dataKey="progress" radius={[8, 8, 4, 4]} animationDuration={1200}>
@@ -454,8 +454,8 @@ function CoursesProgressChart({ enrollments }) {
 function ChartTooltip({ active, payload, label, suffix }) {
   if (!active || !payload || !payload.length) return null;
   return (
-    <div className="bg-white shadow-glow rounded-xl px-3 py-2 ring-1 ring-black/[0.05]">
-      <div className="text-[10px] uppercase tracking-widest text-ink/50">{label}</div>
+    <div className="bg-surface shadow-glow rounded-xl px-3 py-2 ring-1 ring-line">
+      <div className="text-[10px] uppercase tracking-widest text-muted">{label}</div>
       <div className="text-sm font-bold grad-text">{payload[0].value}{suffix}</div>
     </div>
   );
@@ -465,11 +465,11 @@ function ChartCard({ title, sub, tint, children }) {
   return (
     <FM.motion.div initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
       transition={{ duration: 0.5 }}
-      className="bg-white rounded-2xl ring-1 ring-black/[0.04] shadow-soft p-5">
+      className="bg-surface rounded-2xl ring-1 ring-line shadow-soft p-5">
       <div className="flex items-center justify-between mb-4">
         <div>
           <div className="text-sm font-bold">{title}</div>
-          <div className="text-xs text-ink/55 mt-0.5">{sub}</div>
+          <div className="text-xs text-muted mt-0.5">{sub}</div>
         </div>
         <div className="w-2 h-2 rounded-full" style={{ background: tint, boxShadow: `0 0 0 4px ${tint}22` }}/>
       </div>
@@ -484,8 +484,8 @@ function MyCourses({ enrollments, navigate }) {
     return (
       <section className="max-w-7xl mx-auto px-5 sm:px-8 mt-10">
         <h2 className="text-2xl font-bold mb-4">Мои курсы</h2>
-        <div className="bg-white rounded-2xl ring-1 ring-black/[0.04] shadow-soft p-8 text-center">
-          <p className="text-sm text-ink/55 mb-4">Пока нет курсов. В каталоге — ЕГЭ и IT с нуля.</p>
+        <div className="bg-surface rounded-2xl ring-1 ring-line shadow-soft p-8 text-center">
+          <p className="text-sm text-muted mb-4">Пока нет курсов. В каталоге — ЕГЭ и IT с нуля.</p>
           <button type="button" onClick={() => navigate(window.Routes.CATALOG)}
             className="h-11 px-6 rounded-xl btn-grad btn-shimmer text-white text-sm font-semibold">
             Открыть каталог
@@ -501,27 +501,27 @@ function MyCourses({ enrollments, navigate }) {
         {list.map((e) => (
           <button key={e.public_id} type="button"
             onClick={() => navigate(window.Routes.LEARN, { course: e.course_public_id })}
-            className="text-left bg-white rounded-2xl ring-1 ring-black/[0.04] shadow-soft p-5 hover:shadow-glow transition-shadow">
+            className="text-left bg-surface rounded-2xl ring-1 ring-control shadow-soft p-5 hover:shadow-glow transition-shadow">
             <div className="flex items-start justify-between gap-2 mb-3">
               <div className="font-semibold leading-snug">{e.course_title}</div>
               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md uppercase shrink-0 ${
                 e.status === 'completed'
-                  ? 'bg-emerald-500/12 text-emerald-700'
-                  : 'bg-violet-500/10 text-violet-600'
+                  ? 'bg-success text-success-ink'
+                  : 'bg-info text-link'
               }`}>
                 {e.status === 'completed' ? 'Готов' : 'В процессе'}
               </span>
             </div>
-            <div className="text-xs text-ink/50 mb-2">
+            <div className="text-xs text-muted mb-2">
               {e.completed_steps} / {e.total_steps} шагов
             </div>
-            <div className="h-2 bg-black/[0.05] rounded-full overflow-hidden">
+            <div className="h-2 bg-hover rounded-full overflow-hidden">
               <div className="h-full grad-bg rounded-full" style={{ width: `${e.percent || 0}%` }}/>
             </div>
-            <div className="text-xs text-ink/45 mt-2 flex items-center justify-between gap-2">
+            <div className="text-xs text-muted mt-2 flex items-center justify-between gap-2">
               <span>Начат {new Date(e.started_at).toLocaleDateString('ru-RU')}</span>
               {e.certificate_public_id && (
-                <span className="text-violet-600 font-semibold">Сертификат</span>
+                <span className="text-link font-semibold">Сертификат</span>
               )}
             </div>
           </button>
@@ -538,14 +538,14 @@ function CertificatesList({ items, navigate }) {
       <div className="flex items-end justify-between mb-5">
         <h2 className="text-2xl font-bold">Сертификаты</h2>
         {list.length > 0 && (
-          <div className="text-sm text-ink/55">
-            <span className="font-semibold text-violet-600">{list.length}</span> получено
+          <div className="text-sm text-muted">
+            <span className="font-semibold text-link">{list.length}</span> получено
           </div>
         )}
       </div>
-      <div className="bg-white rounded-2xl ring-1 ring-black/[0.04] shadow-soft p-6">
+      <div className="bg-surface rounded-2xl ring-1 ring-line shadow-soft p-6">
         {list.length === 0 ? (
-          <p className="text-sm text-ink/55 text-center py-6">
+          <p className="text-sm text-muted text-center py-6">
             Сертификат появится, когда курс будет пройден на 100%.
           </p>
         ) : (
@@ -553,11 +553,11 @@ function CertificatesList({ items, navigate }) {
             {list.map((c) => (
               <button key={c.public_id} type="button"
                 onClick={() => navigate(window.Routes.CERTIFICATE, { id: c.public_id })}
-                className="text-left rounded-2xl p-5 ring-1 ring-black/[0.06] hover:shadow-glow transition-shadow bg-[#FBF8F1]">
-                <div className="text-[10px] uppercase tracking-widest text-ink/40">Сертификат</div>
+                className="text-left rounded-2xl p-5 ring-1 ring-control hover:shadow-glow transition-shadow bg-warning">
+                <div className="text-[10px] uppercase tracking-widest text-muted">Сертификат</div>
                 <div className="font-bold mt-1 leading-snug">{c.course_title}</div>
-                <div className="text-xs text-ink/50 mt-2">{c.student_name}</div>
-                <div className="text-xs font-mono text-ink/40 mt-1">{c.serial}</div>
+                <div className="text-xs text-muted mt-2">{c.student_name}</div>
+                <div className="text-xs font-mono text-muted mt-1">{c.serial}</div>
               </button>
             ))}
           </div>

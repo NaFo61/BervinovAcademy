@@ -24,7 +24,7 @@ function NotFoundPage({ navigate }) {
               <button
                 type="button"
                 onClick={() => navigate(window.Routes.LANDING)}
-                className={`${btn} bg-white ring-1 ring-black/[0.08] text-ink`}
+                className={`${btn} bg-surface ring-1 ring-control text-fg`}
               >
                 На главную
               </button>

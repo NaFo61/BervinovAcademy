@@ -84,17 +84,17 @@ function ExamTimerBar({ remaining, durationMinutes, warn }) {
   const urgent = remaining <= 300;
   return (
     <div className={`flex items-center gap-3 px-4 py-2.5 border-b shrink-0 ${
-      urgent ? 'bg-red-50 border-red-200' : 'bg-amber-50/80 border-amber-200/80'
+      urgent ? 'bg-danger border-line' : 'bg-warning border-line'
     }`}>
-      <I.Clock className={`w-4 h-4 shrink-0 ${urgent ? 'text-red-600' : 'text-amber-700'}`}/>
+      <I.Clock className={`w-4 h-4 shrink-0 ${urgent ? 'text-danger-ink' : 'text-warning-ink'}`}/>
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between text-[11px] font-semibold mb-1">
-          <span className={urgent ? 'text-red-700' : 'text-amber-800'}>Осталось времени</span>
-          <span className={`font-mono text-sm ${urgent ? 'text-red-700 animate-pulse' : 'text-amber-900'}`}>
+          <span className={urgent ? 'text-danger-ink' : 'text-warning-ink'}>Осталось времени</span>
+          <span className={`font-mono text-sm ${urgent ? 'text-danger-ink animate-pulse' : 'text-warning-ink'}`}>
             {formatTimer(remaining)}
           </span>
         </div>
-        <div className="h-1.5 bg-black/[0.08] rounded-full overflow-hidden">
+        <div className="h-1.5 bg-hover rounded-full overflow-hidden">
           <div
             className={`h-full rounded-full transition-all duration-1000 ${urgent ? 'bg-red-500' : 'bg-amber-500'}`}
             style={{ width: `${pct}%` }}
@@ -102,7 +102,7 @@ function ExamTimerBar({ remaining, durationMinutes, warn }) {
         </div>
       </div>
       {warn > 0 && (
-        <span className="text-[10px] font-bold px-2 py-1 rounded-md bg-amber-500/15 text-amber-900 shrink-0">
+        <span className="text-[10px] font-bold px-2 py-1 rounded-md bg-warning text-warning-ink shrink-0">
           ⚠ {warn}
         </span>
       )}
@@ -119,47 +119,47 @@ function ExamLanding({ exam, access, starting, startError, onStart, onBack, embe
     : 'min-h-[calc(100vh-64px)] mesh-bg-dim flex items-center justify-center px-5 py-12';
   return (
     <div className={wrapClass}>
-      <div className={`max-w-lg w-full bg-white rounded-3xl shadow-glow ring-1 ring-black/[0.06] p-8 sm:p-10 ${embedded ? 'mx-auto' : ''}`}>
-        <div className="text-[11px] font-bold uppercase tracking-widest text-violet-600 mb-2">
+      <div className={`max-w-lg w-full bg-surface rounded-3xl shadow-glow ring-1 ring-line p-8 sm:p-10 ${embedded ? 'mx-auto' : ''}`}>
+        <div className="text-[11px] font-bold uppercase tracking-widest text-link mb-2">
           Контрольная работа
         </div>
         <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">{exam.title}</h1>
         {window.studentFacingText && window.studentFacingText(exam.description) ? (
-          <p className="mt-3 text-sm text-ink/65 leading-relaxed">{window.studentFacingText(exam.description)}</p>
+          <p className="mt-3 text-sm text-secondary leading-relaxed">{window.studentFacingText(exam.description)}</p>
         ) : null}
 
         <div className="mt-6 grid grid-cols-2 gap-3">
-          <div className="rounded-xl bg-violet-500/[0.06] p-4">
-            <div className="text-[10px] font-semibold uppercase tracking-widest text-ink/45">Время</div>
+          <div className="rounded-xl bg-info p-4">
+            <div className="text-[10px] font-semibold uppercase tracking-widest text-muted">Время</div>
             <div className="text-lg font-bold mt-1">{exam.duration_minutes} мин</div>
           </div>
-          <div className="rounded-xl bg-cyan-500/[0.06] p-4">
-            <div className="text-[10px] font-semibold uppercase tracking-widest text-ink/45">Заданий</div>
+          <div className="rounded-xl bg-info p-4">
+            <div className="text-[10px] font-semibold uppercase tracking-widest text-muted">Заданий</div>
             <div className="text-lg font-bold mt-1">{(exam.lessons || []).length}</div>
           </div>
         </div>
 
-        <ul className="mt-6 space-y-2 text-sm text-ink/70">
+        <ul className="mt-6 space-y-2 text-sm text-secondary">
           <li className="flex gap-2">
-            <span className="text-violet-500">•</span>
+            <span className="text-link">•</span>
             {exam.navigation_mode === 'linear'
               ? 'Задания строго по порядку'
               : 'Можно переключаться между заданиями'}
           </li>
           <li className="flex gap-2">
-            <span className="text-violet-500">•</span>
+            <span className="text-link">•</span>
             {exam.tab_policy === 'warn'
               ? `При уходе с вкладки — предупреждение (лимит ${exam.tab_warn_limit})`
               : 'Уход с вкладки логируется для ментора'}
           </li>
           <li className="flex gap-2">
-            <span className="text-violet-500">•</span>
+            <span className="text-link">•</span>
             Зачёт от {exam.pass_score_percent}% баллов
           </li>
         </ul>
 
         {(access?.reasons || []).length > 0 && (
-          <div className="mt-6 p-4 rounded-xl bg-rose-50 ring-1 ring-rose-200 text-sm text-rose-900 space-y-2">
+          <div className="mt-6 p-4 rounded-xl bg-danger ring-1 ring-line text-sm text-danger-ink space-y-2">
             {(access.reasons || []).map((r, i) => (
               <div key={i}>{accessReasonLabel(r)}</div>
             ))}
@@ -167,16 +167,16 @@ function ExamLanding({ exam, access, starting, startError, onStart, onBack, embe
         )}
 
         {latest && latest.status !== 'in_progress' && (
-          <div className="mt-6 p-4 rounded-xl bg-black/[0.03] ring-1 ring-black/[0.06] text-sm">
-            <div className="font-semibold text-ink/80">Последняя попытка</div>
-            <div className="mt-1 text-ink/60">
+          <div className="mt-6 p-4 rounded-xl bg-hover ring-1 ring-line text-sm">
+            <div className="font-semibold text-secondary">Последняя попытка</div>
+            <div className="mt-1 text-muted">
               {latest.score}/{latest.max_score} баллов · {latest.passed ? 'зачёт' : 'незачёт'}
             </div>
           </div>
         )}
 
         {startError && (
-          <div className="mt-6 p-4 rounded-xl bg-rose-50 ring-1 ring-rose-200 text-sm text-rose-800">
+          <div className="mt-6 p-4 rounded-xl bg-danger ring-1 ring-line text-sm text-danger-ink">
             {startError}
           </div>
         )}
@@ -193,7 +193,7 @@ function ExamLanding({ exam, access, starting, startError, onStart, onBack, embe
             {starting ? 'Запуск…' : 'Начать контрольную'}
           </button>
           <button type="button" onClick={onBack}
-            className="h-12 px-5 rounded-xl border border-black/[0.08] text-sm font-semibold text-ink/60 hover:border-violet-300">
+            className="h-12 px-5 rounded-xl border border-control text-sm font-semibold text-muted hover:border-control">
             К курсу
           </button>
         </div>
@@ -216,47 +216,47 @@ function ExamResultScreen({ attempt, exam, courseId, navigate, embedded }) {
       <div className="max-w-2xl w-full">
         <div className={`rounded-3xl p-8 sm:p-10 ring-1 shadow-glow text-center ${
           attempt.passed
-            ? 'bg-emerald-50/50 ring-emerald-200'
-            : 'bg-white ring-black/[0.06]'
+            ? 'bg-success ring-line'
+            : 'bg-surface ring-line'
         }`}>
           <div className="text-5xl mb-4">{attempt.passed ? '🎉' : '📝'}</div>
           <h1 className="text-2xl font-extrabold">
             {attempt.passed ? 'Контрольная сдана!' : 'Контрольная завершена'}
           </h1>
-          <p className="mt-2 text-ink/60">{exam.title}</p>
+          <p className="mt-2 text-muted">{exam.title}</p>
           <div className="mt-6 text-4xl font-extrabold grad-text">
-            {attempt.score} <span className="text-2xl text-ink/40">/ {attempt.max_score}</span>
+            {attempt.score} <span className="text-2xl text-muted">/ {attempt.max_score}</span>
           </div>
-          <div className="text-sm text-ink/55 mt-2">{pct}% · порог {exam.pass_score_percent}%</div>
+          <div className="text-sm text-muted mt-2">{pct}% · порог {exam.pass_score_percent}%</div>
           {attempt.submit_reason === 'timeout' && (
-            <p className="mt-3 text-sm text-amber-700">Время вышло — сохранены ответы на момент окончания</p>
+            <p className="mt-3 text-sm text-warning-ink">Время вышло — сохранены ответы на момент окончания</p>
           )}
           {attempt.submit_reason === 'warn_limit' && (
-            <p className="mt-3 text-sm text-amber-700">Автосдача после предупреждений о переключении вкладки</p>
+            <p className="mt-3 text-sm text-warning-ink">Автосдача после предупреждений о переключении вкладки</p>
           )}
         </div>
 
-        <div className="mt-6 bg-white rounded-2xl ring-1 ring-black/[0.06] p-6">
+        <div className="mt-6 bg-surface rounded-2xl ring-1 ring-line p-6">
           <div className="text-sm font-bold mb-4">Разбор по заданиям</div>
           <div className="space-y-2">
             {(attempt.steps || []).map((s, i) => (
               <div key={s.public_id || i}
-                className="flex items-center gap-3 p-3 rounded-xl bg-black/[0.02] ring-1 ring-black/[0.04]">
+                className="flex items-center gap-3 p-3 rounded-xl bg-hover ring-1 ring-line">
                 <span className="text-lg">{stepIcon(s.kind)}</span>
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-medium truncate">{s.title}</div>
-                  <div className="text-[11px] text-ink/45">
+                  <div className="text-[11px] text-muted">
                     {s.kind === 'theory' ? 'теория' : `${s.points_earned || 0} / ${s.max_points || 0} б.`}
                   </div>
                 </div>
                 {s.kind === 'theory' ? (
-                  s.answered ? <span className="check-dot"/> : <span className="w-4 h-4 rounded-full bg-ink/10"/>
+                  s.answered ? <span className="check-dot"/> : <span className="w-4 h-4 rounded-full bg-hover"/>
                 ) : s.is_correct ? (
                   <span className="check-dot"/>
                 ) : s.answered ? (
                   <span className="cross-dot"/>
                 ) : (
-                  <span className="text-[11px] text-ink/40">—</span>
+                  <span className="text-[11px] text-muted">—</span>
                 )}
               </div>
             ))}
@@ -301,9 +301,9 @@ function ExamTheoryPanel({ lesson, marked, onMark, navigate }) {
         </>
       )}
       <window.LessonInstructorNote text={lesson.comment} />
-      <div className="mt-8 flex items-center gap-3 p-4 rounded-xl bg-emerald-50 border border-emerald-200">
+      <div className="mt-8 flex items-center gap-3 p-4 rounded-xl bg-success border border-line">
         <span className="check-dot"/>
-        <span className="text-sm font-semibold text-emerald-700">
+        <span className="text-sm font-semibold text-success-ink">
           {marked ? 'Просмотрено' : 'Отмечаем просмотр…'}
         </span>
       </div>
@@ -315,12 +315,12 @@ function ExamLessonHeader({ kind, title, label }) {
   const icons = { theory: '📖', radio: '🔘', checkbox: '☑️', coding: '💻' };
   return (
     <div className="flex items-start gap-3">
-      <div className="w-9 h-9 rounded-xl bg-violet-500/10 flex items-center justify-center text-lg shrink-0">
+      <div className="w-9 h-9 rounded-xl bg-info flex items-center justify-center text-lg shrink-0">
         {icons[kind] || '📄'}
       </div>
       <div>
-        <div className="text-[10px] font-semibold uppercase tracking-widest text-ink/40">{label}</div>
-        <h1 className="text-[17px] font-bold text-ink leading-snug mt-0.5">{title}</h1>
+        <div className="text-[10px] font-semibold uppercase tracking-widest text-muted">{label}</div>
+        <h1 className="text-[17px] font-bold text-fg leading-snug mt-0.5">{title}</h1>
       </div>
     </div>
   );
@@ -359,8 +359,8 @@ function ExamRadioPanel({ lesson, step, attemptId, onUpdated, navigate }) {
       {window.LessonAttachments && (
         <window.LessonAttachments items={lesson.attachments} navigate={navigate} lessonTitle={lesson.title} lessonId={lesson.public_id} statement={lesson.question_text} options={lesson.answer_options} />
       )}
-      <div className="mt-6 p-6 bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-soft">
-        <p className="text-[14px] text-ink/80 leading-relaxed">{window.studentFacingText ? window.studentFacingText(lesson.question_text) : lesson.question_text}</p>
+      <div className="mt-6 p-6 bg-surface rounded-2xl ring-1 ring-line shadow-soft">
+        <p className="text-[14px] text-secondary leading-relaxed">{window.studentFacingText ? window.studentFacingText(lesson.question_text) : lesson.question_text}</p>
       </div>
       <div className="mt-5 space-y-3">
         {(lesson.answer_options || []).map((opt) => {
@@ -370,19 +370,19 @@ function ExamRadioPanel({ lesson, step, attemptId, onUpdated, navigate }) {
           return (
             <label key={opt.public_id}
               className={`flex items-center gap-4 p-4 rounded-xl ring-1 transition-all
-                ${answered ? 'cursor-default' : 'cursor-pointer hover:ring-violet-300 hover:bg-violet-50/60'}
-                ${showOk ? 'ring-emerald-400 bg-emerald-50' : showBad ? 'ring-red-400 bg-red-50' : isSel ? 'ring-violet-500 bg-violet-50' : 'ring-black/[0.06] bg-white'}
+                ${answered ? 'cursor-default' : 'cursor-pointer hover:ring-control hover:bg-info'}
+                ${showOk ? 'ring-control bg-success' : showBad ? 'ring-control bg-danger' : isSel ? 'ring-violet-500 bg-info' : 'ring-line bg-surface'}
               `}>
               <input type="radio" className="sr-only" checked={isSel} disabled={answered}
                 onChange={() => !answered && setSelected(opt.public_id)}/>
               <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0
-                ${showOk ? 'border-emerald-500 bg-emerald-500' : showBad ? 'border-red-500 bg-red-500' : isSel ? 'border-violet-600 bg-violet-600' : 'border-ink/20'}
+                ${showOk ? 'border-emerald-500 bg-emerald-500' : showBad ? 'border-red-500 bg-red-500' : isSel ? 'border-violet-600 bg-violet-600' : 'border-line'}
               `}>
-                {isSel && <div className="w-2 h-2 rounded-full bg-white"/>}
+                {isSel && <div className="w-2 h-2 rounded-full bg-surface"/>}
               </div>
               <span className="text-[14px] font-medium flex-1">{opt.text}</span>
-              {showOk && <I.Check className="w-5 h-5 text-emerald-500"/>}
-              {showBad && <I.X className="w-5 h-5 text-red-500"/>}
+              {showOk && <I.Check className="w-5 h-5 text-success-ink"/>}
+              {showBad && <I.X className="w-5 h-5 text-danger-ink"/>}
             </label>
           );
         })}
@@ -394,12 +394,12 @@ function ExamRadioPanel({ lesson, step, attemptId, onUpdated, navigate }) {
           Ответить
         </button>
       )}
-      {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-3 text-sm text-danger-ink">{error}</p>}
       {answered && (
-        <div className={`mt-7 p-4 rounded-xl border ${step.is_correct ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200'}`}>
+        <div className={`mt-7 p-4 rounded-xl border ${step.is_correct ? 'bg-success border-line' : 'bg-danger border-line'}`}>
           <span className="font-bold text-sm">{step.is_correct ? 'Верно' : 'Неверно'}</span>
           {step.points_earned > 0 && (
-            <span className="ml-2 text-xs text-emerald-700">+{step.points_earned} б.</span>
+            <span className="ml-2 text-xs text-success-ink">+{step.points_earned} б.</span>
           )}
         </div>
       )}
@@ -454,8 +454,8 @@ function ExamCheckboxPanel({ lesson, step, attemptId, onUpdated, navigate }) {
       {window.LessonAttachments && (
         <window.LessonAttachments items={lesson.attachments} navigate={navigate} lessonTitle={lesson.title} lessonId={lesson.public_id} statement={lesson.question_text} options={lesson.answer_options} />
       )}
-      <div className="mt-6 p-6 bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-soft">
-        <p className="text-[14px] text-ink/80 leading-relaxed">{window.studentFacingText ? window.studentFacingText(lesson.question_text) : lesson.question_text}</p>
+      <div className="mt-6 p-6 bg-surface rounded-2xl ring-1 ring-line shadow-soft">
+        <p className="text-[14px] text-secondary leading-relaxed">{window.studentFacingText ? window.studentFacingText(lesson.question_text) : lesson.question_text}</p>
       </div>
       <div className="mt-5 space-y-3">
         {(lesson.answer_options || []).map((opt) => {
@@ -463,12 +463,12 @@ function ExamCheckboxPanel({ lesson, step, attemptId, onUpdated, navigate }) {
           return (
             <label key={opt.public_id}
               className={`flex items-center gap-4 p-4 rounded-xl ring-1 cursor-pointer
-                ${answered ? 'cursor-default' : 'hover:ring-cyan-300'}
-                ${isSel ? 'ring-cyan-500 bg-cyan-50' : 'ring-black/[0.06] bg-white'}
+                ${answered ? 'cursor-default' : 'hover:ring-control'}
+                ${isSel ? 'ring-cyan-500 bg-info' : 'ring-line bg-surface'}
               `}>
               <input type="checkbox" className="sr-only" checked={isSel} disabled={answered}
                 onChange={() => toggle(opt.public_id)}/>
-              <div className={`w-5 h-5 rounded border-2 flex items-center justify-center ${isSel ? 'border-cyan-600 bg-cyan-600' : 'border-ink/20'}`}>
+              <div className={`w-5 h-5 rounded border-2 flex items-center justify-center ${isSel ? 'border-cyan-600 bg-cyan-600' : 'border-line'}`}>
                 {isSel && <I.Check className="w-3 h-3 text-white"/>}
               </div>
               <span className="text-[14px] font-medium flex-1">{opt.text}</span>
@@ -483,9 +483,9 @@ function ExamCheckboxPanel({ lesson, step, attemptId, onUpdated, navigate }) {
           Ответить
         </button>
       )}
-      {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-3 text-sm text-danger-ink">{error}</p>}
       {answered && (
-        <div className={`mt-7 p-4 rounded-xl border ${step.is_correct ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200'}`}>
+        <div className={`mt-7 p-4 rounded-xl border ${step.is_correct ? 'bg-success border-line' : 'bg-danger border-line'}`}>
           <span className="font-bold text-sm">{step.is_correct ? 'Верно' : 'Неверно'}</span>
         </div>
       )}
@@ -562,7 +562,7 @@ function ExamCodingPanel({ lesson, step, attemptId, onUpdated, navigate }) {
           tests={lesson.test_cases}
         />
       )}
-      <div className="mt-6 prose prose-sm max-w-none text-ink/75">
+      <div className="mt-6 prose prose-sm max-w-none text-secondary">
         {window.studentFacingText && window.studentFacingText(lesson.description) ? (
           <p>{window.studentFacingText(lesson.description)}</p>
         ) : null}
@@ -577,7 +577,7 @@ function ExamCodingPanel({ lesson, step, attemptId, onUpdated, navigate }) {
           filename="solution.py"
         />
       </div>
-      {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-3 text-sm text-danger-ink">{error}</p>}
       {(!answered || !passed) && (
         <button type="button" onClick={submit} disabled={loading}
           className="mt-6 btn-grad h-12 px-7 rounded-xl text-white font-semibold disabled:opacity-40 inline-flex items-center gap-2">
@@ -587,16 +587,16 @@ function ExamCodingPanel({ lesson, step, attemptId, onUpdated, navigate }) {
       )}
       {result && (
         <div className={`mt-6 p-4 rounded-xl border text-sm ${
-          result.status === 'completed' ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200'
+          result.status === 'completed' ? 'bg-success border-line' : 'bg-danger border-line'
         }`}>
           {result.status === 'completed' ? 'Все тесты пройдены' : 'Решение не принято'}
           {result.total_tests > 0 && (
-            <span className="ml-2 text-ink/60">{result.tests_passed}/{result.total_tests} тестов</span>
+            <span className="ml-2 text-muted">{result.tests_passed}/{result.total_tests} тестов</span>
           )}
         </div>
       )}
       {answered && passed && (
-        <div className="mt-4 flex items-center gap-2 text-sm text-emerald-700 font-semibold">
+        <div className="mt-4 flex items-center gap-2 text-sm text-success-ink font-semibold">
           <span className="check-dot"/> Задача зачтена · +{step.points_earned || 0} б.
         </div>
       )}
@@ -769,7 +769,7 @@ function ExamActiveSession({
   ) || {};
 
   const lessonPanels = lessonLoading ? (
-    <div className="flex justify-center py-20 gap-3 text-ink/50">
+    <div className="flex justify-center py-20 gap-3 text-muted">
       <span className="w-6 h-6 border-2 border-violet-500 border-t-transparent rounded-full animate-spin"/>
       Загружаем задание…
     </div>
@@ -782,7 +782,7 @@ function ExamActiveSession({
         onCatalog={() => navigate(Routes.CATALOG)}
       />
     ) : (
-      <div className="text-center py-20 text-ink/45">Не удалось загрузить задание</div>
+      <div className="text-center py-20 text-muted">Не удалось загрузить задание</div>
     )
   ) : currentStep?.kind === 'theory' ? (
     <ExamTheoryPanel
@@ -833,22 +833,22 @@ function ExamActiveSession({
           warn={attempt.focus_warn_count}
         />
         {focusToast && (
-          <div className="px-4 py-2 bg-amber-100 border-b border-amber-300 text-sm text-amber-900 text-center">
+          <div className="px-4 py-2 bg-warning-strong border-b border-control text-sm text-warning-ink text-center">
             {focusToast}
           </div>
         )}
         {submitError && (
-          <div className="px-4 py-2 bg-rose-50 border-b border-rose-200 text-sm text-rose-800 text-center">
+          <div className="px-4 py-2 bg-danger border-b border-line text-sm text-danger-ink text-center">
             {submitError}
           </div>
         )}
-        <div className="px-5 sm:px-10 py-6 border-b border-black/[0.06] bg-white shrink-0">
+        <div className="px-5 sm:px-10 py-6 border-b border-line bg-surface shrink-0">
           <div className="flex items-center justify-between gap-3 mb-4">
             <div className="min-w-0">
-              <div className="text-[11px] font-semibold uppercase tracking-widest text-violet-600">Контрольная</div>
-              <div className="text-[16px] font-extrabold text-ink truncate">{exam.title}</div>
+              <div className="text-[11px] font-semibold uppercase tracking-widest text-link">Контрольная</div>
+              <div className="text-[16px] font-extrabold text-fg truncate">{exam.title}</div>
             </div>
-            <div className="text-[11px] text-ink/45 shrink-0 font-mono">
+            <div className="text-[11px] text-muted shrink-0 font-mono">
               {attempt.score || 0}/{attempt.max_score} б.
             </div>
           </div>
@@ -860,7 +860,7 @@ function ExamActiveSession({
                 <button key={s.public_id} type="button" disabled={locked} onClick={() => goStep(i)}
                   title={s.title}
                   className={`min-h-[44px] aspect-square rounded-lg text-[11px] font-bold transition-all
-                    ${active ? 'grad-bg text-white shadow-soft ring-2 ring-violet-300' : 'bg-black/[0.04] text-ink/55 hover:bg-violet-500/10'}
+                    ${active ? 'btn-grad text-white shadow-soft ring-2 ring-control' : 'bg-hover text-muted hover:bg-info'}
                     ${locked ? 'opacity-30 cursor-not-allowed' : ''}`}>
                   {s.answered && s.kind !== 'theory' && s.is_correct ? '✓'
                     : s.answered && s.kind !== 'theory' && !s.is_correct ? '✗'
@@ -887,16 +887,16 @@ function ExamActiveSession({
     <div className="flex overflow-hidden" style={{ height: 'calc(100vh - 5.25rem)' }}>
       {finishDialog}
       {sidebarOpen && (
-        <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setSidebarOpen(false)}/>
+        <div className="fixed inset-0 z-30 bg-scrim/[0.72] lg:hidden" onClick={() => setSidebarOpen(false)}/>
       )}
 
-      <aside className={`fixed lg:static z-40 inset-y-0 left-0 w-72 flex flex-col bg-white border-r border-black/[0.06]
+      <aside className={`fixed lg:static z-40 inset-y-0 left-0 w-72 flex flex-col bg-raised border-r border-line
         transition-transform duration-300 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
         style={{ height: '100%' }}>
         <div className="px-4 py-4 border-b shrink-0">
-          <div className="text-[10px] font-bold uppercase tracking-widest text-violet-600">Контрольная</div>
+          <div className="text-[10px] font-bold uppercase tracking-widest text-link">Контрольная</div>
           <div className="font-bold text-sm mt-1 line-clamp-2">{exam.title}</div>
-          <div className="mt-2 text-[11px] text-ink/50">
+          <div className="mt-2 text-[11px] text-muted">
             {attempt.score || 0} / {attempt.max_score} баллов
           </div>
         </div>
@@ -907,16 +907,16 @@ function ExamActiveSession({
             return (
               <button key={s.public_id} type="button" disabled={locked} onClick={() => goStep(i)}
                 className={`w-full text-left px-4 py-3 flex items-center gap-3 transition-colors
-                  ${active ? 'bg-violet-500/[0.08]' : 'hover:bg-black/[0.02]'}
+                  ${active ? 'bg-info' : 'hover:bg-hover'}
                   ${locked ? 'opacity-40 cursor-not-allowed' : ''}`}>
-                <span className="w-8 h-8 rounded-lg bg-black/[0.04] flex items-center justify-center text-sm shrink-0">
+                <span className="w-8 h-8 rounded-lg bg-hover flex items-center justify-center text-sm shrink-0">
                   {s.answered && s.kind !== 'theory' && s.is_correct ? '✓'
                     : s.answered && s.kind !== 'theory' && !s.is_correct ? '✗'
                     : s.answered ? '✓' : stepIcon(s.kind)}
                 </span>
                 <div className="flex-1 min-w-0">
                   <div className="text-[12px] font-semibold truncate">{s.title}</div>
-                  <div className="text-[10px] text-ink/40">{i + 1}. {s.kind}</div>
+                  <div className="text-[10px] text-muted">{i + 1}. {s.kind}</div>
                 </div>
               </button>
             );
@@ -937,21 +937,21 @@ function ExamActiveSession({
           warn={attempt.focus_warn_count}
         />
         {focusToast && (
-          <div className="px-4 py-2 bg-amber-100 border-b border-amber-300 text-sm text-amber-900 text-center">
+          <div className="px-4 py-2 bg-warning-strong border-b border-control text-sm text-warning-ink text-center">
             {focusToast}
           </div>
         )}
         {submitError && (
-          <div className="px-4 py-2 bg-rose-50 border-b border-rose-200 text-sm text-rose-800 text-center">
+          <div className="px-4 py-2 bg-danger border-b border-line text-sm text-danger-ink text-center">
             {submitError}
           </div>
         )}
-        <div className="bg-white border-b px-4 py-3 flex items-center gap-3 shrink-0">
-          <button type="button" onClick={() => setSidebarOpen(true)} className="lg:hidden p-2 rounded-lg hover:bg-black/[0.04]">
+        <div className="bg-surface border-b px-4 py-3 flex items-center gap-3 shrink-0">
+          <button type="button" onClick={() => setSidebarOpen(true)} className="lg:hidden p-2 rounded-lg hover:bg-hover">
             <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
           </button>
           <div className="flex-1 text-sm font-medium truncate">{currentStep?.title || 'Задание'}</div>
-          <div className="text-[11px] text-ink/40 font-mono">{currentIdx + 1}/{steps.length}</div>
+          <div className="text-[11px] text-muted font-mono">{currentIdx + 1}/{steps.length}</div>
         </div>
 
         <div className="flex-1 overflow-y-auto scrollbar-thin">
@@ -1048,7 +1048,7 @@ function ExamContent({ courseId, examId, stepParam, navigate, embedded }) {
 
   if (phase === 'loading') {
     return (
-      <div className={`flex items-center justify-center gap-3 text-ink/60 ${embedded ? 'py-20' : 'min-h-[50vh]'}`}>
+      <div className={`flex items-center justify-center gap-3 text-muted ${embedded ? 'py-20' : 'min-h-[50vh]'}`}>
         <span className="w-8 h-8 rounded-full border-2 border-violet-500 border-t-transparent animate-spin"/>
         <span className="text-sm">Загружаем контрольную…</span>
       </div>
@@ -1131,7 +1131,7 @@ function ExamPage({ navigate, hashParams }) {
   }, [navigate, hashParams]);
 
   return (
-    <div className="min-h-[50vh] flex items-center justify-center gap-3 text-ink/60">
+    <div className="min-h-[50vh] flex items-center justify-center gap-3 text-muted">
       <span className="w-8 h-8 rounded-full border-2 border-violet-500 border-t-transparent animate-spin"/>
       <span className="text-sm">Переход к контрольной…</span>
     </div>

@@ -7,11 +7,11 @@ function taskBody(body, { solution = false, statement } = {}) {
       ? window.renderTaskSolutionHtml(text, statement)
       : window.renderTaskBodyHtml(text, statement);
     return (
-      <div className={solution ? 'theory-content min-w-0' : 'prose-task text-[15px] leading-relaxed text-ink/80'}
+      <div className={solution ? 'theory-content min-w-0' : 'prose-task text-[15px] leading-relaxed text-secondary'}
         dangerouslySetInnerHTML={{ __html: html }} />
     );
   }
-  return <p className="text-[15px] leading-relaxed text-ink/80 whitespace-pre-wrap">{text}</p>;
+  return <p className="text-[15px] leading-relaxed text-secondary whitespace-pre-wrap">{text}</p>;
 }
 
 function GivenTaskList({ courseId, activeId, onOpen }) {
@@ -65,7 +65,7 @@ function GivenTaskList({ courseId, activeId, onOpen }) {
             className={`learn-lesson ${on ? 'is-open' : ''}`}
           >
             <span className="block">{item.shelf_label}</span>
-            <span className="block text-[11px] font-normal text-ink/50">
+            <span className="block text-[11px] font-normal text-muted">
               {item.short_title}
               {item.status === 'submitted' ? ' · сдано' : ''}
             </span>
@@ -124,37 +124,37 @@ function GivenTaskView({ assignmentId, navigate }) {
   };
 
   if (loading) {
-    return <div className="max-w-3xl mx-auto px-4 py-10 text-sm text-ink/50">Открываем задание…</div>;
+    return <div className="max-w-3xl mx-auto px-4 py-10 text-sm text-muted">Открываем задание…</div>;
   }
   if (error && !row) {
-    return <div className="max-w-3xl mx-auto px-4 py-10 text-sm text-red-600">{error}</div>;
+    return <div className="max-w-3xl mx-auto px-4 py-10 text-sm text-danger-ink">{error}</div>;
   }
   if (!row) return null;
 
   const done = row.status === 'submitted';
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-8 py-6 sm:py-8" data-screen-label="Given task">
-      <div className="text-[11px] font-semibold uppercase tracking-widest text-violet-700">Мне задали</div>
+      <div className="text-[11px] font-semibold uppercase tracking-widest text-link">Мне задали</div>
       <h2 className="mt-1 text-2xl font-extrabold tracking-tight">{row.shelf_label}</h2>
-      <p className="mt-1 text-sm text-ink/55">{row.short_title}</p>
+      <p className="mt-1 text-sm text-muted">{row.short_title}</p>
       <div className="mt-6">{window.renderExamTruthQuestion(row.body) || taskBody(row.body)}</div>
       <window.LessonAttachments items={row.attachments} navigate={navigate} lessonTitle={row.short_title}
         statement={row.body} />
       {done ? (
-        <div className="mt-6 rounded-2xl bg-emerald-50 ring-1 ring-emerald-100 p-4">
-          <div className="text-sm font-semibold text-emerald-800">Ответ сдан</div>
-          <p className="mt-1 text-sm text-ink/70 whitespace-pre-wrap">{row.answer}</p>
+        <div className="mt-6 rounded-2xl bg-success ring-1 ring-line p-4">
+          <div className="text-sm font-semibold text-success-ink">Ответ сдан</div>
+          <p className="mt-1 text-sm text-secondary whitespace-pre-wrap">{row.answer}</p>
         </div>
       ) : (
         <div className="mt-6 space-y-3">
-          <label className="block text-xs text-ink/55">
+          <label className="block text-xs text-muted">
             Ваш ответ
             <textarea value={answer} rows={4}
               onChange={(event) => setAnswer(event.target.value)}
-              className="mt-1 w-full px-3 py-2 rounded-xl ring-1 ring-black/[0.08] text-sm bg-white" />
+              className="mt-1 w-full px-3 py-2 rounded-xl ring-1 ring-control text-sm bg-field" />
           </label>
-          {row.wrong_attempts > 0 && <p role="status" className="text-sm text-amber-800">Последний ответ неверный.</p>}
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {row.wrong_attempts > 0 && <p role="status" className="text-sm text-warning-ink">Последний ответ неверный.</p>}
+          {error && <p className="text-sm text-danger-ink">{error}</p>}
           <button type="button" disabled={busy || !String(answer || '').trim()} onClick={submit}
             className="h-11 px-5 rounded-xl btn-grad text-white text-sm font-semibold disabled:opacity-50">
             {busy ? 'Сдаём…' : 'Сдать'}
@@ -162,7 +162,7 @@ function GivenTaskView({ assignmentId, navigate }) {
         </div>
       )}
       {row.reference_solution && (
-        <section className="mt-5 space-y-2 rounded-xl bg-violet-50 p-4">
+        <section className="mt-5 space-y-2 rounded-xl bg-info p-4">
           <h3 className="font-bold">Разбор</h3>
           {row.reference_solution.answer && <p className="text-sm font-semibold">Ответ: {row.reference_solution.answer}</p>}
           {row.reference_solution.text && taskBody(row.reference_solution.text, { solution: true, statement: row.body })}

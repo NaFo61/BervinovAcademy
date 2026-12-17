@@ -150,14 +150,14 @@ function ArchivePicker({ label, options, value, onChange, empty = 'Выбери�
 
   return (
     <div className="relative min-w-0" onKeyDown={handleKeys}>
-      <span id={id + '-label'} className="mb-1.5 block text-sm font-semibold text-ink">{label}</span>
+      <span id={id + '-label'} className="mb-1.5 block text-sm font-semibold text-fg">{label}</span>
       <button ref={trigger} type="button" disabled={disabled || !options.length}
         aria-labelledby={id + '-label ' + id + '-value'} aria-haspopup="listbox" aria-expanded={open}
         aria-controls={open ? id + '-options' : undefined}
         onClick={() => setOpen((value) => !value)}
-        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-sm font-semibold hover:border-violet-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500 disabled:opacity-50">
+        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-line bg-surface px-3 py-2 text-left text-sm font-semibold hover:border-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50">
         <span id={id + '-value'} className="min-w-0 truncate">{selected?.label || empty}</span>
-        <window.I.ChevronDown className={`h-4 w-4 shrink-0 text-ink/60 ${open ? 'rotate-180' : ''}`} />
+        <window.I.ChevronDown className={`h-4 w-4 shrink-0 text-muted ${open ? 'rotate-180' : ''}`} />
       </button>
       <ArchiveFloatingPanel
         open={open}
@@ -169,14 +169,14 @@ function ArchivePicker({ label, options, value, onChange, empty = 'Выбери�
         id={id + '-options'}
         panelRef={list}
         onKeyDown={handleKeys}
-        className="max-h-64 overflow-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-soft"
+        className="max-h-64 overflow-auto rounded-xl border border-line bg-surface p-1.5 shadow-soft"
       >
         {options.map((option) => {
           const active = option.value === value;
           return (
             <button key={option.value} type="button" role="option" aria-selected={active} tabIndex={-1}
               onClick={() => { onChange(option.value); close(); }}
-              className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-violet-50 focus:bg-violet-50 focus:outline-none ${active ? 'font-semibold text-violet-800' : 'text-ink'}`}>
+              className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-info focus:bg-info focus:outline-none ${active ? 'font-semibold text-link' : 'text-fg'}`}>
               <span className="min-w-0 break-words">{option.label}</span>
               {active && <window.I.Check className="h-4 w-4 shrink-0" />}
             </button>
@@ -203,19 +203,19 @@ function archiveDraft(item) {
 function ArchiveDetailsFields({ draft, setDraft }) {
   return (
     <>
-      <label className="block text-xs text-ink/60">
+      <label className="block text-xs text-muted">
         Номер из КЭГЭ
         <input value={draft.kege_number} inputMode="numeric" maxLength={21} placeholder="Например, 12345"
           onChange={(event) => setDraft({ ...draft, kege_number: event.target.value })}
-          className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+          className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-control text-sm" />
       </label>
-      <label className="block text-xs text-ink/60">
+      <label className="block text-xs text-muted">
         Правильный ответ
         <input value={draft.answer_key}
           onChange={(event) => setDraft({ ...draft, answer_key: event.target.value })}
-          className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+          className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-control text-sm" />
       </label>
-      <div className="block text-xs text-ink/60">
+      <div className="block text-xs text-muted">
         Решение
         {window.RichHtmlEditor ? (
           <div className="mt-1">
@@ -226,7 +226,7 @@ function ArchiveDetailsFields({ draft, setDraft }) {
         ) : (
           <textarea value={draft.solution_text} rows={5}
             onChange={(event) => setDraft({ ...draft, solution_text: event.target.value })}
-            className="mt-1 w-full px-3 py-2 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+            className="mt-1 w-full px-3 py-2 rounded-xl ring-1 ring-control text-sm" />
         )}
       </div>
     </>
@@ -328,7 +328,7 @@ function ArchiveImages({ editUrl, items, setItems, onRemoved }) {
         upload(files);
       }
     }}>
-      <label className="block text-xs text-ink/60">
+      <label className="block text-xs text-muted">
         Картинки к условию
         <input type="file" multiple accept={ARCHIVE_IMAGE_ACCEPT} disabled={busy}
           className="mt-1 block w-full text-sm"
@@ -339,13 +339,13 @@ function ArchiveImages({ editUrl, items, setItems, onRemoved }) {
       </label>
       <input type="text" readOnly aria-label="Вставить скриншот из буфера"
         placeholder="Или вставьте сюда скриншот через Ctrl+V"
-        className="w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        className="w-full h-10 px-3 rounded-xl ring-1 ring-control text-sm" />
+      {error && <p role="alert" className="text-sm text-danger-ink">{error}</p>}
       {items.filter((row) => row.can_remove).map((row) => (
         <div key={row.public_id} className="flex items-center justify-between gap-2 text-sm">
           <span className="min-w-0 truncate">{row.name}</span>
           <button type="button" disabled={busy} onClick={() => remove(row)}
-            className="p-2 text-red-700 disabled:opacity-50">Удалить</button>
+            className="p-2 text-danger-ink disabled:opacity-50">Удалить</button>
         </div>
       ))}
     </div>
@@ -392,7 +392,7 @@ function ArchiveModuleLink({ item, courseId }) {
   return (
     <div className="space-y-2">
       {modules === null ? (
-        <button type="button" onClick={load} disabled={busy} className="text-sm font-semibold text-violet-700">
+        <button type="button" onClick={load} disabled={busy} className="text-sm font-semibold text-link">
           Перенести в курс
         </button>
       ) : modules.length ? (
@@ -403,11 +403,11 @@ function ArchiveModuleLink({ item, courseId }) {
               onChange={(next) => { setModuleId(next); setMessage(''); }} />
           </div>
           <button type="button" onClick={link} disabled={!moduleId || busy}
-            className="h-10 px-4 rounded-xl text-sm font-semibold text-violet-700 disabled:opacity-50">Поставить в модуль</button>
+            className="h-10 px-4 rounded-xl text-sm font-semibold text-link disabled:opacity-50">Поставить в модуль</button>
         </div>
-      ) : <p className="text-sm text-ink/60">Создайте модуль в редакторе курса.</p>}
-      {message && <p role="status" className="text-sm text-emerald-700">{message}</p>}
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      ) : <p className="text-sm text-muted">Создайте модуль в редакторе курса.</p>}
+      {message && <p role="status" className="text-sm text-success-ink">{message}</p>}
+      {error && <p role="alert" className="text-sm text-danger-ink">{error}</p>}
     </div>
   );
 }
@@ -425,7 +425,7 @@ function ArchiveBody({ text, solution = false, statement }) {
         dangerouslySetInnerHTML={{ __html: html }} />
     );
   }
-  return <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-ink/80">{text}</p>;
+  return <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-secondary">{text}</p>;
 }
 
 function prototypesFor(catalog, taskNumber) {
@@ -644,10 +644,10 @@ function PrototypeBook({ catalog, number, onNumberChanged, reload }) {
   });
 
   return (
-    <div className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-black/[0.06]" data-screen-label="EGE prototypes">
+    <div className="space-y-3 rounded-2xl bg-surface p-4 ring-1 ring-line" data-screen-label="EGE prototypes">
       <div>
         <h3 className="text-base font-extrabold tracking-tight">Прототипы по номерам ЕГЭ</h3>
-        <p className="mt-1 text-sm text-ink/55">
+        <p className="mt-1 text-sm text-muted">
           Здесь видно, на какие типы делится каждое задание. Можно переименовать, добавить
           или перетащить, как уроки в курсе. Старые подписи и шаблон не мешают.
         </p>
@@ -660,16 +660,16 @@ function PrototypeBook({ catalog, number, onNumberChanged, reload }) {
         </div>
         <button type="button" disabled={!!busy || rows.length === 0}
           onClick={() => { setClearAsk(true); setError(''); }}
-          className="h-10 px-4 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm font-semibold text-red-700 disabled:opacity-50"
+          className="h-10 px-4 rounded-xl bg-surface ring-1 ring-control text-sm font-semibold text-danger-ink disabled:opacity-50"
           title="Убрать все прототипы этого номера">
           {busy === 'clear' ? 'Очищаю…' : 'Очистить все прототипы'}
         </button>
       </div>
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {error && <p role="alert" className="text-sm text-danger-ink">{error}</p>}
       {rows.length === 0 ? (
-        <p className="text-sm text-ink/60">У этого номера пока нет прототипов. Добавьте первый.</p>
+        <p className="text-sm text-muted">У этого номера пока нет прототипов. Добавьте первый.</p>
       ) : (
-        <ol className="divide-y divide-black/[0.06] rounded-xl ring-1 ring-black/[0.06]">
+        <ol className="divide-y divide-line rounded-xl ring-1 ring-line">
           {rows.map((row, index) => {
             const marked = dragMark && dragMark.row === listKey;
             const over = marked && dragMark.index === index && dragMark.from !== index;
@@ -681,36 +681,36 @@ function PrototypeBook({ catalog, number, onNumberChanged, reload }) {
               className={`flex flex-wrap items-center gap-2 px-3 py-2.5 ${over ? 'order-row-over' : ''} ${dragging ? 'opacity-60' : ''}`}>
               <OrderGrip disabled={!!busy || rows.length < 2} label="Переместить прототип"
                 onPointerDown={() => beginDrag(index)} />
-              <span className="w-6 text-xs font-semibold text-ink/45">{index + 1}</span>
+              <span className="w-6 text-xs font-semibold text-muted">{index + 1}</span>
               {editing === row.code ? (
                 <form className="flex min-w-0 flex-1 flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); saveTitle(row.code); }}>
                   <input value={editTitle} onChange={(event) => setEditTitle(event.target.value)}
                     aria-label="Новое название прототипа"
-                    className="min-w-[12rem] flex-1 h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+                    className="min-w-[12rem] flex-1 h-10 px-3 rounded-xl ring-1 ring-control text-sm" />
                   <button type="submit" disabled={!!busy}
                     className="h-10 px-3 rounded-xl bg-violet-600 text-white text-sm font-semibold disabled:opacity-50">
                     Сохранить
                   </button>
                   <button type="button" onClick={() => setEditing('')}
-                    className="h-10 px-3 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm font-semibold">
+                    className="h-10 px-3 rounded-xl bg-surface ring-1 ring-control text-sm font-semibold">
                     Отмена
                   </button>
                 </form>
               ) : (
                 <>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-ink">{row.title}</p>
-                    <p className="text-xs text-ink/50">В архивах курсов: {row.card_count || 0}</p>
+                    <p className="text-sm font-semibold text-fg">{row.title}</p>
+                    <p className="text-xs text-muted">В архивах курсов: {row.card_count || 0}</p>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     <button type="button" disabled={!!busy}
                       onClick={() => { setEditing(row.code); setEditTitle(row.title); setError(''); }}
-                      className="h-9 px-2.5 rounded-lg bg-white ring-1 ring-black/[0.06] text-xs font-semibold text-violet-700">
+                      className="h-9 px-2.5 rounded-lg bg-surface ring-1 ring-control text-xs font-semibold text-link">
                       Переименовать
                     </button>
                     <button type="button" disabled={!!busy}
                       onClick={() => setRemoveAsk(row)}
-                      className="h-9 px-2.5 rounded-lg bg-white ring-1 ring-black/[0.06] text-xs font-semibold text-red-700 disabled:opacity-50"
+                      className="h-9 px-2.5 rounded-lg bg-surface ring-1 ring-control text-xs font-semibold text-danger-ink disabled:opacity-50"
                       title="Удалить прототип">
                       Удалить
                     </button>
@@ -726,9 +726,9 @@ function PrototypeBook({ catalog, number, onNumberChanged, reload }) {
         <input value={draft} onChange={(event) => setDraft(event.target.value)}
           placeholder="Например, Маска и кратность"
           aria-label="Название нового прототипа"
-          className="min-w-[12rem] flex-1 h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+          className="min-w-[12rem] flex-1 h-10 px-3 rounded-xl ring-1 ring-control text-sm" />
         <button type="submit" disabled={!!busy}
-          className="h-10 px-4 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm font-semibold text-violet-700 disabled:opacity-50">
+          className="h-10 px-4 rounded-xl bg-surface ring-1 ring-control text-sm font-semibold text-link disabled:opacity-50">
           {busy === 'add' ? 'Добавляю…' : 'Добавить прототип'}
         </button>
       </form>
@@ -769,8 +769,8 @@ function withPrototype(draft, catalog, taskNumber) {
 }
 
 function menuItemClass(danger) {
-  return `flex w-full items-center px-3 py-2 text-left text-sm font-semibold hover:bg-violet-50 ${
-    danger ? 'text-red-700 hover:bg-red-50' : 'text-ink'
+  return `flex w-full items-center px-3 py-2 text-left text-sm font-semibold hover:bg-info ${
+    danger ? 'text-danger-ink hover:bg-danger' : 'text-fg'
   }`;
 }
 
@@ -897,7 +897,7 @@ function ArchiveCard({
       onClose={closeMenu}
       role="menu"
       labelledBy={titleId}
-      className="min-w-[13.5rem] overflow-hidden rounded-xl bg-white py-1 shadow-glow ring-1 ring-black/[0.08]"
+      className="min-w-[13.5rem] overflow-hidden rounded-xl bg-surface py-1 shadow-glow ring-1 ring-line"
     >
       <button type="button" role="menuitem" className={menuItemClass()}
         onClick={start}>Редактировать</button>
@@ -927,7 +927,7 @@ function ArchiveCard({
     <button ref={actionsBtn} type="button" aria-expanded={actionsOpen} aria-haspopup="menu"
       aria-describedby={titleId}
       onClick={() => setActionsOpen((open) => !open)}
-      className="relative z-20 shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-ink/65 hover:bg-violet-50 hover:text-violet-700">
+      className="relative z-20 shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-secondary hover:bg-info hover:text-link">
       Действия
     </button>
   );
@@ -941,13 +941,13 @@ function ArchiveCard({
         <button type="button" onClick={onToggleDetails} aria-expanded={false}
           className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left">
           <span className="min-w-0">
-            <span className="text-xs font-semibold text-violet-800">{number}</span>
-            <span id={titleId} className="mt-0.5 block font-semibold text-ink break-words">{item.short_title}</span>
+            <span className="text-xs font-semibold text-link">{number}</span>
+            <span id={titleId} className="mt-0.5 block font-semibold text-fg break-words">{item.short_title}</span>
           </span>
-          <span className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-violet-700">Открыть</span>
+          <span className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-link">Открыть</span>
         </button>
         <button type="button" onClick={onExport} disabled={!!exportBusy}
-          className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-violet-700 hover:bg-violet-50 disabled:opacity-50">
+          className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-link hover:bg-info disabled:opacity-50">
           {exportBusy ? 'Готовлю…' : 'Выгрузить'}
         </button>
         {actionsButton}
@@ -960,41 +960,41 @@ function ArchiveCard({
     <article ref={article} className={`relative px-4 py-5 sm:px-7 sm:py-6 ${actionsOpen ? 'z-20' : 'z-0'}`}>
       <div className="relative z-20 mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h3 id={titleId} className="font-semibold text-ink break-words">{item.short_title}</h3>
-          {item.kege_number && <p className="mt-1 text-xs text-ink/55">КЭГЭ №{item.kege_number}</p>}
+          <h3 id={titleId} className="font-semibold text-fg break-words">{item.short_title}</h3>
+          {item.kege_number && <p className="mt-1 text-xs text-muted">КЭГЭ №{item.kege_number}</p>}
         </div>
         {onToggleDetails && (
           <button type="button" aria-expanded onClick={onToggleDetails}
-            className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-violet-700 hover:bg-violet-50">
+            className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-link hover:bg-info">
             Свернуть
           </button>
         )}
         <button type="button" onClick={onExport} disabled={!!exportBusy}
-          className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-violet-700 hover:bg-violet-50 disabled:opacity-50">
+          className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-link hover:bg-info disabled:opacity-50">
           {exportBusy ? 'Готовлю…' : 'Выгрузить'}
         </button>
         {actionsButton}
         {actionsMenu}
       </div>
       {linking && canLink && (
-        <div className="mb-4 rounded-xl bg-violet-50/70 p-3">
+        <div className="mb-4 rounded-xl bg-info p-3">
           <ArchiveModuleLink item={item} courseId={courseId} />
         </div>
       )}
       {editing && (
-        <div className="mt-4 space-y-3 border-t border-black/[0.06] pt-4">
+        <div className="mt-4 space-y-3 border-t border-line pt-4">
           <div className="grid sm:grid-cols-3 gap-3">
-            <label className="block text-xs text-ink/55">
+            <label className="block text-xs text-muted">
               Номер ЕГЭ
               <input value={draft.task_number}
                 onChange={(event) => setDraft(withPrototype(draft, catalog, event.target.value))}
-                className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+                className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-control text-sm" />
             </label>
-            <label className="block text-xs text-ink/55 sm:col-span-2">
+            <label className="block text-xs text-muted sm:col-span-2">
               Прототип
               <select value={draft.prototype_code}
                 onChange={(event) => setDraft({ ...draft, prototype_code: event.target.value })}
-                className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] bg-white text-sm">
+                className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-control bg-field text-sm">
                 <option value="" disabled>Выберите прототип</option>
               {prototypesFor(catalog, draft.task_number).map((row) => (
                   <option key={row.code} value={row.code}>{row.title}</option>
@@ -1002,13 +1002,13 @@ function ArchiveCard({
               </select>
             </label>
           </div>
-          <label className="block text-xs text-ink/55">
+          <label className="block text-xs text-muted">
             Короткое название
             <input value={draft.short_title}
               onChange={(event) => setDraft({ ...draft, short_title: event.target.value })}
-              className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+              className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-control text-sm" />
           </label>
-          <div className="block text-xs text-ink/55">
+          <div className="block text-xs text-muted">
             Текст задания
             {window.RichHtmlEditor ? (
               <div className="mt-1">
@@ -1020,7 +1020,7 @@ function ArchiveCard({
               <textarea value={draft.body}
                 onChange={(event) => setDraft({ ...draft, body: event.target.value })}
                 rows={6}
-                className="mt-1 w-full px-3 py-2 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+                className="mt-1 w-full px-3 py-2 rounded-xl ring-1 ring-control text-sm" />
             )}
           </div>
           <ArchiveDetailsFields draft={draft} setDraft={setDraft} />
@@ -1046,14 +1046,14 @@ function ArchiveCard({
                 explanation_blocks: (current.explanation_blocks || []).filter((block) => block.attachment_id !== id),
               }))} />
           )}
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-sm text-danger-ink">{error}</p>}
           <div className="flex gap-2">
             <button type="button" disabled={busy} onClick={save}
               className="h-10 px-4 rounded-xl btn-grad text-white text-sm font-semibold disabled:opacity-60">
               {busy ? 'Сохраняем…' : 'Сохранить'}
             </button>
             <button type="button" onClick={() => setEditing(false)}
-              className="h-10 px-4 rounded-xl text-sm font-semibold text-ink/60">
+              className="h-10 px-4 rounded-xl text-sm font-semibold text-muted">
               Отмена
             </button>
           </div>
@@ -1063,14 +1063,14 @@ function ArchiveCard({
         <>
           {item.body?.trim()
             ? <ArchiveBody text={item.body} />
-            : <p className="text-sm text-ink/60">Условие пока не добавлено.</p>}
+            : <p className="text-sm text-muted">Условие пока не добавлено.</p>}
           {attachments?.length > 0 && (
             <window.LessonAttachments items={attachments} statement={item.body} plain
               navigate={navigate} lessonTitle={item.short_title} />
           )}
           {(item.explanation_blocks || []).length > 0 && window.TheoryBlocksView && (
             <div className="mt-4" data-archive-explanation>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-ink/45">Объяснение</p>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted">Объяснение</p>
               <window.TheoryBlocksView navigate={navigate} lesson={{
                 title: item.short_title,
                 public_id: item.public_id,
@@ -1081,20 +1081,20 @@ function ArchiveCard({
             </div>
           )}
           {item.solution_text?.trim() ? (
-            <div className="mt-4 rounded-xl bg-emerald-50/70 p-3" data-archive-solution>
-              <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-emerald-800/70">Решение</p>
+            <div className="mt-4 rounded-xl bg-success p-3" data-archive-solution>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-success-ink">Решение</p>
               <ArchiveBody text={item.solution_text} solution statement={item.body} />
             </div>
           ) : (
-            <p className="mt-3 text-sm text-ink/45">Решение пока не написано.</p>
+            <p className="mt-3 text-sm text-muted">Решение пока не написано.</p>
           )}
         </>
       )}
-      {error && !editing && <p className="mt-2 text-sm text-red-600">{error}</p>}
+      {error && !editing && <p className="mt-2 text-sm text-danger-ink">{error}</p>}
       {attachmentError && (
-        <p role="status" className="mt-2 text-sm text-ink/65">
+        <p role="status" className="mt-2 text-sm text-secondary">
           {attachmentError}{' '}
-          <button type="button" className="text-violet-700 underline" onClick={() => setAttachmentError('')}>Повторить</button>
+          <button type="button" className="text-link underline" onClick={() => setAttachmentError('')}>Повторить</button>
         </p>
       )}
     </article>
@@ -1110,10 +1110,10 @@ function ArchiveImagePreview({ file, onRemove }) {
   }, [file]);
   return (
     <li className="flex items-center gap-3 rounded-xl bg-paper p-2 text-sm">
-      {url && <img src={url} alt="" className="h-12 w-16 shrink-0 rounded-lg bg-white object-contain" />}
+      {url && <img src={url} alt="" className="h-12 w-16 shrink-0 rounded-lg bg-surface object-contain" />}
       <span className="min-w-0 flex-1 truncate" title={file.name}>{file.name}</span>
       <button type="button" onClick={onRemove} aria-label={`Убрать ${file.name}`}
-        className="rounded-lg px-2 py-2 text-xs font-semibold text-red-700 hover:bg-red-50">Убрать</button>
+        className="rounded-lg px-2 py-2 text-xs font-semibold text-danger-ink hover:bg-danger">Убрать</button>
     </li>
   );
 }
@@ -1193,7 +1193,7 @@ function NewArchiveCard({ courseId, number, prototype, catalog, onCreated, onCan
   };
 
   return (
-    <form className="rounded-2xl bg-white ring-1 ring-black/[0.06] p-4 sm:p-5 space-y-4"
+    <form className="rounded-2xl bg-surface ring-1 ring-line p-4 sm:p-5 space-y-4"
       onSubmit={save} onPaste={(event) => {
         const images = Array.from(event.clipboardData.files).filter((file) => file.type.startsWith('image/'));
         if (images.length && !busy) {
@@ -1204,17 +1204,17 @@ function NewArchiveCard({ courseId, number, prototype, catalog, onCreated, onCan
       <h3 className="font-bold">Новое задание</h3>
       <fieldset disabled={busy} className="min-w-0 space-y-4">
         <div className="grid sm:grid-cols-3 gap-3">
-          <label className="block text-xs text-ink/55">
+          <label className="block text-xs text-muted">
             Номер ЕГЭ
             <input type="number" min={1} max={27} required value={draft.task_number}
               onChange={(event) => setDraft(withPrototype(draft, catalog, event.target.value))}
-              className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+              className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-control text-sm" />
           </label>
-          <label className="block text-xs text-ink/55 sm:col-span-2">
+          <label className="block text-xs text-muted sm:col-span-2">
             Прототип
             <select required value={draft.prototype_code}
               onChange={(event) => setDraft({ ...draft, prototype_code: event.target.value })}
-              className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] bg-white text-sm">
+              className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-control bg-field text-sm">
               <option value="" disabled>Выберите прототип</option>
               {prototypesFor(catalog, draft.task_number).map((row) => (
                 <option key={row.code} value={row.code}>{row.title}</option>
@@ -1222,13 +1222,13 @@ function NewArchiveCard({ courseId, number, prototype, catalog, onCreated, onCan
             </select>
           </label>
         </div>
-        <label className="block text-xs text-ink/55">
+        <label className="block text-xs text-muted">
           Короткое название
           <input required maxLength={200} value={draft.short_title}
             onChange={(event) => setDraft({ ...draft, short_title: event.target.value })}
-            className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+            className="mt-1 w-full h-10 px-3 rounded-xl ring-1 ring-control text-sm" />
         </label>
-        <div className="block text-xs text-ink/55">
+        <div className="block text-xs text-muted">
           Текст задания
           {window.RichHtmlEditor ? (
             <div className="mt-1">
@@ -1239,12 +1239,12 @@ function NewArchiveCard({ courseId, number, prototype, catalog, onCreated, onCan
           ) : (
             <textarea value={draft.body} rows={4}
               onChange={(event) => setDraft({ ...draft, body: event.target.value })}
-              className="mt-1 w-full px-3 py-2 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+              className="mt-1 w-full px-3 py-2 rounded-xl ring-1 ring-control text-sm" />
           )}
         </div>
-        <div className="block text-xs text-ink/55">
+        <div className="block text-xs text-muted">
           Подробное объяснение
-          <p className="mt-0.5 text-[11px] text-ink/40">Текст, как на странице урока. Схемы и фото внутри объяснения добавляются после сохранения, кнопкой «Редактировать».</p>
+          <p className="mt-0.5 text-[11px] text-muted">Текст, как на странице урока. Схемы и фото внутри объяснения добавляются после сохранения, кнопкой «Редактировать».</p>
           {window.RichHtmlEditor ? (
             <div className="mt-1">
               <window.RichHtmlEditor html={explanationHtml} onChange={setExplanationHtml}
@@ -1253,16 +1253,16 @@ function NewArchiveCard({ courseId, number, prototype, catalog, onCreated, onCan
           ) : (
             <textarea value={explanationHtml} rows={5}
               onChange={(event) => setExplanationHtml(event.target.value)}
-              className="mt-1 w-full px-3 py-2 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+              className="mt-1 w-full px-3 py-2 rounded-xl ring-1 ring-control text-sm" />
           )}
         </div>
         <div className="space-y-2" onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
           event.preventDefault();
           queueFiles(Array.from(event.dataTransfer.files));
         }}>
-          <label className="flex flex-col items-center gap-1 rounded-xl border border-dashed border-violet-300 bg-violet-50 px-3 py-4 text-center cursor-pointer focus-within:ring-2 focus-within:ring-violet-500">
-            <span className="text-sm font-semibold text-violet-800">Добавить фото</span>
-            <span className="text-xs text-ink/65">Выбрать файлы, перетащить или вставить через Ctrl+V</span>
+          <label className="flex flex-col items-center gap-1 rounded-xl border border-dashed border-control bg-info px-3 py-4 text-center cursor-pointer focus-within:ring-2 focus-within:ring-violet-500">
+            <span className="text-sm font-semibold text-link">Добавить фото</span>
+            <span className="text-xs text-secondary">Выбрать файлы, перетащить или вставить через Ctrl+V</span>
             <input type="file" multiple accept={ARCHIVE_IMAGE_ACCEPT} className="sr-only" aria-label="Добавить фото"
               onChange={(event) => {
                 queueFiles(Array.from(event.target.files));
@@ -1276,14 +1276,14 @@ function NewArchiveCard({ courseId, number, prototype, catalog, onCreated, onCan
         </div>
         <ArchiveDetailsFields draft={draft} setDraft={setDraft} />
       </fieldset>
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {error && <p role="alert" className="text-sm text-danger-ink">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="submit" disabled={busy}
           className="h-10 px-4 rounded-xl btn-grad text-white text-sm font-semibold disabled:opacity-60">
           {busy ? 'Сохраняем…' : savedCard ? 'Повторить сохранение' : 'Сохранить задание'}
         </button>
         <button type="button" onClick={() => savedCard ? onCreated(savedCard) : onCancel()} disabled={busy}
-          className="h-10 px-4 rounded-xl text-sm font-semibold text-ink/60">
+          className="h-10 px-4 rounded-xl text-sm font-semibold text-muted">
           {savedCard ? 'Открыть сохранённое задание' : 'Отмена'}
         </button>
       </div>
@@ -1392,22 +1392,22 @@ ${catalog}
   };
 
   return (
-    <div className="rounded-2xl bg-white p-4 ring-1 ring-black/[0.06] space-y-3">
+    <div className="rounded-2xl bg-surface p-4 ring-1 ring-line space-y-3">
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-bold">Импорт пачки</h3>
           <button type="button" disabled={!!busy} onClick={downloadInstructions}
-            className="h-10 px-4 rounded-xl bg-white ring-1 ring-black/[0.08] text-sm font-semibold text-violet-700 disabled:opacity-50">
+            className="h-10 px-4 rounded-xl bg-surface ring-1 ring-control text-sm font-semibold text-link disabled:opacity-50">
             {busy === 'instructions' ? 'Готовлю…' : 'Скачать ТЗ для генерации'}
           </button>
         </div>
-        <p className="mt-1 text-xs text-ink/55">Актуальные прототипы и формат ZIP для нейросети.</p>
-        <p className="mt-1 text-sm text-ink/60">
+        <p className="mt-1 text-xs text-muted">Актуальные прототипы и формат ZIP для нейросети.</p>
+        <p className="mt-1 text-sm text-muted">
           Задания попадут в архив этого курса и сами в уроки не встанут. Потом каждое можно перенести в модуль.
           Повторный импорт обновляет те же карточки, копии не плодит.
         </p>
       </div>
-      <div className="text-xs text-ink/55 space-y-1">
+      <div className="text-xs text-muted space-y-1">
         <p>Подойдёт ZIP, которым уже пользуетесь для курса: внутри questions.json и, если есть, картинки в images/.</p>
         <p>Или свой файл tasks.json: название, номер, прототип, текст, ответ, решение и объяснение.</p>
         <p>Файл из кнопки «Выгрузить» загружается сюда же: текст, решение, объяснение и фото.</p>
@@ -1421,15 +1421,15 @@ ${catalog}
           pickFile(event.dataTransfer.files?.[0] || null);
         }}
         onClick={() => inputRef.current?.click()}
-        className={`rounded-xl border border-dashed px-3 py-4 text-center cursor-pointer ${dragOver ? 'border-violet-400 bg-violet-50' : 'border-violet-200 bg-violet-50/40'}`}>
+        className={`rounded-xl border border-dashed px-3 py-4 text-center cursor-pointer ${dragOver ? 'border-control bg-info' : 'border-line bg-info'}`}>
         <input ref={inputRef} type="file" accept=".zip,.json,application/zip,application/json" className="sr-only"
           aria-label="Файл с заданиями"
           onChange={(event) => pickFile(event.target.files?.[0] || null)} />
-        <p className="text-sm font-semibold text-violet-800">{file ? file.name : 'Перетащите ZIP или JSON сюда'}</p>
+        <p className="text-sm font-semibold text-link">{file ? file.name : 'Перетащите ZIP или JSON сюда'}</p>
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={!file || !!busy} onClick={() => upload(true)}
-          className="h-10 px-4 rounded-xl text-sm font-semibold bg-white ring-1 ring-black/[0.08] disabled:opacity-40">
+          className="h-10 px-4 rounded-xl text-sm font-semibold bg-surface ring-1 ring-control disabled:opacity-40">
           {busy === 'preview' ? 'Проверяю…' : 'Проверить'}
         </button>
         <button type="button" disabled={!file || !!busy} onClick={() => upload(false)}
@@ -1437,12 +1437,12 @@ ${catalog}
           {busy === 'import' ? 'Добавляю…' : 'Добавить в архив'}
         </button>
       </div>
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {error && <p role="alert" className="text-sm text-danger-ink">{error}</p>}
       {preview && (
         <div className="text-sm space-y-2">
-          <p role="status" className="text-emerald-800">{preview.message}</p>
+          <p role="status" className="text-success-ink">{preview.message}</p>
           {preview.groups?.length > 0 && (
-            <ul aria-label="Количество заданий по прототипам" className="text-xs text-ink/70 space-y-1">
+            <ul aria-label="Количество заданий по прототипам" className="text-xs text-secondary space-y-1">
               {preview.groups.map((group) => (
                 <li key={group.prototype_code}>
                   {group.prototype_code} · {group.prototype_name} — {group.count}
@@ -1451,7 +1451,7 @@ ${catalog}
             </ul>
           )}
           {preview.tasks?.length > 0 && (
-            <ul className="max-h-36 overflow-auto text-xs text-ink/70 space-y-1">
+            <ul className="max-h-36 overflow-auto text-xs text-secondary space-y-1">
               {preview.tasks.map((task) => (
                 <li key={`${task.task_number}-${task.prototype_name}-${task.short_title}`}>
                   {task.task_number}. {task.prototype_name} ({task.prototype_code}) — {task.short_title}
@@ -1589,8 +1589,8 @@ function TaskArchiveShelf({ courseId, onAssign, navigate }) {
     loadCatalog();
   };
 
-  if (loading) return <p className="text-sm text-ink/50">Загрузка заданий…</p>;
-  if (error) return <p className="text-sm text-red-600">{error}</p>;
+  if (loading) return <p className="text-sm text-muted">Загрузка заданий…</p>;
+  if (error) return <p className="text-sm text-danger-ink">{error}</p>;
 
   const number = selection.number;
   const prototypes = prototypesFor(catalog, number);
@@ -1637,7 +1637,7 @@ function TaskArchiveShelf({ courseId, onAssign, navigate }) {
   };
 
   const renderCard = (item, index) => (
-    <li key={item.public_id} className={`relative ${index ? 'border-t border-black/[0.06]' : ''}`}>
+    <li key={item.public_id} className={`relative ${index ? 'border-t border-line' : ''}`}>
       <ArchiveCard item={item} courseId={courseId} catalog={catalog} navigate={navigate}
         detailsOpen={!hideDetails || openIds.has(item.public_id)}
         onToggleDetails={hideDetails ? () => toggleOne(item.public_id) : null}
@@ -1653,18 +1653,18 @@ function TaskArchiveShelf({ courseId, onAssign, navigate }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-extrabold tracking-tight">Архив заданий</h2>
-          <p className="mt-1 text-sm text-ink/55">Сначала задания живут здесь. Потом их можно перенести в модуль курса.</p>
+          <p className="mt-1 text-sm text-muted">Сначала задания живут здесь. Потом их можно перенести в модуль курса.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {items.length > 0 && (
             <button type="button" aria-pressed={hideDetails} onClick={toggleHide}
-              className="h-10 px-4 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm font-semibold text-ink">
+              className="h-10 px-4 rounded-xl bg-surface ring-1 ring-control text-sm font-semibold text-fg">
               {hideDetails ? 'Показать подробности' : 'Скрыть подробности'}
             </button>
           )}
           {items.length > 0 && (
             <button type="button" onClick={() => exportZip('')} disabled={!!exporting}
-              className="h-10 px-4 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm font-semibold text-ink disabled:opacity-50">
+              className="h-10 px-4 rounded-xl bg-surface ring-1 ring-control text-sm font-semibold text-fg disabled:opacity-50">
               {exporting === 'all' ? 'Готовлю…' : 'Выгрузить всё'}
             </button>
           )}
@@ -1676,20 +1676,20 @@ function TaskArchiveShelf({ courseId, onAssign, navigate }) {
                 body: `С полки пропадёт ${items.length} заданий. Уроки в курсе останутся. Вернуть нельзя.`,
                 confirmLabel: 'Удалить всё',
               })}
-              className="h-10 px-4 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm font-semibold text-red-700 disabled:opacity-50">
+              className="h-10 px-4 rounded-xl bg-surface ring-1 ring-control text-sm font-semibold text-danger-ink disabled:opacity-50">
               {clearing === 'all' ? 'Удаляю…' : 'Удалить весь архив'}
             </button>
           )}
           <button type="button" onClick={() => setAdding(true)} disabled={adding}
-            className="h-10 px-4 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm font-semibold text-violet-700 disabled:opacity-50">
+            className="h-10 px-4 rounded-xl bg-surface ring-1 ring-control text-sm font-semibold text-link disabled:opacity-50">
             Добавить задание
           </button>
         </div>
       </div>
-      {exportError && <p role="alert" className="text-sm text-red-600">{exportError}</p>}
-      {clearError && <p role="alert" className="text-sm text-red-600">{clearError}</p>}
+      {exportError && <p role="alert" className="text-sm text-danger-ink">{exportError}</p>}
+      {clearError && <p role="alert" className="text-sm text-danger-ink">{clearError}</p>}
       {catalogError && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger-ink">
           {catalogError} <button type="button" onClick={loadCatalog} className="underline">Повторить</button>
         </p>
       )}
@@ -1709,7 +1709,7 @@ function TaskArchiveShelf({ courseId, onAssign, navigate }) {
             editUrl: `/api/mentoring/courses/${encodeURIComponent(courseId)}/task-archive/${encodeURIComponent(saved.public_id)}/`,
           }]);
         }} />}
-      <div className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-black/[0.06]">
+      <div className="space-y-3 rounded-2xl bg-surface p-4 ring-1 ring-line">
         <div className="grid gap-3 sm:grid-cols-2">
           <ArchivePicker label="Номер ЕГЭ" value={number} empty="Нет заданий"
             options={EGE_NUMBERS.map((value) => ({ value, label: `Задание ${value}` }))}
@@ -1726,27 +1726,27 @@ function TaskArchiveShelf({ courseId, onAssign, navigate }) {
               body: `Пропадёт ${shelf.length} заданий «${selected.title}». Уроки в курсе останутся. Вернуть нельзя.`,
               confirmLabel: 'Удалить',
             })}
-            className="h-10 px-4 rounded-xl bg-white ring-1 ring-black/[0.06] text-sm font-semibold text-red-700 disabled:opacity-50">
+            className="h-10 px-4 rounded-xl bg-surface ring-1 ring-control text-sm font-semibold text-danger-ink disabled:opacity-50">
             {clearing && clearing !== 'all' ? 'Удаляю…' : 'Очистить этот прототип'}
           </button>
         )}
         <details onToggle={(event) => { if (!event.currentTarget.open) setQuery(''); }}>
-          <summary className="w-fit cursor-pointer text-sm font-medium text-violet-700">Поиск заданий</summary>
+          <summary className="w-fit cursor-pointer text-sm font-medium text-link">Поиск заданий</summary>
           <input type="search" aria-label="Поиск заданий" value={query}
             onChange={(event) => searchCards(event.target.value)}
             placeholder="Название, прототип или номер из КЭГЭ"
-            className="mt-2 w-full h-10 px-3 rounded-xl ring-1 ring-black/[0.08] text-sm" />
+            className="mt-2 w-full h-10 px-3 rounded-xl ring-1 ring-control text-sm" />
         </details>
       </div>
       {visible.length > 0 ? (
-        <ol aria-label="Задания выбранного прототипа" className="rounded-2xl bg-white ring-1 ring-black/[0.06]">
+        <ol aria-label="Задания выбранного прототипа" className="rounded-2xl bg-surface ring-1 ring-line">
           {visible.map(renderCard)}
         </ol>
-      ) : <p className="text-sm text-ink/60">{query.trim() ? 'Задания не найдены.' : 'В этом прототипе пока нет заданий.'}</p>}
+      ) : <p className="text-sm text-muted">{query.trim() ? 'Задания не найдены.' : 'В этом прототипе пока нет заданий.'}</p>}
       {legacy.length > 0 && (
         <div>
           <h3 className="mb-2 text-sm font-semibold">Карточки без прототипа из справочника</h3>
-          <ol className="rounded-2xl bg-white ring-1 ring-black/[0.06]">{legacy.map(renderCard)}</ol>
+          <ol className="rounded-2xl bg-surface ring-1 ring-line">{legacy.map(renderCard)}</ol>
         </div>
       )}
       {window.ConfirmDialog && (
@@ -1804,22 +1804,22 @@ function GenerateTaskCard({ item, selected, onSelect }) {
     ? window.isLessonImageAttachment(row)
     : /\.(png|jpe?g|gif|webp|svg)$/i.test(row.name || row.url || ''));
   return (
-    <article className={`rounded-2xl bg-white p-4 ring-1 transition ${
-      selected ? 'ring-violet-400 shadow-soft' : 'ring-black/[0.06]'
+    <article className={`rounded-2xl bg-surface p-4 ring-1 transition ${
+      selected ? 'ring-control shadow-soft' : 'ring-line'
     }`}>
       <label className="flex cursor-pointer items-start gap-3">
         <input type="radio" name="archive-card" className="mt-1.5"
           checked={selected} onChange={() => onSelect(item.public_id)} />
         <span className="min-w-0 flex-1">
-          <span className="text-xs font-semibold text-violet-800">{number}</span>
-          <span className="mt-0.5 block text-sm font-semibold text-ink">{prototype}</span>
-          <span className="mt-0.5 block text-sm text-ink/80">{item.short_title}</span>
+          <span className="text-xs font-semibold text-link">{number}</span>
+          <span className="mt-0.5 block text-sm font-semibold text-fg">{prototype}</span>
+          <span className="mt-0.5 block text-sm text-secondary">{item.short_title}</span>
         </span>
       </label>
       <div className="mt-3 max-h-48 overflow-auto pr-1">
         {item.body?.trim()
           ? <ArchiveBody text={item.body} />
-          : <p className="text-sm text-ink/55">В условии пока нет текста. Откройте карточку в архиве.</p>}
+          : <p className="text-sm text-muted">В условии пока нет текста. Откройте карточку в архиве.</p>}
       </div>
       {images.length > 0 && window.LessonAttachments && (
         <window.LessonAttachments items={images} statement={item.body} plain />
@@ -1961,12 +1961,12 @@ function TaskGeneratePanel({ courseId, initialItemId }) {
     <div className="space-y-5" data-screen-label="Generate task">
       <div>
         <h2 className="text-xl font-extrabold tracking-tight">Сгенерировать задание</h2>
-        <p className="text-sm text-ink/55 mt-1">
+        <p className="text-sm text-muted mt-1">
           Сначала посмотрите текст, номер и прототип. Потом отметьте учеников.
         </p>
       </div>
-      {error && <p className="text-sm text-red-600">{error}</p>}
-      {hint && <p role="status" className="text-sm text-emerald-700">{hint}</p>}
+      {error && <p className="text-sm text-danger-ink">{error}</p>}
+      {hint && <p role="status" className="text-sm text-success-ink">{hint}</p>}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Номер ЕГЭ">
         {EGE_GROUPS.map((group) => {
           const amount = groupCounts[group.value] || 0;
@@ -1975,10 +1975,10 @@ function TaskGeneratePanel({ courseId, initialItemId }) {
             <button key={group.value} type="button" aria-pressed={on}
               onClick={() => { setEgeGroup(group.value); setPrototype(''); setPage(1); setItemId(''); }}
               className={`h-10 px-3 rounded-xl text-sm font-semibold ${
-                on ? 'grad-bg text-white shadow-soft' : 'bg-white ring-1 ring-black/[0.06] text-ink'
+                on ? 'btn-grad text-white shadow-soft' : 'bg-surface ring-1 ring-control text-fg'
               }`}>
               {group.label}
-              <span className={`ml-1.5 text-xs ${on ? 'text-white/80' : 'text-ink/45'}`}>{amount}</span>
+              <span className={`ml-1.5 text-xs ${on ? 'text-white/80' : 'text-muted'}`}>{amount}</span>
             </button>
           );
         })}
@@ -1994,7 +1994,7 @@ function TaskGeneratePanel({ courseId, initialItemId }) {
           onChange={(next) => { setPageSize(Number(next)); setPage(1); }} />
       </div>
       {loading ? (
-        <p className="text-sm text-ink/50">Загрузка заданий…</p>
+        <p className="text-sm text-muted">Загрузка заданий…</p>
       ) : items.length ? (
         <div className="space-y-3">
           {items.map((item) => (
@@ -2003,51 +2003,51 @@ function TaskGeneratePanel({ courseId, initialItemId }) {
           ))}
         </div>
       ) : (
-        <p className="text-sm text-ink/60">В этой группе пока нет заданий.</p>
+        <p className="text-sm text-muted">В этой группе пока нет заданий.</p>
       )}
       {pages > 1 && (
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <button type="button" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}
-            className="h-10 px-3 rounded-xl bg-white ring-1 ring-black/[0.06] font-semibold disabled:opacity-40">
+            className="h-10 px-3 rounded-xl bg-surface ring-1 ring-control font-semibold disabled:opacity-40">
             Назад
           </button>
-          <span className="text-ink/70">Страница {page} из {pages}</span>
+          <span className="text-secondary">Страница {page} из {pages}</span>
           <button type="button" disabled={page >= pages} onClick={() => setPage((value) => value + 1)}
-            className="h-10 px-3 rounded-xl bg-white ring-1 ring-black/[0.06] font-semibold disabled:opacity-40">
+            className="h-10 px-3 rounded-xl bg-surface ring-1 ring-control font-semibold disabled:opacity-40">
             Вперёд
           </button>
-          <span className="text-ink/45">Всего {count}</span>
+          <span className="text-muted">Всего {count}</span>
         </div>
       )}
       {chosen && (
-        <p className="text-sm text-ink/60">
+        <p className="text-sm text-muted">
           Выбрано: №{chosen.task_number}, {chosen.prototype_title || chosen.prototype_name}. {chosen.short_title}
         </p>
       )}
-      <div className="rounded-2xl bg-white ring-1 ring-black/[0.06] p-4">
-        <div className="text-xs font-semibold uppercase tracking-widest text-ink/40">Кому задать</div>
-        <p className="mt-1 text-xs text-ink/45">Можно отметить несколько учеников. Весь курс разом не задаём.</p>
+      <div className="rounded-2xl bg-surface ring-1 ring-line p-4">
+        <div className="text-xs font-semibold uppercase tracking-widest text-muted">Кому задать</div>
+        <p className="mt-1 text-xs text-muted">Можно отметить несколько учеников. Весь курс разом не задаём.</p>
         <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {students.map((row) => {
             const on = picked.has(row.user_public_id);
             return (
               <li key={row.user_public_id}>
                 <label className={`flex min-h-[3.25rem] cursor-pointer items-center gap-3 rounded-xl px-3 py-2 ring-1 ${
-                  on ? 'bg-violet-50 ring-violet-300' : 'bg-paper ring-black/[0.06]'
+                  on ? 'bg-info ring-control' : 'bg-paper ring-line'
                 }`}>
                   <input type="checkbox" checked={on} onChange={() => toggle(row.user_public_id)} />
                   <span className="min-w-0">
-                    <span className="block text-sm font-semibold text-ink">{personLabel(row)}</span>
-                    {row.email && <span className="block truncate text-xs text-ink/45">{row.email}</span>}
+                    <span className="block text-sm font-semibold text-fg">{personLabel(row)}</span>
+                    {row.email && <span className="block truncate text-xs text-muted">{row.email}</span>}
                   </span>
                 </label>
               </li>
             );
           })}
-          {students.length === 0 && <li className="text-sm text-ink/50">На курсе пока нет учеников.</li>}
+          {students.length === 0 && <li className="text-sm text-muted">На курсе пока нет учеников.</li>}
         </ul>
         {wholeCourse && (
-          <p className="mt-2 text-sm text-amber-800">Снимите хотя бы одну галочку: весь курс разом не задаём.</p>
+          <p className="mt-2 text-sm text-warning-ink">Снимите хотя бы одну галочку: весь курс разом не задаём.</p>
         )}
       </div>
       <button type="button" disabled={!canAssign} onClick={assign}

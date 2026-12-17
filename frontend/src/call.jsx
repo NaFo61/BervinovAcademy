@@ -174,7 +174,7 @@ function CallAvatar({ url, large = false }) {
         src={url}
         alt=""
         onError={() => setBroken(true)}
-        className={`${size} shrink-0 rounded-full object-cover bg-slate-100 ring-1 ring-black/10`}
+        className={`${size} shrink-0 rounded-full object-cover bg-hover ring-1 ring-line`}
       />
     );
   }
@@ -182,7 +182,7 @@ function CallAvatar({ url, large = false }) {
   return (
     <span
       aria-hidden="true"
-      className={`${size} shrink-0 rounded-full bg-slate-200 text-slate-500 ring-1 ring-black/10 flex items-center justify-center`}
+      className={`${size} shrink-0 rounded-full bg-hover text-muted ring-1 ring-line flex items-center justify-center`}
     >
       <svg viewBox="0 0 24 24" className={icon} fill="currentColor">
         <circle cx="12" cy="9" r="3.2" />
@@ -1054,7 +1054,7 @@ function CallPage({ navigate, hashParams }) {
 
   if (phase === 'loading' || phase === 'ending') {
     return (
-      <div className="min-h-[70vh] flex flex-col items-center justify-center gap-3 text-ink/60">
+      <div className="min-h-[70vh] flex flex-col items-center justify-center gap-3 text-muted">
         <span className="w-10 h-10 rounded-full border-2 border-violet-500 border-t-transparent animate-spin"/>
         <div className="text-sm">{phase === 'ending' ? 'Завершаем…' : 'Подключаемся…'}</div>
       </div>
@@ -1093,17 +1093,17 @@ function CallPage({ navigate, hashParams }) {
           />
         )}
         <div className="text-2xl font-bold">{heading}</div>
-        <p className="text-sm text-ink/60 mt-2">
+        <p className="text-sm text-muted mt-2">
           {kind === 'host_end' ? 'Ведущий завершил встречу для всех.' : kind === 'self' ? 'Остальные могут продолжать, если ведущий не завершил звонок.' : 'Встреча закрыта.'}
         </p>
-        <div className="mt-6 rounded-2xl bg-white ring-1 ring-black/[0.06] p-5 text-left space-y-3">
+        <div className="mt-6 rounded-2xl bg-surface ring-1 ring-line p-5 text-left space-y-3">
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-widest text-ink/40">Длительность</div>
+            <div className="text-[11px] font-semibold uppercase tracking-widest text-muted">Длительность</div>
             <div className="mt-1 text-lg font-bold">{window.formatCallDuration?.(durationSec) || `${durationSec} с`}</div>
           </div>
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-widest text-ink/40">Кто был</div>
-            <ul className="mt-1 text-sm text-ink/80 space-y-1">
+            <div className="text-[11px] font-semibold uppercase tracking-widest text-muted">Кто был</div>
+            <ul className="mt-1 text-sm text-secondary space-y-1">
               {conference?.mentor ? <li>Ведущий: {participantName(conference.mentor)}</li> : null}
               {conference?.guest ? <li>Участник: {participantName(conference.guest)}</li> : null}
             </ul>
@@ -1111,30 +1111,30 @@ function CallPage({ navigate, hashParams }) {
         </div>
         {endedSummary?.status === 'ready' && endedSummary?.summary_md && (
           <div className="mt-6 text-left">
-            <div className="text-xs font-semibold uppercase tracking-widest text-ink/45 mb-2">
+            <div className="text-xs font-semibold uppercase tracking-widest text-muted mb-2">
               Конспект урока
             </div>
-            <div className="rounded-2xl bg-white ring-1 ring-black/[0.06] p-4 text-sm text-ink/80 whitespace-pre-wrap max-h-48 overflow-auto">
+            <div className="rounded-2xl bg-surface ring-1 ring-line p-4 text-sm text-secondary whitespace-pre-wrap max-h-48 overflow-auto">
               {endedSummary.summary_md}
             </div>
             <button type="button" onClick={() => setShowEndedSummary(true)}
-              className="mt-3 h-11 px-4 rounded-xl bg-white ring-1 ring-black/[0.08] text-sm font-semibold">
+              className="mt-3 h-11 px-4 rounded-xl bg-surface ring-1 ring-control text-sm font-semibold">
               Открыть конспект
             </button>
           </div>
         )}
         {endedWhiteboard?.image_url && (
           <div className="mt-6 text-left">
-            <div className="text-xs font-semibold uppercase tracking-widest text-ink/45 mb-2">
+            <div className="text-xs font-semibold uppercase tracking-widest text-muted mb-2">
               Снимок доски
             </div>
             <button type="button" onClick={() => setShowEndedPreview(true)}
-              className="block w-full rounded-2xl overflow-hidden ring-1 ring-black/[0.08] bg-white hover:ring-violet-300 transition-shadow">
+              className="block w-full rounded-2xl overflow-hidden ring-1 ring-control bg-surface hover:ring-control transition-shadow">
               <img src={endedWhiteboard.image_url} alt="Снимок доски"
-                className="w-full h-auto max-h-56 object-contain bg-slate-50"/>
+                className="w-full h-auto max-h-56 object-contain bg-paper"/>
             </button>
             <button type="button" onClick={() => setShowEndedPreview(true)}
-              className="mt-3 h-11 px-4 rounded-xl bg-white ring-1 ring-black/[0.08] text-sm font-semibold">
+              className="mt-3 h-11 px-4 rounded-xl bg-surface ring-1 ring-control text-sm font-semibold">
               Открыть снимок
             </button>
           </div>
@@ -1145,7 +1145,7 @@ function CallPage({ navigate, hashParams }) {
             {returnLabel}
           </button>
           <button type="button" onClick={() => navigate(Routes.CONFERENCES)}
-            className="h-11 px-6 rounded-xl bg-white ring-1 ring-black/[0.08] text-sm font-semibold">
+            className="h-11 px-6 rounded-xl bg-surface ring-1 ring-control text-sm font-semibold">
             История созвонов
           </button>
         </div>
@@ -1157,7 +1157,7 @@ function CallPage({ navigate, hashParams }) {
     return (
       <div className="max-w-lg mx-auto px-5 py-20 text-center">
         <div className="text-2xl font-bold">Не удалось подключиться</div>
-        <p className="text-sm text-ink/60 mt-2">{error}</p>
+        <p className="text-sm text-muted mt-2">{error}</p>
         <button type="button" onClick={() => navigate(Routes.CONFERENCES)}
           className="mt-6 h-11 px-6 rounded-xl btn-grad text-white text-sm font-semibold">
           К истории
@@ -1199,7 +1199,7 @@ function CallPage({ navigate, hashParams }) {
 
   return (
     <div ref={callRootRef} data-screen-label="Call"
-      className={`${isPseudoFullscreen ? 'fixed inset-0 z-[60]' : 'relative h-full max-h-full min-h-0'} overflow-hidden bg-[#F6F8FC] text-ink flex flex-col`}>
+      className={`${isPseudoFullscreen ? 'fixed inset-0 z-[60]' : 'relative h-full max-h-full min-h-0'} overflow-hidden bg-paper text-fg flex flex-col`}>
       {window.ConfirmDialog && (
         <window.ConfirmDialog
           open={confirmMode === 'leave'}
@@ -1238,12 +1238,12 @@ function CallPage({ navigate, hashParams }) {
         />
       )}
       {chatThread && ChatThreadView && phase === 'in_call' && (
-        <aside className={`absolute inset-y-0 right-0 z-30 w-full sm:w-[min(100%,380px)] min-h-0 flex-col border-l border-black/[0.08] bg-white shadow-soft ${
+        <aside className={`absolute inset-y-0 right-0 z-30 w-full sm:w-[min(100%,380px)] min-h-0 flex-col border-l border-line bg-raised shadow-soft ${
           chatOpen ? 'flex' : 'hidden'
         }`}>
-          <div className="flex shrink-0 items-center justify-between border-b border-black/[0.06] px-4 py-2">
-            <div className="text-sm font-semibold text-ink">Чат урока</div>
-            <button type="button" onClick={() => setChatOpen(false)} className="h-8 rounded-lg px-3 text-xs font-semibold text-ink/70 hover:bg-black/[0.04]">
+          <div className="flex shrink-0 items-center justify-between border-b border-line px-4 py-2">
+            <div className="text-sm font-semibold text-fg">Чат урока</div>
+            <button type="button" onClick={() => setChatOpen(false)} className="h-8 rounded-lg px-3 text-xs font-semibold text-secondary hover:bg-hover">
               Закрыть
             </button>
           </div>
@@ -1267,22 +1267,22 @@ function CallPage({ navigate, hashParams }) {
         </aside>
       )}
       {!chatOpen && phase === 'in_call' && !chatThread && chatLoadError && (
-        <aside className="absolute inset-y-0 right-0 z-30 flex w-full items-center justify-center border-l border-black/[0.08] bg-white p-4 text-sm text-rose-700 sm:w-[min(100%,380px)]">
+        <aside className="absolute inset-y-0 right-0 z-30 flex w-full items-center justify-center border-l border-line bg-raised p-4 text-sm text-danger-ink sm:w-[min(100%,380px)]">
           {chatLoadError}
         </aside>
       )}
       {!isCleanMode && (
-        <div className="px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.08] bg-white">
+        <div className="px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface">
           <div className="min-w-0">
             <div className="font-semibold truncate">{title}</div>
-            <div className="text-xs text-ink/50">
+            <div className="text-xs text-muted">
               {STATUS_LABELS[conference?.status] || 'Созвон'}
               {screenTile ? ' · идёт демонстрация экрана' : ''}
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button type="button" onClick={() => setConfirmMode('leave')}
-              className="h-10 px-3 sm:px-4 rounded-xl bg-white ring-1 ring-black/[0.08] text-sm font-semibold text-ink hover:bg-black/[0.03]">
+              className="h-10 px-3 sm:px-4 rounded-xl bg-surface ring-1 ring-control text-sm font-semibold text-fg hover:bg-hover">
               Выйти
             </button>
             {isMentor && (
@@ -1297,13 +1297,13 @@ function CallPage({ navigate, hashParams }) {
       )}
 
       {mediaWarning && !isCleanMode && (
-        <div className="mx-4 mt-3 px-4 py-2 rounded-xl bg-amber-50 text-amber-900 text-xs ring-1 ring-amber-200">
+        <div className="mx-4 mt-3 px-4 py-2 rounded-xl bg-warning text-warning-ink text-xs ring-1 ring-line">
           {mediaWarning}
         </div>
       )}
 
       {whiteboardNotice && !isCleanMode && (
-        <div className="mx-4 mt-3 px-4 py-2 rounded-xl bg-emerald-50 text-emerald-800 text-xs ring-1 ring-emerald-200">
+        <div className="mx-4 mt-3 px-4 py-2 rounded-xl bg-success text-success-ink text-xs ring-1 ring-line">
           {whiteboardNotice}
         </div>
       )}
@@ -1344,7 +1344,7 @@ function CallPage({ navigate, hashParams }) {
 
       {audioPubs.map((item) => <AudioTrack key={item.key} publication={item.pub} />)}
 
-      <div className={`${isCleanMode ? 'fixed bottom-4 left-1/2 z-20 max-w-[calc(100vw-1.5rem)] -translate-x-1/2 rounded-2xl bg-white px-3 py-3 shadow-soft ring-1 ring-black/[0.08]' : 'border-t border-black/[0.08] bg-white p-3 sm:p-4 pb-[max(1rem,env(safe-area-inset-bottom))]'} flex flex-wrap items-center justify-center gap-2 sm:gap-3`}>
+      <div className={`${isCleanMode ? 'fixed bottom-4 left-1/2 z-20 max-w-[calc(100vw-1.5rem)] -translate-x-1/2 rounded-2xl bg-raised px-3 py-3 shadow-soft ring-1 ring-line' : 'border-t border-line bg-raised p-3 sm:p-4 pb-[max(1rem,env(safe-area-inset-bottom))]'} flex flex-wrap items-center justify-center gap-2 sm:gap-3`}>
         {WHITEBOARD_FEATURE_ENABLED && (
           <CallControl label="Доска" active={boardIsMain} onClick={focusBoard}>
             <I.Layers className="w-5 h-5" />
@@ -1405,15 +1405,15 @@ function VideoTile({ tile, main = false, compact = false, clean = false, fit = '
       ? 'h-full min-h-0'
       : 'h-36 sm:h-40 cursor-pointer';
   const rounded = clean ? 'rounded-none' : (main ? 'rounded-2xl' : 'rounded-xl');
-  const chrome = clean ? 'ring-0 border-0' : 'ring-1 ring-black/[0.08]';
-  const selectedClass = clean ? '' : (selected ? 'ring-2 ring-sky-400' : 'hover:ring-sky-200');
+  const chrome = clean ? 'ring-0 border-0' : 'ring-1 ring-line';
+  const selectedClass = clean ? '' : (selected ? 'ring-2 ring-control' : 'hover:ring-line');
   const isWhiteboard = tile?.type === 'whiteboard';
   const tileLabel = tile?.label || 'Участник';
   const showBoard = isWhiteboard && !compact && Boolean(main);
   const hasVideo = Boolean(tile?.publication && !tile.placeholder);
   const localCamera = Boolean(tile?.isLocal && hasVideo && !tile?.isScreen);
-  const shellClass = `relative block text-left overflow-hidden bg-white ${chrome} ${selectedClass} ${rounded} ${base} ${
-    showBoard ? '' : 'cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-300'
+  const shellClass = `relative block text-left overflow-hidden bg-surface ${chrome} ${selectedClass} ${rounded} ${base} ${
+    showBoard ? '' : 'cursor-pointer focus:outline-none focus:ring-2 focus:ring-focus'
   }`;
 
   if (isWhiteboard) {
@@ -1432,12 +1432,12 @@ function VideoTile({ tile, main = false, compact = false, clean = false, fit = '
         onClick={onSelect}
         aria-label={`Показать: ${tileLabel}`}
       >
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-white text-ink gap-2 px-3 text-center">
-          <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-800 flex items-center justify-center">
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-surface text-fg gap-2 px-3 text-center">
+          <div className="w-10 h-10 rounded-xl bg-info text-info-ink flex items-center justify-center">
             <I.Layers className="w-5 h-5" />
           </div>
           <div className="text-xs font-semibold">Доска</div>
-          <div className="text-[11px] text-ink/50">Нажмите, чтобы рисовать</div>
+          <div className="text-[11px] text-muted">Нажмите, чтобы рисовать</div>
         </div>
       </button>
     );
@@ -1450,23 +1450,23 @@ function VideoTile({ tile, main = false, compact = false, clean = false, fit = '
       {hasVideo ? (
         <MediaTrack publication={tile.publication} muted={tile.isLocal} fit={fit} />
       ) : (
-        <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-white to-slate-50">
+        <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-surface to-paper">
           <div className="flex flex-col items-center gap-3 px-4 text-center">
             <CallAvatar url={tile?.isScreen ? '' : tile?.avatarUrl} large={Boolean(main)} />
             {main && (
               <div>
-                <div className="text-xl sm:text-2xl font-bold text-ink">{tile?.label || 'Участник'}</div>
-                <div className="text-sm text-ink/50 mt-1">{tile?.isScreen ? 'Экран' : 'Камера выключена'}</div>
+                <div className="text-xl sm:text-2xl font-bold text-fg">{tile?.label || 'Участник'}</div>
+                <div className="text-sm text-muted mt-1">{tile?.isScreen ? 'Экран' : 'Камера выключена'}</div>
               </div>
             )}
           </div>
         </div>
       )}
       {!clean && (
-        <div className={`absolute inset-x-0 bottom-0 p-3 ${hasVideo ? 'bg-gradient-to-t from-black/70 to-transparent text-white' : 'text-ink'}`}>
+        <div className={`absolute inset-x-0 bottom-0 p-3 ${hasVideo ? 'bg-gradient-to-t from-black/70 to-transparent text-white' : 'text-fg'}`}>
           <div className="flex items-center gap-2">
             {!tile?.isScreen && <CallAvatar url={tile?.avatarUrl} />}
-            {tile?.isScreen && <span className={`text-[10px] px-2 py-0.5 rounded ${hasVideo ? 'bg-white/20' : 'bg-sky-50 text-sky-800'}`}>экран</span>}
+            {tile?.isScreen && <span className={`text-[10px] px-2 py-0.5 rounded ${hasVideo ? 'bg-white/20' : 'bg-info text-info-ink'}`}>экран</span>}
             <span className={`${main ? 'text-sm' : 'text-xs'} font-semibold truncate`}>{tile?.label || 'Участник'}</span>
           </div>
         </div>
@@ -1479,14 +1479,14 @@ function WhiteboardTile({ ownerId, navigate }) {
   const Board = window.WhiteboardPage;
   if (!ownerId) {
     return (
-      <div className="absolute inset-0 flex items-center justify-center bg-[#F6F8FC] text-sm text-ink/60 px-4 text-center">
+      <div className="absolute inset-0 flex items-center justify-center bg-paper text-sm text-muted px-4 text-center">
         Открываем доску…
       </div>
     );
   }
   if (!Board) {
     return (
-      <div className="absolute inset-0 flex items-center justify-center bg-[#F6F8FC] text-sm text-rose-600 px-4 text-center">
+      <div className="absolute inset-0 flex items-center justify-center bg-paper text-sm text-danger-ink px-4 text-center">
         Доска не загрузилась
       </div>
     );
@@ -1506,9 +1506,9 @@ function CallControl({ children, label, active, onClick, badge = 0, mic, camera 
       data-mic={mic}
       data-camera={camera}
       aria-pressed={mic != null || camera != null ? Boolean(active) : undefined}
-      className={`relative flex flex-col items-center gap-1 min-w-[3.5rem] sm:min-w-[72px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-300 rounded-xl ${active ? 'text-sky-800' : 'text-ink/80'}`}>
+      className={`relative flex flex-col items-center gap-1 min-w-[3.5rem] sm:min-w-[72px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-focus rounded-xl ${active ? 'text-info-ink' : 'text-secondary'}`}>
       <span className={`relative w-12 h-12 rounded-full flex items-center justify-center transition-colors ${
-        active ? 'bg-sky-50 ring-1 ring-sky-200' : 'bg-black/[0.04] hover:bg-black/[0.07]'
+        active ? 'bg-info ring-1 ring-line' : 'bg-hover hover:bg-hover'
       }`}>
         {children}
         {badge > 0 && (
@@ -1517,7 +1517,7 @@ function CallControl({ children, label, active, onClick, badge = 0, mic, camera 
           </span>
         )}
       </span>
-      <span className="text-[10px] text-ink/55">{label}</span>
+      <span className="text-[10px] text-muted">{label}</span>
     </button>
   );
 }
@@ -1621,8 +1621,8 @@ function CallFloatingBar({ navigate, route }) {
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <span className="relative flex h-3 w-3 shrink-0">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-70" />
-              <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-300" />
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success-strong opacity-70" />
+              <span className="relative inline-flex h-3 w-3 rounded-full bg-success-strong" />
             </span>
             <div className="min-w-0">
               <div className="text-base font-bold">Созвон идёт</div>
@@ -1643,7 +1643,7 @@ function CallFloatingBar({ navigate, route }) {
             <button
               type="button"
               onClick={() => window.openConferenceCall?.(navigate, confId)}
-              className="h-10 rounded-xl bg-white px-4 text-sm font-bold text-sky-800 hover:bg-sky-50"
+              className="h-10 rounded-xl bg-surface px-4 text-sm font-bold text-info-ink hover:bg-info"
             >
               Вернуться в созвон
             </button>

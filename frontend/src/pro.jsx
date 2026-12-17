@@ -43,7 +43,7 @@ function ProPage({ navigate }) {
 
   if (loading) {
     return (
-      <div className="min-h-[50vh] flex flex-col items-center justify-center gap-3 text-ink/60">
+      <div className="min-h-[50vh] flex flex-col items-center justify-center gap-3 text-muted">
         <span className="w-8 h-8 rounded-full border-2 border-violet-500 border-t-transparent animate-spin"/>
         <div className="text-sm">Загружаем тариф…</div>
       </div>
@@ -54,7 +54,7 @@ function ProPage({ navigate }) {
     return (
       <div className="max-w-md mx-auto px-5 py-20 text-center">
         <div className="text-2xl font-bold">Не удалось загрузить</div>
-        <p className="text-sm text-ink/60 mt-2">{error || 'Ошибка'}</p>
+        <p className="text-sm text-muted mt-2">{error || 'Ошибка'}</p>
       </div>
     );
   }
@@ -66,17 +66,17 @@ function ProPage({ navigate }) {
 
   return (
     <div data-screen-label="Pro" className="min-h-screen pb-16">
-      <section className="relative mesh-bg pt-14 pb-16 overflow-hidden border-b border-black/[0.04]">
+      <section className="relative mesh-bg pt-14 pb-16 overflow-hidden border-b border-line">
         <div className="relative max-w-4xl mx-auto px-5 sm:px-8">
           <M.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45 }}>
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/70 backdrop-blur ring-1 ring-violet-500/15 text-xs font-semibold text-ink/70 mb-5">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface backdrop-blur ring-1 ring-violet-500/15 text-xs font-semibold text-secondary mb-5">
               Тариф · {plan.duration_days || 30} дней
             </div>
             <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight">
               {plan.title || 'Про'}
             </h1>
-            <p className="mt-4 text-lg text-ink/65 max-w-2xl leading-relaxed">
+            <p className="mt-4 text-lg text-secondary max-w-2xl leading-relaxed">
               {plan.description
                 || 'Видео-разборы эталонных решений и созвоны. Курсы и сообщения доступны всем ученикам.'}
             </p>
@@ -88,30 +88,30 @@ function ProPage({ navigate }) {
         <div className="grid sm:grid-cols-3 gap-4">
           {features.map((f) => (
             <div key={f.code}
-              className="rounded-2xl bg-white ring-1 ring-black/[0.05] shadow-soft p-5">
-              <div className="w-10 h-10 rounded-xl bg-violet-500/10 text-violet-700 flex items-center justify-center mb-3">
+              className="rounded-2xl bg-surface ring-1 ring-line shadow-soft p-5">
+              <div className="w-10 h-10 rounded-xl bg-info text-link flex items-center justify-center mb-3">
                 {f.code === 'conference' ? <I.Video className="w-5 h-5"/>
                     : <I.Play className="w-5 h-5"/>}
               </div>
               <div className="font-bold text-[15px]">{f.title}</div>
-              <p className="text-[13px] text-ink/55 mt-1.5 leading-relaxed">{f.blurb}</p>
+              <p className="text-[13px] text-muted mt-1.5 leading-relaxed">{f.blurb}</p>
             </div>
           ))}
         </div>
 
-        <div className="mt-10 rounded-2xl bg-white ring-1 ring-black/[0.05] shadow-soft p-6 sm:p-8">
+        <div className="mt-10 rounded-2xl bg-surface ring-1 ring-line shadow-soft p-6 sm:p-8">
           {isPro ? (
             <>
-              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-emerald-500/10 text-emerald-800 text-xs font-bold uppercase tracking-widest">
+              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-success text-success-ink text-xs font-bold uppercase tracking-widest">
                 У вас Про
               </div>
-              <p className="mt-3 text-[15px] text-ink/70 leading-relaxed">
+              <p className="mt-3 text-[15px] text-secondary leading-relaxed">
                 {endsLabel
-                  ? <>Действует до <span className="font-semibold text-ink">{endsLabel}</span>.</>
+                  ? <>Действует до <span className="font-semibold text-fg">{endsLabel}</span>.</>
                   : 'Доступ активен.'}
                 {' '}Курсы бесплатные — Про открывает менторский сервис вокруг них.
               </p>
-              <p className="mt-5 text-sm font-semibold text-ink/70">Продлить другим промокодом</p>
+              <p className="mt-5 text-sm font-semibold text-secondary">Продлить другим промокодом</p>
               <PromoRedeemForm
                 onGranted={(sub) => setPlan((prev) => ({ ...prev, subscription: sub }))}
                 successText="Срок Про продлён."
@@ -122,7 +122,7 @@ function ProPage({ navigate }) {
                   К курсам
                 </button>
                 <button type="button" onClick={() => navigate(Routes.PROFILE)}
-                  className="h-11 px-5 rounded-xl bg-white ring-1 ring-black/[0.08] text-sm font-semibold">
+                  className="h-11 px-5 rounded-xl bg-surface ring-1 ring-control text-sm font-semibold">
                   В профиль
                 </button>
               </div>
@@ -130,11 +130,11 @@ function ProPage({ navigate }) {
           ) : (
             <>
               <h2 className="text-xl font-extrabold tracking-tight">Промокод</h2>
-              <p className="mt-2 text-[15px] text-ink/65 leading-relaxed">
+              <p className="mt-2 text-[15px] text-secondary leading-relaxed">
                 Введите код — тариф Про включится сразу.
               </p>
               <PromoRedeemForm onGranted={(sub) => setPlan((prev) => ({ ...prev, subscription: sub }))}/>
-              <p className="mt-4 text-[13px] text-ink/45 leading-relaxed">
+              <p className="mt-4 text-[13px] text-muted leading-relaxed">
                 {plan.cta_text}
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
@@ -145,7 +145,7 @@ function ProPage({ navigate }) {
                   </button>
                 ) : null}
                 <button type="button" onClick={() => navigate(Routes.CATALOG)}
-                  className="h-11 px-5 rounded-xl bg-white ring-1 ring-black/[0.08] text-sm font-semibold">
+                  className="h-11 px-5 rounded-xl bg-surface ring-1 ring-control text-sm font-semibold">
                   Смотреть курсы бесплатно
                 </button>
               </div>
@@ -203,15 +203,15 @@ function PromoRedeemForm({ onGranted, successText }) {
           onChange={(e) => setCode(e.target.value)}
           placeholder="Например EGE2026"
           autoComplete="off"
-          className="flex-1 h-11 px-4 rounded-xl bg-white ring-1 ring-black/[0.08] text-sm outline-none focus:ring-violet-400"
+          className="flex-1 h-11 px-4 rounded-xl bg-field ring-1 ring-control text-sm outline-none focus:ring-focus"
         />
         <button type="submit" disabled={busy}
           className="h-11 px-5 rounded-xl btn-grad text-white text-sm font-semibold disabled:opacity-60">
           {busy ? 'Проверяем…' : 'Применить'}
         </button>
       </div>
-      {error && <p className="text-sm text-red-600">{error}</p>}
-      {ok && <p className="text-sm text-emerald-700 font-semibold">{ok}</p>}
+      {error && <p className="text-sm text-danger-ink">{error}</p>}
+      {ok && <p className="text-sm text-success-ink font-semibold">{ok}</p>}
     </form>
   );
 }

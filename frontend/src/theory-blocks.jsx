@@ -210,7 +210,7 @@ function theoryBoardHtml(html, tasks, attachmentsByPath) {
     });
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'mt-3 mb-4 min-h-11 px-4 rounded-xl text-sm font-semibold text-violet-800 bg-violet-50 ring-1 ring-violet-200 hover:bg-violet-100 disabled:opacity-60';
+    button.className = 'mt-3 mb-4 min-h-11 px-4 rounded-xl text-sm font-semibold text-link bg-info ring-1 ring-line hover:bg-info-strong disabled:opacity-60';
     button.textContent = 'На доску';
     button.dataset.theoryBoardExample = String(tasks.length);
     tasks.push({ conditionHtml: fragment.innerHTML, urls: [...urls] });
@@ -228,7 +228,7 @@ function BoardButton({ urls, title, navigate, statement }) {
   const [busy, setBusy] = React.useState(false);
   if (!list.length || !enabled || typeof navigate !== 'function') return null;
   if (!loggedIn) {
-    return <p className="mt-2 text-[12px] text-ink/45">Войдите, чтобы рисовать на личной доске.</p>;
+    return <p className="mt-2 text-[12px] text-muted">Войдите, чтобы рисовать на личной доске.</p>;
   }
   const text = window.buildExerciseBoardText
     ? window.buildExerciseBoardText({ statement })
@@ -251,7 +251,7 @@ function BoardButton({ urls, title, navigate, statement }) {
         disabled={busy}
         onClick={send}
         title="На личную доску"
-        className="mt-3 min-h-11 px-4 rounded-xl text-sm font-semibold text-violet-800 bg-violet-50 ring-1 ring-violet-200 hover:bg-violet-100 disabled:opacity-60"
+        className="mt-3 min-h-11 px-4 rounded-xl text-sm font-semibold text-link bg-info ring-1 ring-control hover:bg-info-strong disabled:opacity-60"
       >
         {busy ? 'Собираем…' : 'На личную доску'}
       </button>
@@ -509,20 +509,20 @@ function RichHtmlEditor({ html, onChange, placeholder }) {
     emit();
   };
 
-  const btn = 'h-9 px-2.5 rounded-lg text-[12px] font-semibold ring-1 ring-black/[0.08] bg-white hover:bg-violet-50';
+  const btn = 'h-9 px-2.5 rounded-lg text-[12px] font-semibold ring-1 ring-line bg-surface hover:bg-info';
 
   return (
     <div>
       <div className="flex flex-wrap gap-1.5 mb-2">
         <button type="button" className={btn} onMouseDown={(e) => e.preventDefault()} onClick={() => run('bold')}>Жирный</button>
         <button type="button" className={btn} onMouseDown={(e) => e.preventDefault()} onClick={() => run('italic')}>Курсив</button>
-        <button type="button" className={`${btn} bg-amber-50 ring-amber-200`} onMouseDown={(e) => e.preventDefault()} onClick={mark}>Маркер</button>
+        <button type="button" className={`${btn} bg-warning ring-control`} onMouseDown={(e) => e.preventDefault()} onClick={mark}>Маркер</button>
         <button type="button" className={btn} onMouseDown={(e) => e.preventDefault()} onClick={() => run('insertUnorderedList')}>Список</button>
         <button type="button" className={btn} onMouseDown={(e) => e.preventDefault()} onClick={() => run('insertOrderedList')}>Нумерация</button>
       </div>
       <div
         ref={ref}
-        className="theory-editor-text theory-content w-full px-3 py-2.5 rounded-xl bg-white ring-1 ring-black/[0.08] text-[15px] focus:ring-violet-300"
+        className="theory-editor-text theory-content w-full px-3 py-2.5 rounded-xl bg-surface ring-1 ring-line text-[15px] focus:ring-focus"
         contentEditable
         data-placeholder={placeholder}
         suppressContentEditableWarning
@@ -538,8 +538,8 @@ function RichHtmlEditor({ html, onChange, placeholder }) {
 function InsertBar({ onAdd, onPickImages, compact }) {
   const fileRef = React.useRef(null);
   const chip = compact
-    ? 'h-9 px-3 rounded-lg text-[12px] font-semibold bg-white ring-1 ring-black/[0.08] hover:bg-violet-50 hover:ring-violet-200'
-    : 'h-11 px-4 rounded-xl text-sm font-semibold bg-white ring-1 ring-black/[0.08] hover:bg-violet-50 hover:ring-violet-200';
+    ? 'h-9 px-3 rounded-lg text-[12px] font-semibold bg-surface ring-1 ring-line hover:bg-info hover:ring-line'
+    : 'h-11 px-4 rounded-xl text-sm font-semibold bg-surface ring-1 ring-line hover:bg-info hover:ring-line';
   return (
     <div className={`flex flex-wrap gap-2 ${compact ? 'py-2 justify-center' : 'py-1'}`}>
       <button type="button" className={chip} onClick={() => onAdd('text')}>+ Текст</button>
@@ -563,15 +563,15 @@ function InsertBar({ onAdd, onPickImages, compact }) {
 }
 
 function BlockChrome({ label, index, total, onMove, onRemove, children }) {
-  const nav = 'h-9 w-9 rounded-lg text-sm font-semibold ring-1 ring-black/[0.08] bg-white hover:bg-black/[0.03] disabled:opacity-30';
+  const nav = 'h-9 w-9 rounded-lg text-sm font-semibold ring-1 ring-control bg-field hover:bg-hover disabled:opacity-30';
   return (
-    <div className="rounded-2xl ring-1 ring-black/[0.08] bg-white overflow-hidden">
-      <div className="flex items-center gap-2 px-3 py-2 bg-black/[0.025] border-b border-black/[0.05]">
-        <span className="text-[11px] font-semibold uppercase tracking-widest text-ink/45">{label}</span>
+    <div className="rounded-2xl ring-1 ring-line bg-surface overflow-hidden">
+      <div className="flex items-center gap-2 px-3 py-2 bg-hover border-b border-line">
+        <span className="text-[11px] font-semibold uppercase tracking-widest text-muted">{label}</span>
         <div className="ml-auto flex items-center gap-1">
           <button type="button" className={nav} disabled={index === 0} onClick={() => onMove(-1)} aria-label="Выше">↑</button>
           <button type="button" className={nav} disabled={index === total - 1} onClick={() => onMove(1)} aria-label="Ниже">↓</button>
-          <button type="button" className={`${nav} text-red-600 hover:bg-red-50`} onClick={onRemove} aria-label="Удалить">✕</button>
+          <button type="button" className={`${nav} text-danger-ink hover:bg-danger`} onClick={onRemove} aria-label="Удалить">✕</button>
         </div>
       </div>
       <div className="p-3 sm:p-4">{children}</div>
@@ -730,19 +730,19 @@ function TheoryBlocksEditor({
   return (
     <div>
       <div className="mb-1.5">
-        <label className="text-[12px] font-semibold uppercase tracking-wider text-ink/55">{sectionLabel || 'Содержание урока'}</label>
-        <p className="text-[11px] text-ink/40 mt-0.5">{sectionHint || 'Текст, картинка, снова текст — в любом количестве. Картинки можно перетащить с компьютера.'}</p>
+        <label className="text-[12px] font-semibold uppercase tracking-wider text-muted">{sectionLabel || 'Содержание урока'}</label>
+        <p className="text-[11px] text-muted mt-0.5">{sectionHint || 'Текст, картинка, снова текст — в любом количестве. Картинки можно перетащить с компьютера.'}</p>
       </div>
-      {err && <p className="mb-2 text-sm text-red-600">{err}</p>}
-      {busy && <p className="mb-2 text-[12px] text-ink/45">Загрузка картинок…</p>}
+      {err && <p className="mb-2 text-sm text-danger-ink">{err}</p>}
+      {busy && <p className="mb-2 text-[12px] text-muted">Загрузка картинок…</p>}
 
       {list.length === 0 && (
         <div
-          className={`rounded-2xl ring-1 ring-dashed ring-black/[0.12] bg-black/[0.015] p-6 text-center ${dragOver === 0 ? 'theory-drop-active' : ''}`}
+          className={`rounded-2xl ring-1 ring-dashed ring-line bg-hover p-6 text-center ${dragOver === 0 ? 'theory-drop-active' : ''}`}
           {...dropProps(0)}
         >
-          <p className="text-sm font-semibold text-ink mb-1">Соберите урок по шагам</p>
-          <p className="text-[13px] text-ink/50 mb-4">Как на Степике: абзац, кадр, абзац. Можно сразу несколько картинок.</p>
+          <p className="text-sm font-semibold text-fg mb-1">Соберите урок по шагам</p>
+          <p className="text-[13px] text-muted mb-4">Как на Степике: абзац, кадр, абзац. Можно сразу несколько картинок.</p>
           <InsertBar onAdd={(type) => addType(type, 0)} onPickImages={(files) => addImages(files, 0)} />
         </div>
       )}
@@ -767,7 +767,7 @@ function TheoryBlocksEditor({
                     value={block.text || ''}
                     onChange={(e) => update(index, { text: e.target.value })}
                     placeholder="Название раздела"
-                    className="w-full h-11 px-3 rounded-xl bg-white ring-1 ring-black/[0.08] text-[17px] font-bold focus:ring-violet-300"
+                    className="w-full h-11 px-3 rounded-xl bg-field ring-1 ring-control text-[17px] font-bold focus:ring-focus"
                   />
                 )}
                 {(block.type === 'text' || block.type === 'callout') && (
@@ -783,19 +783,19 @@ function TheoryBlocksEditor({
                       <img
                         src={imageSrc(block)}
                         alt={block.caption || block.name || ''}
-                        className="max-w-full w-auto h-auto max-h-[min(40vh,360px)] object-contain rounded-xl bg-white ring-1 ring-black/[0.06]"
+                        className="max-w-full w-auto h-auto max-h-[min(40vh,360px)] object-contain rounded-xl bg-surface ring-1 ring-line"
                       />
                     ) : (
-                      <p className="text-sm text-red-600">Файл картинки не найден. Загрузите заново.</p>
+                      <p className="text-sm text-danger-ink">Файл картинки не найден. Загрузите заново.</p>
                     )}
                     <input
                       type="text"
                       value={block.caption || ''}
                       onChange={(e) => update(index, { caption: e.target.value })}
                       placeholder="Подпись под картинкой, например: Шаг 2. Подписали степени"
-                      className="mt-3 w-full h-11 px-3 rounded-xl bg-white ring-1 ring-black/[0.08] text-sm focus:ring-violet-300"
+                      className="mt-3 w-full h-11 px-3 rounded-xl bg-field ring-1 ring-control text-sm focus:ring-focus"
                     />
-                    <label className="mt-2 inline-flex items-center h-9 px-3 rounded-lg text-[12px] font-semibold ring-1 ring-black/[0.08] bg-white cursor-pointer">
+                    <label className="mt-2 inline-flex items-center h-9 px-3 rounded-lg text-[12px] font-semibold ring-1 ring-line bg-surface cursor-pointer">
                       Заменить файл
                       <input
                         type="file"

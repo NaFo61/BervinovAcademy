@@ -50,9 +50,9 @@ function CatalogPagination({ page, totalPages, totalItems, pageSize, onPageChang
 
   const btnBase = 'inline-flex items-center justify-center h-10 min-w-[2.5rem] px-3 rounded-xl text-sm font-medium transition-all disabled:opacity-40 disabled:pointer-events-none';
 
-  const btnIdle = 'bg-black/[0.04] text-ink/70 hover:bg-black/[0.08]';
+  const btnIdle = 'bg-hover text-secondary hover:bg-hover';
 
-  const btnActive = 'grad-bg text-white shadow-soft';
+  const btnActive = 'btn-grad text-white shadow-soft';
 
 
 
@@ -60,11 +60,11 @@ function CatalogPagination({ page, totalPages, totalItems, pageSize, onPageChang
 
     <nav className="mt-10 flex flex-col sm:flex-row items-center justify-between gap-4" aria-label="Страницы каталога">
 
-      <div className="text-sm text-ink/55 order-2 sm:order-1">
+      <div className="text-sm text-muted order-2 sm:order-1">
 
-        Курсы <span className="font-semibold text-ink">{from}–{to}</span> из{' '}
+        Курсы <span className="font-semibold text-fg">{from}–{to}</span> из{' '}
 
-        <span className="font-semibold text-ink">{totalItems}</span>
+        <span className="font-semibold text-fg">{totalItems}</span>
 
       </div>
 
@@ -88,7 +88,7 @@ function CatalogPagination({ page, totalPages, totalItems, pageSize, onPageChang
 
             <React.Fragment key={n}>
 
-              {gap ? <span className="px-1 text-ink/35 select-none">…</span> : null}
+              {gap ? <span className="px-1 text-muted select-none">…</span> : null}
 
               <button type="button" aria-label={`Страница ${n}`} aria-current={n === page ? 'page' : undefined}
 
@@ -352,11 +352,11 @@ function CatalogPage({ navigate, hashParams }) {
 
           <div className="max-w-2xl">
 
-            <div className="text-xs font-semibold uppercase tracking-widest text-violet-600 mb-3">Каталог</div>
+            <div className="text-xs font-semibold uppercase tracking-widest text-link mb-3">Каталог</div>
 
             <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight">Курсы</h1>
 
-            <p className="mt-3 text-base text-ink/60 leading-relaxed">
+            <p className="mt-3 text-base text-muted leading-relaxed">
 
               ЕГЭ по информатике и другим предметам, а также IT с нуля. В каждом курсе — урок, задание и преподаватель.
 
@@ -364,29 +364,29 @@ function CatalogPage({ navigate, hashParams }) {
 
           </div>
 
-          <div className="text-sm text-ink/55">
+          <div className="text-sm text-muted">
 
             {filtered.length > 0 ? (
 
               <>
 
-                На странице <span className="font-semibold text-ink">{listFrom}–{listTo}</span>
+                На странице <span className="font-semibold text-fg">{listFrom}–{listTo}</span>
 
                 {' · '}
 
-                найдено <span className="font-semibold text-ink">{filtered.length}</span>
+                найдено <span className="font-semibold text-fg">{filtered.length}</span>
 
               </>
 
             ) : (
 
-              <>Найдено <span className="font-semibold text-ink">0</span></>
+              <>Найдено <span className="font-semibold text-fg">0</span></>
 
             )}
 
             {loadState === 'ok' ? (
 
-              <span> · всего в каталоге <span className="font-semibold text-ink">{courses.length}</span></span>
+              <span> · всего в каталоге <span className="font-semibold text-fg">{courses.length}</span></span>
 
             ) : null}
 
@@ -398,7 +398,7 @@ function CatalogPage({ navigate, hashParams }) {
 
         {loadState === 'err' && (
 
-          <div className="mt-6 rounded-2xl border border-rose-200 bg-rose-50 text-rose-700 text-sm px-4 py-3">
+          <div className="mt-6 rounded-2xl border border-line bg-danger text-danger-ink text-sm px-4 py-3">
 
             {loadError}
 
@@ -418,11 +418,11 @@ function CatalogPage({ navigate, hashParams }) {
 
           <aside className="lg:sticky lg:top-24 space-y-4">
 
-            <div className="bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-soft p-5">
+            <div className="bg-surface rounded-2xl ring-1 ring-line shadow-soft p-5">
 
               <div className="flex items-center gap-2 mb-4">
 
-                <div className="w-8 h-8 rounded-lg bg-violet-500/10 flex items-center justify-center text-violet-600">
+                <div className="w-8 h-8 rounded-lg bg-info flex items-center justify-center text-link">
 
                   <I.Filter className="w-4 h-4"/>
 
@@ -434,21 +434,21 @@ function CatalogPage({ navigate, hashParams }) {
 
 
 
-              <div className="text-[11px] font-semibold uppercase tracking-widest text-ink/45 mb-2">Поиск</div>
+              <div className="text-[11px] font-semibold uppercase tracking-widest text-muted mb-2">Поиск</div>
 
-              <div className="flex items-center gap-2 px-3 h-11 rounded-xl border border-black/[0.06] bg-black/[0.02] focus-within:border-violet-300 focus-within:ring-2 focus-within:ring-violet-500/10 transition-all">
+              <div className="flex items-center gap-2 px-3 h-11 rounded-xl border border-line bg-hover focus-within:border-control focus-within:ring-2 focus-within:ring-violet-500/10 transition-all">
 
-                <I.Search className="w-4 h-4 text-ink/45 shrink-0"/>
+                <I.Search className="w-4 h-4 text-muted shrink-0"/>
 
                 <input value={query} onChange={(e) => setQuery(e.target.value)}
 
                   placeholder="Название, технология…"
 
-                  className="bg-transparent text-sm flex-1 placeholder:text-ink/40 focus:outline-none"/>
+                  className="bg-transparent text-sm flex-1 placeholder:text-muted focus:outline-none"/>
 
                 {query && (
 
-                  <button type="button" onClick={() => setQuery('')} className="text-ink/40 hover:text-ink shrink-0">
+                  <button type="button" onClick={() => setQuery('')} className="text-muted hover:text-fg shrink-0">
 
                     <I.X className="w-3.5 h-3.5"/>
 
@@ -460,7 +460,7 @@ function CatalogPage({ navigate, hashParams }) {
 
 
 
-              <div className="mt-5 text-[11px] font-semibold uppercase tracking-widest text-ink/45 mb-3">Технологии</div>
+              <div className="mt-5 text-[11px] font-semibold uppercase tracking-widest text-muted mb-3">Технологии</div>
 
               <div className="grid grid-cols-2 gap-2">
 
@@ -472,9 +472,9 @@ function CatalogPage({ navigate, hashParams }) {
 
                       cat === c
 
-                        ? 'grad-bg text-white shadow-soft'
+                        ? 'btn-grad text-white shadow-soft'
 
-                        : 'bg-black/[0.03] text-ink/70 hover:bg-violet-500/[0.08] hover:text-violet-700 ring-1 ring-black/[0.04]'
+                        : 'bg-hover text-secondary hover:bg-info hover:text-link ring-1 ring-control'
 
                     }`}>
 
@@ -488,7 +488,7 @@ function CatalogPage({ navigate, hashParams }) {
 
 
 
-              <div className="mt-5 text-[11px] font-semibold uppercase tracking-widest text-ink/45 mb-3">Сортировка</div>
+              <div className="mt-5 text-[11px] font-semibold uppercase tracking-widest text-muted mb-3">Сортировка</div>
 
               <div className="space-y-1.5">
 
@@ -500,15 +500,15 @@ function CatalogPage({ navigate, hashParams }) {
 
                       sort === s
 
-                        ? 'bg-violet-500/10 text-violet-700 ring-1 ring-violet-500/25'
+                        ? 'bg-info text-link ring-1 ring-violet-500/25'
 
-                        : 'text-ink/65 hover:bg-black/[0.03]'
+                        : 'text-secondary hover:bg-hover'
 
                     }`}>
 
                     <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
 
-                      sort === s ? 'border-violet-600' : 'border-ink/20'
+                      sort === s ? 'border-violet-600' : 'border-line'
 
                     }`}>
 
@@ -532,7 +532,7 @@ function CatalogPage({ navigate, hashParams }) {
 
                   onClick={() => { setCat('Все'); setQuery(''); }}
 
-                  className="mt-5 w-full h-10 rounded-xl border border-black/[0.08] text-sm font-medium text-ink/60 hover:border-violet-300 hover:text-violet-600 transition-colors">
+                  className="mt-5 w-full h-10 rounded-xl border border-control text-sm font-medium text-muted hover:border-control hover:text-link transition-colors">
 
                   Сбросить фильтры
 
@@ -550,7 +550,7 @@ function CatalogPage({ navigate, hashParams }) {
 
         {loadState === 'loading' && (
 
-          <div className="flex flex-col items-center justify-center py-24 text-ink/55 gap-3">
+          <div className="flex flex-col items-center justify-center py-24 text-muted gap-3">
 
             <span className="w-8 h-8 rounded-full border-2 border-violet-500 border-t-transparent animate-spin"/>
 
@@ -630,11 +630,11 @@ function CatalogPage({ navigate, hashParams }) {
 
         {loadState !== 'loading' && filtered.length === 0 && (
 
-          <div className="text-center py-20 text-ink/50">
+          <div className="text-center py-20 text-muted">
 
             <div className="text-5xl mb-3">🔍</div>
 
-            <div className="text-lg font-semibold text-ink/70">Ничего не нашлось</div>
+            <div className="text-lg font-semibold text-secondary">Ничего не нашлось</div>
 
             <div className="text-sm mt-1">Попробуй изменить поиск или категорию</div>
 

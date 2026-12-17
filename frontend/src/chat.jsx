@@ -69,14 +69,14 @@ function ChatAvatar({ user, size = 'md', className = '' }) {
   const pixels = size === 'sm' ? 'h-8 w-8 text-[10px]' : size === 'lg' ? 'h-11 w-11 text-sm' : 'h-9 w-9 text-xs';
   const src = avatarUrl(user);
   return src
-    ? <img src={src} alt="" className={`${pixels} shrink-0 rounded-full object-cover bg-violet-100 ${className}`} />
-    : <span aria-hidden="true" className={`${pixels} shrink-0 rounded-full bg-gradient-to-br from-violet-500 to-blue-500 text-white font-bold grid place-items-center ${className}`}>{initials(user)}</span>;
+    ? <img src={src} alt="" className={`${pixels} shrink-0 rounded-full object-cover bg-info-strong ${className}`} />
+    : <span aria-hidden="true" className={`${pixels} shrink-0 rounded-full btn-grad text-white font-bold grid place-items-center ${className}`}>{initials(user)}</span>;
 }
 function EmptyState({ icon: Icon = I.Send, title, children, action }) {
   return <div className="mx-auto flex max-w-sm flex-col items-center px-6 py-14 text-center">
-    <span className="mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-violet-500/10 text-violet-600"><Icon className="h-5 w-5" /></span>
-    <div className="font-bold text-ink">{title}</div>
-    {children && <div className="mt-1 text-sm leading-relaxed text-ink/50">{children}</div>}
+    <span className="mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-info text-link"><Icon className="h-5 w-5" /></span>
+    <div className="font-bold text-fg">{title}</div>
+    {children && <div className="mt-1 text-sm leading-relaxed text-muted">{children}</div>}
     {action}
   </div>;
 }
@@ -93,18 +93,18 @@ function PythonCodeBlock({ code, navigate }) {
     else navigate?.(window.Routes.PLAYGROUND);
   };
   return <div className="space-y-1">
-    <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-widest text-violet-200">
+    <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-widest rounded-lg bg-info px-2 py-1 text-info-ink">
       <span>Python</span>
-      <span className="flex items-center gap-0.5">
-        <button type="button" onClick={openInterpreter} aria-label="Открыть в интерпретаторе" className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-white/10 text-cyan-200">
+      <span className="flex min-w-0 flex-wrap items-center gap-0.5">
+        <button type="button" onClick={openInterpreter} aria-label="Открыть в интерпретаторе" className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-info-strong text-info-ink">
           <I.Play className="h-3 w-3" />Интерпретатор
         </button>
-        <button type="button" onClick={copy} aria-label="Скопировать код" className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-white/10">
+        <button type="button" onClick={copy} aria-label="Скопировать код" className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-info-strong">
           <I.Copy className="h-3 w-3" />{copied ? 'Готово' : 'Копировать'}
         </button>
       </span>
     </div>
-    <pre className="chat-code-block overflow-x-auto rounded-xl border border-violet-300/30 bg-slate-950/90 px-3 py-2.5 whitespace-pre language-python"><code className="language-python" {...(html ? { dangerouslySetInnerHTML: { __html: html } } : {})}>{html ? undefined : code}</code></pre>
+    <pre className="chat-code-block overflow-x-auto rounded-xl border border-control bg-slate-950/90 px-3 py-2.5 whitespace-pre language-python"><code className="language-python" {...(html ? { dangerouslySetInnerHTML: { __html: html } } : {})}>{html ? undefined : code}</code></pre>
   </div>;
 }
 function MediaLightbox({ item, onClose }) {
@@ -171,7 +171,7 @@ function ChatImagePreview({ url, single, onOpen }) {
       : src
         ? <img key={attempt} src={src} alt="Фото" onError={() => setFailed(true)}
           className={single ? 'max-h-80 w-full object-contain' : 'h-full w-full object-cover'} />
-        : <span className="p-3 text-xs opacity-70">Загрузка фото…</span>}
+        : <span className="p-3 text-xs">Загрузка фото…</span>}
   </button>;
 }
 function AlbumGrid({ items, onOpen }) {
@@ -187,7 +187,7 @@ function AlbumGrid({ items, onOpen }) {
       const url = window.mediaUrl(item.url);
       return <button type="button" key={key} onClick={() => onOpen({ ...item, url })} aria-label="Открыть видео" className={`relative min-h-[104px] overflow-hidden bg-black ${items.length === 1 ? 'max-h-80' : 'aspect-square'}`}>
         <video preload="metadata" src={url} className="h-full w-full object-cover" />
-        <span className="absolute inset-0 grid place-items-center bg-black/20"><span className="grid h-10 w-10 place-items-center rounded-full bg-white/90 text-violet-700 shadow"><I.Play className="h-4 w-4" /></span></span>
+        <span className="absolute inset-0 grid place-items-center bg-black/20"><span className="grid h-10 w-10 place-items-center rounded-full bg-raised text-link shadow"><I.Play className="h-4 w-4" /></span></span>
       </button>;
     })}
   </div>;
@@ -195,19 +195,19 @@ function AlbumGrid({ items, onOpen }) {
 
 function ReplyQuote({ reply, mine, onJumpTo }) {
   if (!reply) return null;
-  return <button type="button" onClick={() => onJumpTo?.(reply.public_id)} className={`mb-2 w-full rounded-xl border-l-2 px-3 py-2 text-left text-xs transition hover:brightness-95 ${mine ? 'border-white/70 bg-white/15 text-white/90' : 'border-violet-500 bg-violet-50 text-ink/80'}`}>
+  return <button type="button" onClick={() => onJumpTo?.(reply.public_id)} className={`mb-2 w-full rounded-xl border-l-2 px-3 py-2 text-left text-xs transition hover:brightness-95 ${mine ? 'border-white/70 bg-white/15 text-white/90' : 'border-violet-500 bg-info text-secondary'}`}>
     <div className="mb-0.5 font-semibold">{reply.sender ? chatParticipantName(reply.sender) : 'Сообщение'}</div>
-    <div className="line-clamp-2 opacity-75">{reply.is_deleted ? 'Сообщение удалено' : (reply.body_preview || 'Вложение')}</div>
+    <div className="line-clamp-2">{reply.is_deleted ? 'Сообщение удалено' : (reply.body_preview || 'Вложение')}</div>
   </button>;
 }
 function ConferenceSystemBubble({ message, navigate, inCall, onOpenWhiteboard, onOpenLessonSummary }) {
   const conf = message.conference; const canJoin = conf && ['waiting', 'active'].includes(conf.status) && !inCall;
-  return <div className="my-4 flex justify-center px-2"><div className="w-full max-w-md rounded-2xl bg-violet-500/[.06] px-4 py-3 text-center text-ink/75 ring-1 ring-violet-500/15">
-    <div className="mb-1 text-[11px] font-bold uppercase tracking-widest opacity-60">Созвон</div><div className="text-sm font-medium">{message.body}</div>
-    {conf?.status === 'completed' && (conf?.has_lesson_summary || conf?.lesson_summary_status === 'pending') && onOpenLessonSummary && <button type="button" onClick={() => onOpenLessonSummary(conf.public_id)} className="mt-3 h-9 rounded-lg bg-white px-4 text-xs font-semibold ring-1 ring-black/[.08]">{conf?.lesson_summary_status === 'pending' ? 'Конспект…' : 'Конспект урока'}</button>}
-    {conf?.status === 'completed' && conf?.has_whiteboard && onOpenWhiteboard && <button type="button" onClick={() => onOpenWhiteboard(conf.public_id)} className="mt-3 h-9 rounded-lg bg-white px-4 text-xs font-semibold ring-1 ring-black/[.08]">Снимок доски</button>}
+  return <div className="my-4 flex justify-center px-2"><div className="w-full max-w-md rounded-2xl bg-info px-4 py-3 text-center text-secondary ring-1 ring-violet-500/15">
+    <div className="mb-1 text-[11px] font-bold uppercase tracking-widest">Созвон</div><div className="text-sm font-medium">{message.body}</div>
+    {conf?.status === 'completed' && (conf?.has_lesson_summary || conf?.lesson_summary_status === 'pending') && onOpenLessonSummary && <button type="button" onClick={() => onOpenLessonSummary(conf.public_id)} className="mt-3 h-9 rounded-lg bg-surface px-4 text-xs font-semibold ring-1 ring-control">{conf?.lesson_summary_status === 'pending' ? 'Конспект…' : 'Конспект урока'}</button>}
+    {conf?.status === 'completed' && conf?.has_whiteboard && onOpenWhiteboard && <button type="button" onClick={() => onOpenWhiteboard(conf.public_id)} className="mt-3 h-9 rounded-lg bg-surface px-4 text-xs font-semibold ring-1 ring-control">Снимок доски</button>}
     {canJoin && <button type="button" onClick={() => window.openConferenceCall(navigate, conf.public_id)} className="btn-grad mt-3 h-9 rounded-lg px-4 text-xs font-semibold text-white">Войти в созвон</button>}
-    <div className="mt-2 text-[10px] text-ink/40">{formatChatTime(message.created_at)}</div>
+    <div className="mt-2 text-[10px] text-muted">{formatChatTime(message.created_at)}</div>
   </div></div>;
 }
 function MessageMenu({ mine, message, onReply, onForward, onEdit, onDelete }) {
@@ -219,13 +219,13 @@ function MessageMenu({ mine, message, onReply, onForward, onEdit, onDelete }) {
     return () => { document.removeEventListener('keydown', close); document.removeEventListener('mousedown', close); };
   }, [open]);
   const action = (callback) => () => { setOpen(false); callback?.(message); };
-  return <div ref={ref} className={`absolute top-1 z-10 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 ${mine ? '-left-9' : '-right-9'}`}>
-    <button type="button" aria-label="Открыть меню сообщения" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="grid h-8 w-8 place-items-center rounded-lg bg-white text-ink/65 shadow-sm ring-1 ring-black/[.08]"><I.More className="h-4 w-4" /></button>
-    {open && <div role="menu" className={`absolute mt-1 min-w-[140px] overflow-hidden rounded-xl bg-white py-1 text-left shadow-soft ring-1 ring-black/[.08] ${mine ? 'right-0' : 'left-0'}`}>
-      <button type="button" role="menuitem" onClick={action(onReply)} className="w-full px-3 py-2 text-left text-xs font-semibold text-ink hover:bg-black/[.03]">Ответить</button>
-      <button type="button" role="menuitem" onClick={action(onForward)} className="w-full px-3 py-2 text-left text-xs font-semibold text-ink hover:bg-black/[.03]">Переслать</button>
-      {mine && ['text', 'code'].includes(message.kind) && <button type="button" role="menuitem" onClick={action(onEdit)} className="w-full px-3 py-2 text-left text-xs font-semibold text-ink hover:bg-black/[.03]">Изменить</button>}
-      {mine && <button type="button" role="menuitem" onClick={action(onDelete)} className="w-full px-3 py-2 text-left text-xs font-semibold text-red-600 hover:bg-red-50">Удалить</button>}
+  return <div ref={ref} className={`absolute top-1 z-10 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 ${mine ? '-left-9' : '-right-9'}`}>
+    <button type="button" aria-label="Открыть меню сообщения" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="grid h-8 w-8 place-items-center rounded-lg bg-surface text-secondary shadow-sm ring-1 ring-control"><I.More className="h-4 w-4" /></button>
+    {open && <div role="menu" className={`absolute mt-1 min-w-[140px] overflow-hidden rounded-xl bg-raised py-1 text-left shadow-soft ring-1 ring-line ${mine ? 'right-0' : 'left-0'}`}>
+      <button type="button" role="menuitem" onClick={action(onReply)} className="w-full px-3 py-2 text-left text-xs font-semibold text-fg hover:bg-hover">Ответить</button>
+      <button type="button" role="menuitem" onClick={action(onForward)} className="w-full px-3 py-2 text-left text-xs font-semibold text-fg hover:bg-hover">Переслать</button>
+      {mine && ['text', 'code'].includes(message.kind) && <button type="button" role="menuitem" onClick={action(onEdit)} className="w-full px-3 py-2 text-left text-xs font-semibold text-fg hover:bg-hover">Изменить</button>}
+      {mine && <button type="button" role="menuitem" onClick={action(onDelete)} className="w-full px-3 py-2 text-left text-xs font-semibold text-danger-ink hover:bg-danger">Удалить</button>}
     </div>}
   </div>;
 }
@@ -233,17 +233,17 @@ function ChatBubble({ message, mine, editing, editBusy, onEdit, onDelete, onRepl
   const [editText, setEditText] = React.useState(message.body || ''); const [lightbox, setLightbox] = React.useState(null);
   React.useEffect(() => { if (editing) setEditText(message.body || ''); }, [editing, message.body]);
   if (message.kind === 'system') return <ConferenceSystemBubble message={message} navigate={navigate} inCall={inCall} onOpenWhiteboard={onOpenWhiteboard} onOpenLessonSummary={onOpenLessonSummary} />;
-  if (message.is_deleted) return <div data-msg-id={message.public_id} className={`my-1.5 flex ${mine ? 'justify-end' : 'justify-start'}`}><div className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm italic text-ink/40 ${mine ? 'bg-violet-500/8' : 'bg-black/[.04]'}`}>{mine ? 'Вы удалили сообщение' : 'Сообщение удалено'}</div></div>;
-  if (editing) return <div className={`my-1.5 flex ${mine ? 'justify-end' : 'justify-start'}`}><div className="w-full max-w-[85%] space-y-2 sm:max-w-[70%]"><textarea value={editText} disabled={editBusy} onChange={(e) => setEditText(e.target.value)} rows={message.kind === 'code' ? 8 : 3} className={`w-full resize-y rounded-xl px-4 py-3 text-sm outline-none ring-1 ring-violet-300 ${message.kind === 'code' ? 'font-mono text-xs' : ''}`} /><div className="flex justify-end gap-2"><button type="button" onClick={onCancelEdit} className="h-9 rounded-lg bg-white px-3 text-xs font-semibold ring-1 ring-black/[.08]">Отмена</button><button type="button" disabled={editBusy || !editText.trim()} onClick={() => onSaveEdit(editText.trim())} className="btn-grad h-9 rounded-lg px-3 text-xs font-semibold text-white disabled:opacity-50">{editBusy ? '…' : 'Сохранить'}</button></div></div></div>;
+  if (message.is_deleted) return <div data-msg-id={message.public_id} className={`my-1.5 flex ${mine ? 'justify-end' : 'justify-start'}`}><div className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm italic text-muted ${mine ? 'bg-info' : 'bg-hover'}`}>{mine ? 'Вы удалили сообщение' : 'Сообщение удалено'}</div></div>;
+  if (editing) return <div className={`my-1.5 flex ${mine ? 'justify-end' : 'justify-start'}`}><div className="w-full max-w-[85%] space-y-2 sm:max-w-[70%]"><textarea value={editText} disabled={editBusy} onChange={(e) => setEditText(e.target.value)} rows={message.kind === 'code' ? 8 : 3} className={`w-full resize-y rounded-xl px-4 py-3 text-sm outline-none ring-1 ring-control ${message.kind === 'code' ? 'font-mono text-xs' : ''}`} /><div className="flex justify-end gap-2"><button type="button" onClick={onCancelEdit} className="h-9 rounded-lg bg-field px-3 text-xs font-semibold ring-1 ring-control">Отмена</button><button type="button" disabled={editBusy || !editText.trim()} onClick={() => onSaveEdit(editText.trim())} className="btn-grad h-9 rounded-lg px-3 text-xs font-semibold text-white disabled:opacity-50">{editBusy ? '…' : 'Сохранить'}</button></div></div></div>;
   const media = messageAttachments(message); const source = message.forwarded_from;
   const sourceName = source?.sender ? chatParticipantName(source.sender) : source?.first_name || source?.name || source?.email || '';
-  return <><div data-msg-id={message.public_id} className={`group my-1.5 flex scroll-mt-6 transition duration-300 ${mine ? 'justify-end' : 'justify-start'} ${message.pending ? 'opacity-60' : ''}`}><div className={`relative max-w-[85%] break-words rounded-2xl px-4 py-2.5 text-sm sm:max-w-[70%] ${mine ? 'rounded-br-md bg-violet-600/95 text-white shadow-sm' : 'rounded-bl-md bg-white text-ink ring-1 ring-black/[.06]'}`}>
+  return <><div data-msg-id={message.public_id} className={`group my-1.5 flex scroll-mt-6 transition duration-300 ${mine ? 'justify-end' : 'justify-start'} ${message.pending ? 'cursor-progress' : ''}`}><div className={`relative max-w-[85%] break-words rounded-2xl px-4 py-2.5 text-sm sm:max-w-[70%] ${mine ? 'rounded-br-md btn-grad text-white shadow-sm' : 'rounded-bl-md bg-surface text-fg ring-1 ring-line'}`}>
     <MessageMenu mine={mine} message={message} onReply={onReply} onForward={onForward} onEdit={onEdit} onDelete={onDelete} />
-    {source && <div className={`mb-1 text-[10px] font-bold uppercase tracking-wide ${mine ? 'text-white/70' : 'text-ink/45'}`}>Переслано{sourceName ? ` от ${sourceName}` : ''}</div>}
+    {source && <div className={`mb-1 text-[10px] font-bold uppercase tracking-wide ${mine ? 'text-white/90' : 'text-muted'}`}>Переслано{sourceName ? ` от ${sourceName}` : ''}</div>}
     <ReplyQuote reply={message.reply_to} mine={mine} onJumpTo={onJumpTo} />
     {media.length > 0 && <AlbumGrid items={media} onOpen={setLightbox} />}
     {message.kind === 'code' ? <PythonCodeBlock code={message.body} navigate={navigate} /> : message.body && <div className="whitespace-pre-wrap">{message.body}</div>}
-    <div className={`mt-1 text-[10px] ${mine ? 'text-white/65' : 'text-ink/40'}`}>{message.pending ? 'Отправка…' : formatChatTime(message.created_at)}{message.show_edited && message.edited_at ? ' · изменено' : ''}</div>
+    <div className={`mt-1 text-[10px] ${mine ? 'text-white/90' : 'text-muted'}`}>{message.pending ? 'Отправка…' : formatChatTime(message.created_at)}{message.show_edited && message.edited_at ? ' · изменено' : ''}</div>
   </div></div>{lightbox && <MediaLightbox item={lightbox} onClose={() => setLightbox(null)} />}</>;
 }
 function ChatComposer({ disabled, onSend, sending, embedded = false, replyTo, onCancelReply }) {
@@ -256,16 +256,16 @@ function ChatComposer({ disabled, onSend, sending, embedded = false, replyTo, on
     const body = text.trim(); if (disabled || sending || (!body && !files.length)) return;
     try { await onSend({ kind: mode === 'code' ? 'code' : 'text', body, files, reply_to: replyTo?.public_id || null }); setText(''); setFiles([]); onCancelReply?.(); inputRef.current?.focus(); } catch (_) { /* error shown by thread */ }
   };
-  const control = embedded ? 'bg-white/10 text-white ring-1 ring-white/15 hover:bg-white/15' : 'bg-white text-ink/70 ring-1 ring-black/[.08] hover:bg-black/[.03]';
-  return <div className={`border-t px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-4 sm:pb-4 ${embedded ? 'border-white/10 bg-[#0a1020]' : 'border-black/[.06] bg-white'}`}>
-    {replyTo && <div className={`mb-2 flex items-start gap-2 rounded-xl px-3 py-2 text-xs ${embedded ? 'bg-white/8 text-white/85' : 'bg-violet-500/[.08] text-ink/80'}`}><div className="min-w-0 flex-1"><b>Ответ · {chatParticipantName(replyTo.sender)}</b><div className="truncate opacity-70">{replyTo.body_preview || messagePreview(replyTo)}</div></div><button type="button" aria-label="Отменить ответ" onClick={onCancelReply} className="grid h-7 w-7 place-items-center rounded-lg bg-black/5"><I.X className="h-4 w-4" /></button></div>}
-    {files.length > 0 && <div className={`mb-2 rounded-xl p-2 ${embedded ? 'bg-white/8' : 'bg-black/[.03]'}`}><div className="mb-2 flex justify-between text-xs font-semibold"><span>{files.length === 1 ? 'Вложение' : `Альбом · ${files.length}`}</span><button type="button" onClick={() => setFiles([])} className="text-violet-600">Очистить</button></div><div className="flex gap-2 overflow-x-auto">{previews.map(({ file, url }, index) => <div key={`${file.name}-${index}`} className="relative shrink-0">{file.type.startsWith('image/') ? <img src={url} alt="" className="h-16 w-16 rounded-lg object-cover" /> : <div className="grid h-16 w-16 place-items-center rounded-lg bg-slate-900 text-white"><I.Play className="h-4 w-4" /></div>}<button type="button" aria-label={`Удалить файл ${file.name}`} onClick={() => setFiles((all) => all.filter((_, i) => i !== index))} className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-black/75 text-white"><I.X className="h-3 w-3" /></button></div>)}</div></div>}
+  const control = 'bg-surface text-secondary ring-1 ring-control hover:bg-hover';
+  return <div className={`border-t px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-4 sm:pb-4 ${embedded ? 'border-line bg-raised' : 'border-line bg-surface'}`}>
+    {replyTo && <div className="mb-2 flex items-start gap-2 rounded-xl px-3 py-2 text-xs bg-info text-secondary"><div className="min-w-0 flex-1"><b>Ответ · {chatParticipantName(replyTo.sender)}</b><div className="truncate text-secondary">{replyTo.body_preview || messagePreview(replyTo)}</div></div><button type="button" aria-label="Отменить ответ" onClick={onCancelReply} className="grid h-7 w-7 place-items-center rounded-lg bg-black/5"><I.X className="h-4 w-4" /></button></div>}
+    {files.length > 0 && <div className={`mb-2 rounded-xl p-2 ${embedded ? 'bg-field' : 'bg-hover'}`}><div className="mb-2 flex justify-between text-xs font-semibold"><span>{files.length === 1 ? 'Вложение' : `Альбом · ${files.length}`}</span><button type="button" onClick={() => setFiles([])} className="text-link">Очистить</button></div><div className="flex gap-2 overflow-x-auto">{previews.map(({ file, url }, index) => <div key={`${file.name}-${index}`} className="relative shrink-0">{file.type.startsWith('image/') ? <img src={url} alt="" className="h-16 w-16 rounded-lg object-cover" /> : <div className="grid h-16 w-16 place-items-center rounded-lg bg-slate-900 text-white"><I.Play className="h-4 w-4" /></div>}<button type="button" aria-label={`Удалить файл ${file.name}`} onClick={() => setFiles((all) => all.filter((_, i) => i !== index))} className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-black/75 text-white"><I.X className="h-3 w-3" /></button></div>)}</div></div>}
     <div className="flex items-end gap-2"><input ref={fileRef} type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
       <button type="button" aria-label="Прикрепить фото или видео" title="Прикрепить фото или видео" disabled={disabled || sending || files.length >= CHAT_MAX_ALBUM} onClick={() => fileRef.current?.click()} className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl disabled:opacity-50 ${control}`}><I.Paperclip className="h-4 w-4" /></button>
       <button type="button" aria-label="Включить режим Python-кода" title="Python-код" disabled={disabled || sending || files.length > 0} onClick={() => setMode((v) => v === 'code' ? 'text' : 'code')} className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl disabled:opacity-50 ${mode === 'code' ? 'btn-grad text-white' : control}`}><I.Code className="h-4 w-4" /></button>
-      <textarea ref={inputRef} rows={mode === 'code' ? 5 : 1} value={text} disabled={disabled || sending} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && mode !== 'code') { e.preventDefault(); submit(); } }} onPaste={(e) => { const pasted = Array.from(e.clipboardData?.items || []).filter((v) => v.type.startsWith('image/')).map((v) => v.getAsFile()).filter(Boolean); if (pasted.length) { e.preventDefault(); addFiles(pasted); } }} placeholder={files.length ? 'Подпись к альбому (необязательно)…' : mode === 'code' ? 'Вставьте Python-код…' : 'Напишите сообщение…'} className={`min-h-[44px] max-h-48 min-w-0 flex-1 resize-y rounded-xl px-3 py-3 text-sm outline-none disabled:opacity-50 ${mode === 'code' ? 'font-mono text-xs' : ''} ${embedded ? 'bg-white/10 text-white placeholder:text-white/40 ring-1 ring-white/15 focus:ring-violet-400' : 'ring-1 ring-black/[.08] focus:ring-violet-400'}`} />
+      <textarea ref={inputRef} rows={mode === 'code' ? 5 : 1} value={text} disabled={disabled || sending} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && mode !== 'code') { e.preventDefault(); submit(); } }} onPaste={(e) => { const pasted = Array.from(e.clipboardData?.items || []).filter((v) => v.type.startsWith('image/')).map((v) => v.getAsFile()).filter(Boolean); if (pasted.length) { e.preventDefault(); addFiles(pasted); } }} placeholder={files.length ? 'Подпись к альбому (необязательно)…' : mode === 'code' ? 'Вставьте Python-код…' : 'Напишите сообщение…'} className={`min-h-[44px] max-h-48 min-w-0 flex-1 resize-y rounded-xl px-3 py-3 text-sm outline-none disabled:opacity-50 ${mode === 'code' ? 'font-mono text-xs' : ''} bg-field ring-1 ring-control focus:ring-focus`} />
       <button type="button" aria-label="Отправить сообщение" title="Отправить" disabled={disabled || sending || (!text.trim() && !files.length)} onClick={submit} className="btn-grad grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white disabled:opacity-50">{sending ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <I.Send className="h-4 w-4" />}</button>
-    </div>{mode === 'code' && <div className={`mt-1.5 text-[11px] ${embedded ? 'text-violet-200/70' : 'text-ink/45'}`}>Python · Enter добавляет новую строку</div>}
+    </div>{mode === 'code' && <div className="mt-1.5 text-[11px] text-muted">Python · Enter добавляет новую строку</div>}
   </div>;
 }
 function ForwardModal({ open, threads, currentThreadId, onClose, onPick, busy }) {
@@ -276,7 +276,7 @@ function ForwardModal({ open, threads, currentThreadId, onClose, onPick, busy })
     document.addEventListener('keydown', keys); return () => { clearTimeout(timer); document.removeEventListener('keydown', keys); previous?.focus?.(); };
   }, [open, onClose]);
   if (!open) return null; const options = threads.filter((t) => t.public_id !== currentThreadId);
-  return <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onMouseDown={onClose}><div ref={dialogRef} tabIndex="-1" role="dialog" aria-modal="true" aria-label="Переслать в диалог" onMouseDown={(e) => e.stopPropagation()} className="max-h-[85dvh] w-full max-w-md rounded-t-2xl bg-white shadow-soft outline-none sm:rounded-2xl"><div className="flex items-center justify-between border-b border-black/[.06] px-4 py-3"><b>Переслать в диалог</b><button type="button" aria-label="Закрыть" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg ring-1 ring-black/[.08]"><I.X className="h-4 w-4" /></button></div><div className="max-h-[65dvh] overflow-y-auto p-2">{options.length ? options.map((t) => <button key={t.public_id} type="button" disabled={busy} onClick={() => onPick(t)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-black/[.03] disabled:opacity-50"><ChatAvatar user={t.other_participant} size="sm" /><span className="min-w-0"><b className="block truncate text-sm">{chatParticipantName(t.other_participant)}</b><span className="block truncate text-xs text-ink/45">{t.last_message_preview || 'Нет сообщений'}</span></span></button>) : <EmptyState title="Нет других диалогов">Сначала откройте ещё один чат.</EmptyState>}</div></div></div>;
+  return <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onMouseDown={onClose}><div ref={dialogRef} tabIndex="-1" role="dialog" aria-modal="true" aria-label="Переслать в диалог" onMouseDown={(e) => e.stopPropagation()} className="max-h-[85dvh] w-full max-w-md rounded-t-2xl bg-raised shadow-soft outline-none sm:rounded-2xl"><div className="flex items-center justify-between border-b border-control px-4 py-3"><b>Переслать в диалог</b><button type="button" aria-label="Закрыть" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg ring-1 ring-control"><I.X className="h-4 w-4" /></button></div><div className="max-h-[65dvh] overflow-y-auto p-2">{options.length ? options.map((t) => <button key={t.public_id} type="button" disabled={busy} onClick={() => onPick(t)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-hover disabled:opacity-50"><ChatAvatar user={t.other_participant} size="sm" /><span className="min-w-0"><b className="block truncate text-sm">{chatParticipantName(t.other_participant)}</b><span className="block truncate text-xs text-muted">{t.last_message_preview || 'Нет сообщений'}</span></span></button>) : <EmptyState title="Нет других диалогов">Сначала откройте ещё один чат.</EmptyState>}</div></div></div>;
 }
 const CHAT_PRESENCE_LABELS = {
   online: 'В сети',
@@ -305,7 +305,7 @@ function ChatPresence({ threadId, embedded }) {
     const timer = setInterval(load, 15000);
     return () => { controller.abort(); clearInterval(timer); };
   }, [threadId]);
-  return <div className={`text-[11px] ${status === 'online' ? 'font-semibold text-emerald-600' : embedded ? 'text-white/45' : 'text-ink/50'}`}>
+  return <div className={`text-[11px] ${status === 'online' ? 'font-semibold text-success-ink' : 'text-muted'}`}>
     {CHAT_PRESENCE_LABELS[status] || 'Статус недоступен'}
   </div>;
 }
@@ -332,17 +332,17 @@ function ChatPrivacySettings() {
     finally { setBusy(false); }
   };
   return <details onToggle={(e) => { if (e.currentTarget.open) load(); }} className="relative">
-    <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-semibold hover:bg-black/[.04]">
+    <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-semibold hover:bg-hover">
       <I.Settings className="h-4 w-4" />Настройки чата
     </summary>
-    <div className="absolute right-0 z-30 mt-2 w-72 max-w-[85vw] rounded-xl bg-white p-4 text-ink shadow-soft ring-1 ring-black/[.08]">
+    <div className="absolute right-0 z-30 mt-2 w-72 max-w-[85vw] rounded-xl bg-raised p-4 text-fg shadow-soft ring-1 ring-line">
       <label className="flex items-start gap-2 text-sm font-semibold">
         <input type="checkbox" checked={hidden === true} disabled={hidden === null || busy}
           onChange={(e) => save(e.target.checked)} className="mt-1" />
         Скрывать статус «В сети»
       </label>
-      <p className="mt-2 text-xs text-ink/60">Собеседники увидят только примерный период активности, например «Был(а) недавно».</p>
-      {error && <p role="alert" className="mt-2 text-xs text-red-700">{error}</p>}
+      <p className="mt-2 text-xs text-muted">Собеседники увидят только примерный период активности, например «Был(а) недавно».</p>
+      {error && <p role="alert" className="mt-2 text-xs text-danger-ink">{error}</p>}
     </div>
   </details>;
 }
@@ -353,7 +353,7 @@ function ChatThreadView({ thread, onBack, compact = false, embedded = false, inC
   React.useEffect(() => { markedRef.current = onMarkedRead; activityRef.current = onThreadActivity; unreadRef.current = onUnreadMessage; }, [onMarkedRead, onThreadActivity, onUnreadMessage]);
   const notifyActivity = React.useCallback((message) => activityRef.current?.({ threadId: thread?.public_id, preview: messagePreview(message), lastMessageAt: message?.created_at || new Date().toISOString() }), [thread?.public_id]);
   const scrollToBottom = React.useCallback((force = false) => { const node = listRef.current; if (node && (force || stickRef.current)) node.scrollTop = node.scrollHeight; }, []);
-  const jumpTo = React.useCallback((id) => { const node = listRef.current?.querySelector(`[data-msg-id="${id}"]`); if (!node) return; node.scrollIntoView({ behavior: 'smooth', block: 'center' }); node.classList.add('ring-2', 'ring-violet-400', 'ring-offset-2'); setTimeout(() => node.classList.remove('ring-2', 'ring-violet-400', 'ring-offset-2'), 1250); }, []);
+  const jumpTo = React.useCallback((id) => { const node = listRef.current?.querySelector(`[data-msg-id="${id}"]`); if (!node) return; node.scrollIntoView({ behavior: 'smooth', block: 'center' }); node.classList.add('ring-2', 'ring-control', 'ring-offset-2'); setTimeout(() => node.classList.remove('ring-2', 'ring-control', 'ring-offset-2'), 1250); }, []);
   const loadMessages = React.useCallback(async (before) => {
     if (!thread?.public_id) return; before ? setLoadingMore(true) : setLoading(true); setError('');
     try { const path = `/api/communication/chat/threads/${encodeURIComponent(thread.public_id)}/messages/`; const data = await window.fetchApiJson(before ? `${path}?before=${encodeURIComponent(before)}&limit=50` : `${path}?limit=50${markReadOnView ? '' : '&mark_read=0'}`, { auth: true }); const rows = data.results || [];
@@ -393,11 +393,11 @@ function ChatThreadView({ thread, onBack, compact = false, embedded = false, inC
   const saveEdit = async (id, body) => { setEditBusy(true); setError(''); try { const msg = await window.fetchApiJson(`/api/communication/chat/messages/${encodeURIComponent(id)}/`, { method: 'PATCH', body: { body }, auth: true }); setMessages((old) => upsertChatMessage(old, msg)); setEditingId(null); notifyActivity(msg); } catch (e) { setError(e.message || 'Не удалось сохранить'); } finally { setEditBusy(false); } };
   const deleteMessage = async (id) => { if (!id) return; setError(''); try { const msg = await window.fetchApiJson(`/api/communication/chat/messages/${encodeURIComponent(id)}/`, { method: 'DELETE', auth: true }); setMessages((old) => upsertChatMessage(old, msg)); notifyActivity(msg); } catch (e) { setError(e.message || 'Не удалось удалить'); } finally { setPendingDeleteId(null); } };
   const forwardTo = async (target) => { if (!forwardMsg?.public_id || !target?.public_id) return; setForwardBusy(true); try { await window.fetchApiJson(`/api/communication/chat/messages/${encodeURIComponent(forwardMsg.public_id)}/forward/`, { method: 'POST', body: { thread: target.public_id }, auth: true }); setForwardMsg(null); notifyActivity({ created_at: new Date().toISOString() }); } catch (e) { setError(e.message || 'Не удалось переслать'); } finally { setForwardBusy(false); } };
-  return <div className={`flex min-h-0 flex-col ${compact || embedded ? 'h-full' : 'h-[min(72vh,760px)]'} ${embedded ? 'bg-[#0a1020]' : 'bg-paper'}`}>
-    <div className={`flex shrink-0 items-center gap-3 border-b px-4 py-3 ${embedded ? 'border-white/10 text-white' : 'border-black/[.06] bg-white'}`}>{onBack && <button type="button" aria-label={embedded ? 'Закрыть чат' : 'К списку диалогов'} onClick={onBack} className={`grid h-9 w-9 place-items-center rounded-xl ${embedded ? 'bg-white/10' : 'md:hidden ring-1 ring-black/[.08]'}`}>{embedded ? <I.X className="h-4 w-4" /> : <I.ChevronRight className="h-5 w-5 rotate-180" />}</button>}<ChatAvatar user={other} size="sm" /><div className="min-w-0 flex-1"><button type="button" onClick={() => other?.public_id && window.openStudentProfile?.(navigate, other.public_id)} className="block max-w-full truncate text-left text-sm font-bold hover:text-violet-600">{chatParticipantName(other)}</button><ChatPresence key={thread?.public_id} threadId={thread?.public_id} embedded={embedded} /></div></div>
-    <div ref={listRef} onScroll={() => { const node = listRef.current; if (node) stickRef.current = node.scrollHeight - node.scrollTop - node.clientHeight < 80; }} className={`min-h-0 flex-1 overflow-y-auto px-3 py-4 scrollbar-thin sm:px-4 ${embedded ? 'bg-[#070b18]' : ''}`}>{hasMore && <div className="mb-3 text-center"><button type="button" disabled={loadingMore} onClick={() => messages.length && loadMessages(messages[0].created_at)} className="text-xs font-semibold text-violet-600 hover:underline">{loadingMore ? 'Загрузка…' : 'Показать раньше'}</button></div>}
-      {loading ? <div className={`py-16 text-center text-sm ${embedded ? 'text-white/45' : 'text-ink/45'}`}>Загрузка сообщений…</div> : !messages.length ? <EmptyState icon={I.Send} title="Пока нет сообщений">Начните разговор — собеседник увидит его сразу.</EmptyState> : messages.map((msg, index) => <React.Fragment key={msg.public_id}>{(!index || chatDateKey(messages[index - 1].created_at) !== chatDateKey(msg.created_at)) && <div className={`my-4 flex justify-center ${embedded ? 'text-white/45' : 'text-ink/40'}`}><span className={`rounded-full px-3 py-1 text-[11px] font-semibold ${embedded ? 'bg-white/8' : 'bg-black/[.04]'}`}>{formatChatDateLabel(msg.created_at)}</span></div>}<ChatBubble message={msg} mine={isChatMessageMine(msg, myId)} editing={editingId === msg.public_id} editBusy={editBusy} onEdit={() => setEditingId(msg.public_id)} onDelete={() => setPendingDeleteId(msg.public_id)} onReply={(m) => setReplyTo({ public_id: m.public_id, sender: m.sender, body_preview: messagePreview(m), kind: m.kind })} onForward={setForwardMsg} onSaveEdit={(body) => saveEdit(msg.public_id, body)} onCancelEdit={() => setEditingId(null)} onJumpTo={jumpTo} navigate={navigate} inCall={inCall} onOpenWhiteboard={onOpenWhiteboard} onOpenLessonSummary={onOpenLessonSummary} /></React.Fragment>)}</div>
-    {error && <div className={`mx-4 mb-2 rounded-xl px-3 py-2 text-xs ring-1 ${embedded ? 'bg-red-500/15 text-red-200 ring-red-400/30' : 'bg-red-50 text-red-700 ring-red-200'}`}>{error}</div>}
+  return <div className={`flex min-h-0 flex-col ${compact || embedded ? 'h-full' : 'h-[min(72vh,760px)]'} ${embedded ? 'bg-raised' : 'bg-paper'}`}>
+    <div className={`flex shrink-0 items-center gap-3 border-b px-4 py-3 border-line bg-surface`}>{onBack && <button type="button" aria-label={embedded ? 'Закрыть чат' : 'К списку диалогов'} onClick={onBack} className={`grid h-9 w-9 place-items-center rounded-xl ${embedded ? 'bg-hover' : 'md:hidden ring-1 ring-control'}`}>{embedded ? <I.X className="h-4 w-4" /> : <I.ChevronRight className="h-5 w-5 rotate-180" />}</button>}<ChatAvatar user={other} size="sm" /><div className="min-w-0 flex-1"><button type="button" onClick={() => other?.public_id && window.openStudentProfile?.(navigate, other.public_id)} className="block max-w-full truncate text-left text-sm font-bold hover:text-link">{chatParticipantName(other)}</button><ChatPresence key={thread?.public_id} threadId={thread?.public_id} embedded={embedded} /></div></div>
+    <div ref={listRef} onScroll={() => { const node = listRef.current; if (node) stickRef.current = node.scrollHeight - node.scrollTop - node.clientHeight < 80; }} className={`min-h-0 flex-1 overflow-y-auto px-3 py-4 scrollbar-thin sm:px-4 ${embedded ? 'bg-paper' : ''}`}>{hasMore && <div className="mb-3 text-center"><button type="button" disabled={loadingMore} onClick={() => messages.length && loadMessages(messages[0].created_at)} className="text-xs font-semibold text-link hover:underline">{loadingMore ? 'Загрузка…' : 'Показать раньше'}</button></div>}
+      {loading ? <div className="py-16 text-center text-sm text-muted">Загрузка сообщений…</div> : !messages.length ? <EmptyState icon={I.Send} title="Пока нет сообщений">Начните разговор — собеседник увидит его сразу.</EmptyState> : messages.map((msg, index) => <React.Fragment key={msg.public_id}>{(!index || chatDateKey(messages[index - 1].created_at) !== chatDateKey(msg.created_at)) && <div className="my-4 flex justify-center text-muted"><span className={`rounded-full px-3 py-1 text-[11px] font-semibold ${embedded ? 'bg-field' : 'bg-hover'}`}>{formatChatDateLabel(msg.created_at)}</span></div>}<ChatBubble message={msg} mine={isChatMessageMine(msg, myId)} editing={editingId === msg.public_id} editBusy={editBusy} onEdit={() => setEditingId(msg.public_id)} onDelete={() => setPendingDeleteId(msg.public_id)} onReply={(m) => setReplyTo({ public_id: m.public_id, sender: m.sender, body_preview: messagePreview(m), kind: m.kind })} onForward={setForwardMsg} onSaveEdit={(body) => saveEdit(msg.public_id, body)} onCancelEdit={() => setEditingId(null)} onJumpTo={jumpTo} navigate={navigate} inCall={inCall} onOpenWhiteboard={onOpenWhiteboard} onOpenLessonSummary={onOpenLessonSummary} /></React.Fragment>)}</div>
+    {error && <div className="mx-4 mb-2 rounded-xl bg-danger px-3 py-2 text-xs text-danger-ink ring-1 ring-line">{error}</div>}
     <ChatComposer disabled={!thread} onSend={sendMessage} sending={sending} embedded={embedded} replyTo={replyTo} onCancelReply={() => setReplyTo(null)} />
     {window.ConfirmDialog && (
       <window.ConfirmDialog
@@ -435,28 +435,28 @@ function ChatContacts({ onPick }) {
     return () => { cancelled = true; clearTimeout(timer); };
   }, [query, page]);
 
-  return <section className="space-y-2 bg-sky-50 px-4 py-3" aria-label="Команда Академии">
-    <label className="block text-xs font-semibold text-sky-900">
+  return <section className="space-y-2 bg-info px-4 py-3" aria-label="Команда Академии">
+    <label className="block text-xs font-semibold text-info-ink">
       Поиск команды
       <input autoFocus type="search" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }}
-        placeholder="Имя или фамилия" className="mt-1 h-9 w-full rounded-lg bg-white px-2 ring-1 ring-sky-200" />
+        placeholder="Имя или фамилия" className="mt-1 h-9 w-full rounded-lg bg-field px-2 ring-1 ring-control" />
     </label>
-    {state.loading && <p role="status" className="text-xs text-ink/60">Загрузка…</p>}
-    {state.error && <p role="alert" className="text-xs text-red-700">{state.error}</p>}
-    {!state.loading && !state.error && !state.rows.length && <p className="text-xs text-ink/60">Контакты не найдены.</p>}
+    {state.loading && <p role="status" className="text-xs text-muted">Загрузка…</p>}
+    {state.error && <p role="alert" className="text-xs text-danger-ink">{state.error}</p>}
+    {!state.loading && !state.error && !state.rows.length && <p className="text-xs text-muted">Контакты не найдены.</p>}
     <ul className="max-h-64 space-y-1 overflow-y-auto">
       {state.rows.map((person) => <li key={person.public_id}>
         <button type="button" onClick={() => onPick(person.public_id)}
-          className="flex w-full items-center gap-2 rounded-xl bg-white px-2 py-2 text-left hover:bg-sky-100">
+          className="flex w-full items-center gap-2 rounded-xl bg-surface px-2 py-2 text-left hover:bg-info-strong">
           <ChatAvatar user={person} size="sm" />
           <span className="min-w-0">
             <strong className="block truncate text-xs">{chatParticipantName(person)}</strong>
-            <span className="text-[11px] text-ink/60">{person.role === 'admin' ? 'Администратор' : 'Ментор'}</span>
+            <span className="text-[11px] text-muted">{person.role === 'admin' ? 'Администратор' : 'Ментор'}</span>
           </span>
         </button>
       </li>)}
     </ul>
-    {(page > 1 || state.next) && <div className="flex justify-between gap-2 text-xs font-semibold text-sky-800">
+    {(page > 1 || state.next) && <div className="flex justify-between gap-2 text-xs font-semibold text-info-ink">
       <button type="button" disabled={page === 1 || state.loading} onClick={() => setPage(page - 1)}>Назад</button>
       <button type="button" disabled={!state.next || state.loading} onClick={() => setPage(page + 1)}>Дальше</button>
     </div>}
@@ -480,11 +480,11 @@ function MessagesPage({ navigate, hashParams }) {
     else window.openChatWithUser(navigate, id);
   };
   return <div data-screen-label="Messages" className="min-h-[calc(100dvh-4rem)] bg-paper">{previewConfId && WhiteboardPreviewModal && <WhiteboardPreviewModal conferenceId={previewConfId} onClose={() => setPreviewConfId(null)} />}{summaryConfId && LessonSummaryModal && <LessonSummaryModal conferenceId={summaryConfId} onClose={() => setSummaryConfId(null)} />}
-    <header className="border-b border-black/[.04] bg-white py-3 sm:py-5"><div className="mx-auto flex max-w-6xl items-baseline justify-between gap-2 px-4 sm:px-8"><div><h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">Сообщения</h1><p className="hidden text-sm text-ink/55 sm:block">Переписка с командой Академии</p></div><ChatPrivacySettings /></div></header>
-    <main className="mx-auto max-w-6xl px-0 py-0 sm:px-5 sm:py-5">{error && <div className="mx-4 mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700 ring-1 ring-red-200 sm:mx-0">{error}</div>}<div className="grid min-h-[calc(100dvh-4rem)] overflow-hidden bg-white sm:min-h-[min(76vh,780px)] sm:rounded-2xl sm:shadow-soft sm:ring-1 sm:ring-black/[.04] md:grid-cols-[300px_minmax(0,1fr)]">
-      <aside className={`border-r border-black/[.06] ${onMobileThread ? 'hidden md:block' : 'block'}`}><div className="border-b border-black/[.06] px-4 py-3"><div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-sm font-bold">Диалоги</h2><button type="button" aria-expanded={showContacts} onClick={() => setShowContacts(!showContacts)} className="rounded-lg bg-sky-50 px-2 py-1.5 text-xs font-bold text-sky-800 hover:bg-sky-100">Написать команде</button></div>{threads.length > 0 && <label className="flex h-9 items-center gap-2 rounded-lg bg-black/[.02] px-2 ring-1 ring-black/[.08]"><I.Search className="h-3.5 w-3.5 shrink-0 text-ink/40" /><input type="search" value={threadSearch} onChange={(e) => setThreadSearch(e.target.value)} placeholder="Поиск…" className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-ink/40" /></label>}</div>
+    <header className="border-b border-line bg-surface py-3 sm:py-5"><div className="mx-auto flex max-w-6xl items-baseline justify-between gap-2 px-4 sm:px-8"><div><h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">Сообщения</h1><p className="hidden text-sm text-muted sm:block">Переписка с командой Академии</p></div><ChatPrivacySettings /></div></header>
+    <main className="mx-auto max-w-6xl px-0 py-0 sm:px-5 sm:py-5">{error && <div className="mx-4 mt-4 rounded-xl bg-danger p-3 text-sm text-danger-ink ring-1 ring-line sm:mx-0">{error}</div>}<div className="grid min-h-[calc(100dvh-4rem)] overflow-hidden bg-surface sm:min-h-[min(76vh,780px)] sm:rounded-2xl sm:shadow-soft sm:ring-1 sm:ring-line md:grid-cols-[300px_minmax(0,1fr)]">
+      <aside className={`border-r border-control ${onMobileThread ? 'hidden md:block' : 'block'}`}><div className="border-b border-control px-4 py-3"><div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-sm font-bold">Диалоги</h2><button type="button" aria-expanded={showContacts} onClick={() => setShowContacts(!showContacts)} className="rounded-lg bg-info px-2 py-1.5 text-xs font-bold text-info-ink hover:bg-info-strong">Написать команде</button></div>{threads.length > 0 && <label className="flex h-9 items-center gap-2 rounded-lg bg-hover px-2 ring-1 ring-control"><I.Search className="h-3.5 w-3.5 shrink-0 text-muted" /><input type="search" value={threadSearch} onChange={(e) => setThreadSearch(e.target.value)} placeholder="Поиск…" className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted" /></label>}</div>
         {showContacts && <ChatContacts onPick={pickContact} />}
-        {loading ? <div className="p-8 text-center text-sm text-ink/45">Загрузка…</div> : !threads.length ? <EmptyState title="Пока нет диалогов">Нажмите «Написать команде», чтобы начать</EmptyState> : !filtered.length ? <EmptyState icon={I.Search} title="Ничего не найдено">Попробуйте другое имя.</EmptyState> : <ul className="max-h-[calc(100dvh-10rem)] divide-y divide-black/[.05] overflow-y-auto scrollbar-thin md:max-h-[min(72vh,700px)]">{filtered.map((thread) => { const unread = Number(thread.unread_count || 0); const active = activeThread?.public_id === thread.public_id; return <li key={thread.public_id}><button type="button" onClick={() => setActiveThread(thread)} className={`flex w-full gap-3 px-4 py-3 text-left transition hover:bg-black/[.02] ${active ? 'bg-violet-500/8' : ''}`}><ChatAvatar user={thread.other_participant} /><span className="min-w-0 flex-1"><span className="flex items-center gap-2"><b className="min-w-0 flex-1 truncate text-sm">{chatParticipantName(thread.other_participant)}</b><time className="shrink-0 text-[10px] text-ink/40">{formatRelativeListTime(thread.last_message_at)}</time></span><span className={`mt-0.5 block truncate text-xs ${unread ? 'font-semibold text-ink/80' : 'text-ink/45'}`}>{thread.last_message_preview || 'Нет сообщений'}</span></span>{unread > 0 && <span className="mt-1 grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-violet-600 px-1 text-[10px] font-bold text-white">{unread > 99 ? '99+' : unread}</span>}</button></li>; })}</ul>}
+        {loading ? <div className="p-8 text-center text-sm text-muted">Загрузка…</div> : !threads.length ? <EmptyState title="Пока нет диалогов">Нажмите «Написать команде», чтобы начать</EmptyState> : !filtered.length ? <EmptyState icon={I.Search} title="Ничего не найдено">Попробуйте другое имя.</EmptyState> : <ul className="max-h-[calc(100dvh-10rem)] divide-y divide-line overflow-y-auto scrollbar-thin md:max-h-[min(72vh,700px)]">{filtered.map((thread) => { const unread = Number(thread.unread_count || 0); const active = activeThread?.public_id === thread.public_id; return <li key={thread.public_id}><button type="button" onClick={() => setActiveThread(thread)} className={`flex w-full gap-3 px-4 py-3 text-left transition hover:bg-hover ${active ? 'bg-info' : ''}`}><ChatAvatar user={thread.other_participant} /><span className="min-w-0 flex-1"><span className="flex items-center gap-2"><b className="min-w-0 flex-1 truncate text-sm">{chatParticipantName(thread.other_participant)}</b><time className="shrink-0 text-[10px] text-muted">{formatRelativeListTime(thread.last_message_at)}</time></span><span className={`mt-0.5 block truncate text-xs ${unread ? 'font-semibold text-secondary' : 'text-muted'}`}>{thread.last_message_preview || 'Нет сообщений'}</span></span>{unread > 0 && <span className="mt-1 grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-violet-600 px-1 text-[10px] font-bold text-white">{unread > 99 ? '99+' : unread}</span>}</button></li>; })}</ul>}
       </aside>
       <section className={`min-h-0 ${onMobileThread ? 'block' : 'hidden md:block'}`}>{activeThread ? <ChatThreadView thread={activeThread} threads={threads} onBack={() => setActiveThread(null)} onThreadActivity={activity} onMarkedRead={() => activeThread?.public_id && markRead(activeThread.public_id)} navigate={navigate} onOpenWhiteboard={setPreviewConfId} onOpenLessonSummary={setSummaryConfId} /> : <div className="flex h-full min-h-[360px] items-center justify-center"><EmptyState title="Выберите диалог">Откройте переписку или нажмите «Написать команде».</EmptyState></div>}</section>
     </div></main>

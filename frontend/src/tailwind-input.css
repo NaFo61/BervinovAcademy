@@ -1,3 +1,105 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+  --ba-page: 246 248 252;
+  --ba-surface: 255 255 255;
+  --ba-raised: 255 255 255;
+  --ba-field: 255 255 255;
+  --ba-hover: 237 242 249;
+  --ba-line: 219 227 238;
+  --ba-control: 114 130 153;
+  --ba-fg: 11 18 38;
+  --ba-secondary: 55 70 93;
+  --ba-muted: 81 96 119;
+  --ba-link: 29 78 216;
+  --ba-focus: 29 78 216;
+  --ba-info: 234 243 255;
+  --ba-info-strong: 220 234 255;
+  --ba-info-ink: 23 71 166;
+  --ba-success: 232 245 237;
+  --ba-success-strong: 209 241 220;
+  --ba-success-ink: 22 101 52;
+  --ba-warning: 255 248 227;
+  --ba-warning-strong: 253 236 191;
+  --ba-warning-ink: 120 62 12;
+  --ba-danger: 255 239 242;
+  --ba-danger-strong: 254 220 226;
+  --ba-danger-ink: 166 24 54;
+  --ba-panel-shadow: 11 18 38;
+  --ba-shadow-accent: 37 99 235;
+  --ba-mesh-dots: 11 18 38;
+  --ba-mesh-glow: 1;
+  --ba-hero: linear-gradient(135deg, var(--paper), var(--paper));
+  --ba-chart-forecast: 14 116 144;
+  --ba-text-from: #1d4ed8;
+  --ba-text-to: #0e6685;
+  --ba-action-from: #1d4ed8;
+  --ba-action-to: #075e85;
+  --ba-on-action: 255 255 255;
+  --ba-scrim: 2 6 16;
+  --ba-decor-blue: #1d4ed8;
+  --ba-decor-sky: #2563eb;
+  --ba-decor-cyan: #06b6d4;
+  --ba-decor-bright: #22d3ee;
+  --paper: rgb(var(--ba-page));
+  --ink: rgb(var(--ba-fg));
+}
+
+html[data-theme="dark"] {
+  --ba-page: 11 18 32;
+  --ba-surface: 18 30 49;
+  --ba-raised: 27 43 67;
+  --ba-field: 16 25 41;
+  --ba-hover: 37 54 78;
+  --ba-line: 43 61 86;
+  --ba-control: 114 136 168;
+  --ba-fg: 241 245 252;
+  --ba-secondary: 194 206 224;
+  --ba-muted: 161 178 203;
+  --ba-link: 134 199 255;
+  --ba-focus: 125 211 252;
+  --ba-info: 20 47 80;
+  --ba-info-strong: 29 63 102;
+  --ba-info-ink: 168 212 255;
+  --ba-success: 16 53 45;
+  --ba-success-strong: 22 69 57;
+  --ba-success-ink: 133 231 195;
+  --ba-warning: 53 41 22;
+  --ba-warning-strong: 70 52 24;
+  --ba-warning-ink: 255 216 153;
+  --ba-danger: 64 31 45;
+  --ba-danger-strong: 85 39 55;
+  --ba-danger-ink: 255 172 184;
+  --ba-panel-shadow: 2 6 16;
+  --ba-shadow-accent: 2 6 16;
+  --ba-mesh-dots: 161 178 203;
+  --ba-mesh-glow: 0.24;
+  --ba-hero: linear-gradient(135deg, #192c54, #123349);
+  --ba-chart-forecast: 103 232 249;
+  --ba-text-from: #a8bbff;
+  --ba-text-to: #7dd3fc;
+}
+
+/* Prevent color transitions from mixing the two palettes during a switch. */
+html[data-theme-changing] #root *,
+html[data-theme-changing] #root *::before,
+html[data-theme-changing] #root *::after {
+  transition-property: none !important;
+}
+
+@layer base {
+  :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid rgb(var(--ba-focus));
+    outline-offset: 2px;
+  }
+
+  input::placeholder, textarea::placeholder {
+    color: rgb(var(--ba-muted));
+  }
+
+  :where(input, textarea, select) {
+    caret-color: currentColor;
+  }
+}

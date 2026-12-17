@@ -13,12 +13,12 @@ const STATUS_LABELS = {
 };
 
 const STATUS_STYLES = {
-  waiting: 'bg-amber-500/12 text-amber-800',
-  active: 'bg-emerald-500/12 text-emerald-700',
-  completed: 'bg-slate-500/12 text-slate-700',
-  declined: 'bg-red-500/12 text-red-700',
-  cancelled: 'bg-slate-500/12 text-slate-600',
-  expired: 'bg-slate-500/12 text-slate-500',
+  waiting: 'bg-warning text-warning-ink',
+  active: 'bg-success text-success-ink',
+  completed: 'bg-info text-info-ink',
+  declined: 'bg-danger text-danger-ink',
+  cancelled: 'bg-hover text-secondary',
+  expired: 'bg-hover text-muted',
 };
 
 function formatDuration(seconds) {
@@ -81,37 +81,37 @@ function StartCallPanel({ navigate, onCreated }) {
   };
 
   return (
-    <div className="bg-white rounded-2xl ring-1 ring-black/[0.04] shadow-soft p-5">
-      <div className="font-bold text-lg">Новый созвон</div>
-      <p className="text-sm text-ink/55 mt-1">Выберите ментора или найдите пользователя по имени или email</p>
+    <div className="bg-surface rounded-2xl ring-1 ring-line shadow-soft p-5">
+      <h2 className="font-bold text-lg">Новый созвон</h2>
+      <p className="text-sm text-secondary mt-1">Выберите ментора или найдите пользователя по имени или email</p>
       <div className="mt-4 flex gap-2">
         <input type="search" value={query} onChange={(e) => {
           const value = e.target.value;
           if (value.trim() !== term) setLookup(null);
           setQuery(value);
         }}
-          placeholder="Имя или email…"
-          className="flex-1 h-11 px-4 rounded-xl ring-1 ring-black/[0.08] text-sm outline-none focus:ring-violet-400"/>
+          placeholder="Имя или email…" aria-label="Имя или email"
+          className="min-w-0 flex-1 h-11 px-4 rounded-xl border border-control bg-field text-fg text-sm placeholder:text-muted"/>
       </div>
-      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
-      <div role="status" className="text-sm text-ink/55">
+      {error && <p className="mt-2 text-sm text-danger-ink">{error}</p>}
+      <div role="status" className="text-sm text-secondary">
         {!canSearch && <p className="mt-3">Введите хотя бы два символа.</p>}
         {canSearch && !currentLookup && <p className="mt-3">Загрузка собеседников…</p>}
-        {currentLookup?.error && <p className="mt-3 text-red-600">{currentLookup.error}</p>}
+        {currentLookup?.error && <p className="mt-3 text-danger-ink">{currentLookup.error}</p>}
         {currentLookup?.results?.length === 0 && (
           <p className="mt-3">{term ? 'Никого не нашли.' : 'Нет доступных менторов и администраторов.'}</p>
         )}
       </div>
       {results.length > 0 && (
-        <ul className="mt-3 divide-y divide-black/[0.06] rounded-xl ring-1 ring-black/[0.06] overflow-hidden">
+        <ul className="mt-3 divide-y divide-line rounded-xl ring-1 ring-line overflow-hidden">
           {results.map((u) => (
-            <li key={u.public_id} className="flex items-center justify-between gap-3 px-4 py-3 bg-white">
-              <div>
+            <li key={u.public_id} className="flex items-center justify-between gap-3 px-4 py-3 bg-raised">
+              <div className="min-w-0 break-words">
                 <div className="font-medium text-sm">{participantName(u)}</div>
-                <div className="text-xs text-ink/50">{u.email || u.role}</div>
+                <div className="text-xs text-muted">{u.email || u.role}</div>
               </div>
               <button type="button" disabled={creating} onClick={() => startWith(u.public_id)}
-                className="h-9 px-4 rounded-lg btn-grad text-white text-xs font-semibold disabled:opacity-50">
+                className="h-9 shrink-0 px-4 rounded-lg btn-grad text-white text-xs font-semibold disabled:opacity-50">
                 Созвон
               </button>
             </li>
@@ -191,10 +191,10 @@ function ConferencesPage({ navigate }) {
           onClose={() => setSummaryConf(null)}
         />
       )}
-      <section className="mesh-bg border-b border-black/[0.04] py-10">
+      <section className="mesh-bg border-b border-line py-10">
         <div className="max-w-4xl mx-auto px-5 sm:px-8">
           <h1 className="text-3xl font-extrabold tracking-tight">Созвоны</h1>
-          <p className="text-sm text-ink/60 mt-2">История видеоконференций с менторами и учениками</p>
+          <p className="text-sm text-secondary mt-2">История видеоконференций с менторами и учениками</p>
         </div>
       </section>
 
@@ -202,22 +202,22 @@ function ConferencesPage({ navigate }) {
         {isMentor && <StartCallPanel navigate={navigate} onCreated={load}/>}
 
         {error && (
-          <div className="p-4 rounded-xl bg-red-50 text-red-700 text-sm ring-1 ring-red-200">{error}</div>
+          <div className="p-4 rounded-xl bg-danger text-danger-ink text-sm ring-1 ring-line">{error}</div>
         )}
 
-        <div className="bg-white rounded-2xl ring-1 ring-black/[0.04] shadow-soft overflow-hidden">
-          <div className="px-5 py-4 border-b border-black/[0.06] font-bold">История</div>
+        <div className="bg-surface rounded-2xl ring-1 ring-line shadow-soft overflow-hidden">
+          <h2 className="px-5 py-4 border-b border-line font-bold">История</h2>
           {loading ? (
-            <div className="p-10 text-center text-sm text-ink/50">Загрузка…</div>
+            <div className="p-10 text-center text-sm text-muted">Загрузка…</div>
           ) : rows.length === 0 ? (
-            <div className="p-10 text-center text-sm text-ink/50">Пока нет созвонов</div>
+            <div className="p-10 text-center text-sm text-muted">Пока нет созвонов</div>
           ) : (
-            <ul className="divide-y divide-black/[0.06]">
+            <ul className="divide-y divide-line">
               {rows.map((row) => (
                 <li key={row.public_id} className="px-5 py-4 flex flex-wrap items-center gap-3">
                     <div className="flex-1 min-w-0">
                     <div className="font-semibold text-sm">{participantName(otherParty(row))}</div>
-                    <div className="text-xs text-ink/45 mt-0.5">
+                    <div className="text-xs text-muted mt-0.5">
                       {new Date(row.created_at).toLocaleString('ru-RU')}
                       {row.duration_seconds != null ? ` · ${formatDuration(row.duration_seconds)}` : ''}
                     </div>
@@ -225,18 +225,18 @@ function ConferencesPage({ navigate }) {
                   <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${STATUS_STYLES[row.status] || ''}`}>
                     {STATUS_LABELS[row.status] || row.status}
                   </span>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2 min-w-0">
                     {(row.has_lesson_summary || row.lesson_summary_status === 'pending') && (
                       <button type="button"
                         onClick={() => setSummaryConf(row)}
-                        className="h-11 px-4 rounded-lg bg-white ring-1 ring-black/[0.08] text-xs font-semibold">
+                        className="h-11 px-4 rounded-lg bg-raised ring-1 ring-control hover:bg-hover text-xs font-semibold">
                         {row.lesson_summary_status === 'pending' ? 'Конспект…' : 'Конспект'}
                       </button>
                     )}
                     {row.has_whiteboard && (
                       <button type="button"
                         onClick={() => setPreviewConf(row)}
-                        className="h-11 px-4 rounded-lg bg-white ring-1 ring-black/[0.08] text-xs font-semibold">
+                        className="h-11 px-4 rounded-lg bg-raised ring-1 ring-control hover:bg-hover text-xs font-semibold">
                         Снимок доски
                       </button>
                     )}
@@ -256,7 +256,7 @@ function ConferencesPage({ navigate }) {
                           );
                           load();
                         }}
-                        className="h-11 px-4 rounded-lg bg-white ring-1 ring-black/[0.08] text-xs font-semibold">
+                        className="h-11 px-4 rounded-lg bg-raised ring-1 ring-control hover:bg-hover text-xs font-semibold">
                         Отменить
                       </button>
                     )}

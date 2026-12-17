@@ -4,11 +4,11 @@ const I = window.I;
 const Routes = window.Routes;
 
 const KIND_META = {
-  theory: { emoji: '📖', label: 'Теория', color: 'text-blue-600 bg-blue-50' },
-  radio: { emoji: '🔘', label: 'Radio', color: 'text-violet-600 bg-violet-50' },
-  checkbox: { emoji: '☑️', label: 'Checkbox', color: 'text-cyan-600 bg-cyan-50' },
-  short_answer: { emoji: '✎', label: 'Краткий ответ', color: 'text-amber-700 bg-amber-50' },
-  coding: { emoji: '💻', label: 'Код', color: 'text-purple-600 bg-purple-50' },
+  theory: { emoji: '📖', label: 'Теория', color: 'text-link bg-info' },
+  radio: { emoji: '🔘', label: 'Radio', color: 'text-link bg-info' },
+  checkbox: { emoji: '☑️', label: 'Checkbox', color: 'text-info-ink bg-info' },
+  short_answer: { emoji: '✎', label: 'Краткий ответ', color: 'text-warning-ink bg-warning' },
+  coding: { emoji: '💻', label: 'Код', color: 'text-link bg-info' },
 };
 
 const DIFFICULTY_OPTS = [
@@ -22,8 +22,8 @@ const DIFFICULTY_OPTS = [
 function FieldLabel({ children, hint }) {
   return (
     <div className="mb-1.5">
-      <label className="text-[12px] font-semibold uppercase tracking-wider text-ink/55">{children}</label>
-      {hint && <p className="text-[11px] text-ink/40 mt-0.5 normal-case tracking-normal">{hint}</p>}
+      <label className="text-[12px] font-semibold uppercase tracking-wider text-muted">{children}</label>
+      {hint && <p className="text-[11px] text-muted mt-0.5 normal-case tracking-normal">{hint}</p>}
     </div>
   );
 }
@@ -31,7 +31,7 @@ function FieldLabel({ children, hint }) {
 function TextInput({ value, onChange, placeholder, className, readOnly }) {
   return (
     <input type="text" value={value || ''} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} readOnly={readOnly}
-      className={`w-full h-11 px-3 rounded-xl bg-white ring-1 ring-black/[0.08] text-sm focus:ring-violet-300 ${className || ''}`}/>
+      className={`w-full h-11 px-3 rounded-xl bg-field ring-1 ring-control text-sm focus:ring-focus ${className || ''}`}/>
   );
 }
 
@@ -39,18 +39,18 @@ function TextArea({ value, onChange, rows, placeholder, mono, className, readOnl
   return (
     <textarea value={value || ''} onChange={(e) => onChange(e.target.value)} rows={rows || 4} placeholder={placeholder} readOnly={readOnly}
       spellCheck={!mono}
-      className={`w-full px-3 py-2.5 rounded-xl bg-white ring-1 ring-black/[0.08] text-sm resize-y focus:ring-violet-300
+      className={`w-full px-3 py-2.5 rounded-xl bg-field ring-1 ring-control text-sm resize-y focus:ring-focus
         ${mono ? 'font-mono text-[13px]' : ''} ${className || ''}`}/>
   );
 }
 
 function EditorTabs({ tabs, active, onChange }) {
   return (
-    <div className="flex gap-1 p-1 rounded-xl bg-black/[0.04] ring-1 ring-black/[0.05] overflow-x-auto">
+    <div className="flex gap-1 p-1 rounded-xl bg-hover ring-1 ring-line overflow-x-auto">
       {tabs.map((t) => (
         <button key={t.id} type="button" onClick={() => onChange(t.id)}
           className={`px-4 py-2 rounded-lg text-[13px] font-semibold whitespace-nowrap transition-all
-            ${active === t.id ? 'bg-white text-ink shadow-sm ring-1 ring-black/[0.06]' : 'text-ink/50 hover:text-ink/75'}`}>
+            ${active === t.id ? 'bg-surface text-fg shadow-sm ring-1 ring-control' : 'text-muted hover:text-secondary'}`}>
           {t.label}
         </button>
       ))}
@@ -61,7 +61,7 @@ function EditorTabs({ tabs, active, onChange }) {
 function SolutionFields({ form, set, videoFile, setVideoFile }) {
   return (
     <div className="space-y-5">
-      <div className="p-4 rounded-xl bg-amber-50/80 border border-amber-100 text-[13px] text-amber-900/80">
+      <div className="p-4 rounded-xl bg-warning border border-line text-[13px] text-warning-ink">
         Видео и текст показываются ученику на вкладке «Эталонное решение» после правильного ответа или 3 ошибок.
       </div>
       <div>
@@ -72,7 +72,7 @@ function SolutionFields({ form, set, videoFile, setVideoFile }) {
         <FieldLabel hint="MP4 или WebM, если нет ссылки">Файл видео</FieldLabel>
         <input type="file" accept="video/mp4,video/webm,video/*"
           onChange={(e) => setVideoFile(e.target.files?.[0] || null)}
-          className="block w-full text-sm text-ink/60 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-violet-50 file:text-violet-700 file:font-semibold"/>
+          className="block w-full text-sm text-muted file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-info file:text-link file:font-semibold"/>
         {form.video?.embed_url && !videoFile && (
           <div className="mt-3">
             <window.VideoExplanation video={form.video} title="Текущее видео"/>
@@ -99,22 +99,22 @@ function OptionsEditor({ options, setOptions, multi }) {
   return (
     <div className="space-y-3">
       {options.map((opt, i) => (
-        <div key={opt.public_id || i} className="flex gap-2 items-start p-3 rounded-xl ring-1 ring-black/[0.06] bg-white">
+        <div key={opt.public_id || i} className="flex gap-2 items-start p-3 rounded-xl ring-1 ring-line bg-surface">
           <button type="button" title={multi ? 'Правильный' : 'Единственный правильный'}
             onClick={() => {
               if (multi) update(i, { is_correct: !opt.is_correct });
               else setOptions(options.map((o, j) => ({ ...o, is_correct: j === i })));
             }}
             className={`mt-1 w-6 h-6 rounded-md shrink-0 flex items-center justify-center text-xs font-bold ring-1
-              ${opt.is_correct ? 'bg-emerald-500 text-white ring-emerald-500' : 'bg-white text-ink/30 ring-black/10'}`}>
+              ${opt.is_correct ? 'bg-emerald-500 text-white ring-emerald-500' : 'bg-surface text-muted ring-control'}`}>
             {opt.is_correct ? '✓' : ''}
           </button>
           <TextInput value={opt.text} onChange={(v) => update(i, { text: v })} className="flex-1"/>
-          <button type="button" onClick={() => remove(i)} className="mt-2 text-ink/30 hover:text-red-500 px-1">×</button>
+          <button type="button" onClick={() => remove(i)} className="mt-2 text-muted hover:text-danger-ink px-1">×</button>
         </div>
       ))}
       <button type="button" onClick={add}
-        className="h-10 px-4 rounded-xl text-sm font-semibold ring-1 ring-black/[0.08] hover:bg-violet-50 hover:text-violet-700">
+        className="h-10 px-4 rounded-xl text-sm font-semibold ring-1 ring-control hover:bg-info hover:text-link">
         + Вариант
       </button>
     </div>
@@ -129,10 +129,10 @@ function TestsEditor({ tests, setTests }) {
   return (
     <div className="space-y-4">
       {tests.map((tc, i) => (
-        <div key={tc.public_id || i} className="p-4 rounded-xl ring-1 ring-black/[0.06] bg-black/[0.02] space-y-3">
+        <div key={tc.public_id || i} className="p-4 rounded-xl ring-1 ring-line bg-hover space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-ink/45">Тест {i + 1}</span>
-            <label className="flex items-center gap-2 text-xs text-ink/55">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Тест {i + 1}</span>
+            <label className="flex items-center gap-2 text-xs text-muted">
               <input type="checkbox" checked={!!tc.is_hidden} onChange={(e) => update(i, { is_hidden: e.target.checked })}/>
               Скрытый
             </label>
@@ -145,11 +145,11 @@ function TestsEditor({ tests, setTests }) {
             <FieldLabel>Ожидаемый вывод</FieldLabel>
             <TextArea mono value={tc.expected_output} onChange={(v) => update(i, { expected_output: v })} rows={2}/>
           </div>
-          <button type="button" onClick={() => remove(i)} className="text-xs text-red-500 font-semibold">Удалить тест</button>
+          <button type="button" onClick={() => remove(i)} className="text-xs text-danger-ink font-semibold">Удалить тест</button>
         </div>
       ))}
       <button type="button" onClick={add}
-        className="h-10 px-4 rounded-xl text-sm font-semibold ring-1 ring-black/[0.08] hover:bg-violet-50 hover:text-violet-700">
+        className="h-10 px-4 rounded-xl text-sm font-semibold ring-1 ring-control hover:bg-info hover:text-link">
         + Тест
       </button>
     </div>
@@ -207,20 +207,20 @@ function AttachmentsEditor({ kind, publicId, items, onChange, hideImages }) {
         : 'PDF, Word, Excel, презентации, картинки (png, jpg, svg), zip, txt, md. До 20 МБ на файл, без ограничения по числу. Ученик увидит файлы в задании.'}>
         {hideImages ? 'Документы к уроку' : 'Файлы к заданию'}
       </FieldLabel>
-      {err && <p className="mb-2 text-sm text-red-600">{err}</p>}
+      {err && <p className="mb-2 text-sm text-danger-ink">{err}</p>}
       <ul className="space-y-2 mb-3">
         {list.map((row) => (
-          <li key={row.public_id} className="flex items-center gap-2 min-h-11 px-3 py-2 rounded-xl ring-1 ring-black/[0.06] bg-white">
+          <li key={row.public_id} className="flex items-center gap-2 min-h-11 px-3 py-2 rounded-xl ring-1 ring-line bg-surface">
             <span className="flex-1 min-w-0 text-sm font-medium truncate">{row.name}</span>
-            <span className="text-[11px] text-ink/40 shrink-0">{window.formatFileSize?.(row.size)}</span>
+            <span className="text-[11px] text-muted shrink-0">{window.formatFileSize?.(row.size)}</span>
             <button type="button" onClick={() => remove(row)} disabled={busy}
-              className="h-9 px-3 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50">
+              className="h-9 px-3 rounded-lg text-xs font-semibold text-danger-ink hover:bg-danger">
               Удалить
             </button>
           </li>
         ))}
       </ul>
-      <label className="inline-flex items-center justify-center h-11 px-4 rounded-xl text-sm font-semibold ring-1 ring-black/[0.08] bg-white cursor-pointer">
+      <label className="inline-flex items-center justify-center h-11 px-4 rounded-xl text-sm font-semibold ring-1 ring-line bg-surface cursor-pointer">
         {busy ? 'Загрузка…' : '+ Файл'}
         <input
           type="file"
@@ -374,10 +374,10 @@ function LessonEditorForm({ lesson, courseId, moduleId, onSaved, onDeleted, navi
   };
 
   if (loading) {
-    return <div className="py-20 text-center text-sm text-ink/45">Загружаем урок…</div>;
+    return <div className="py-20 text-center text-sm text-muted">Загружаем урок…</div>;
   }
   if (!form) {
-    return <div className="py-20 text-center text-sm text-red-600">{error || 'Не удалось загрузить'}</div>;
+    return <div className="py-20 text-center text-sm text-danger-ink">{error || 'Не удалось загрузить'}</div>;
   }
 
   const meta = KIND_META[kind] || KIND_META.theory;
@@ -410,18 +410,18 @@ function LessonEditorForm({ lesson, courseId, moduleId, onSaved, onDeleted, navi
       )}
       <div className="flex flex-wrap items-start gap-3 mb-5 shrink-0">
         <span className={`text-xs font-bold px-2.5 py-1 rounded-lg ${meta.color}`}>{meta.emoji} {meta.label}</span>
-        <h2 className="text-xl font-extrabold text-ink flex-1 min-w-0">{form.title || 'Без названия'}</h2>
+        <h2 className="text-xl font-extrabold text-fg flex-1 min-w-0">{form.title || 'Без названия'}</h2>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={preview}
-            className="h-9 px-3 rounded-lg text-xs font-semibold ring-1 ring-black/[0.08] hover:bg-black/[0.03]">
+            className="h-9 px-3 rounded-lg text-xs font-semibold ring-1 ring-control hover:bg-hover">
             Предпросмотр ↗
           </button>
           <button type="button" onClick={handleDelete}
-            className="h-9 px-3 rounded-lg text-xs font-semibold text-red-600 ring-1 ring-red-100 hover:bg-red-50">
+            className="h-9 px-3 rounded-lg text-xs font-semibold text-danger-ink ring-1 ring-control hover:bg-danger">
             Скрыть
           </button>
           <button type="button" onClick={() => setConfirmDelete(true)}
-            className="h-9 px-3 rounded-lg text-xs font-semibold text-red-700 ring-1 ring-red-200 hover:bg-red-50">
+            className="h-9 px-3 rounded-lg text-xs font-semibold text-danger-ink ring-1 ring-control hover:bg-danger">
             Удалить
           </button>
           <button type="button" onClick={handleSave} disabled={saving}
@@ -431,8 +431,8 @@ function LessonEditorForm({ lesson, courseId, moduleId, onSaved, onDeleted, navi
         </div>
       </div>
 
-      {error && <div className="mb-3 p-3 rounded-xl bg-red-50 text-red-700 text-sm ring-1 ring-red-100">{error}</div>}
-      {success && <div className="mb-3 p-3 rounded-xl bg-emerald-50 text-emerald-700 text-sm ring-1 ring-emerald-100">{success}</div>}
+      {error && <div className="mb-3 p-3 rounded-xl bg-danger text-danger-ink text-sm ring-1 ring-line">{error}</div>}
+      {success && <div className="mb-3 p-3 rounded-xl bg-success text-success-ink text-sm ring-1 ring-line">{success}</div>}
 
       <EditorTabs tabs={tabs} active={tab} onChange={setTab}/>
 
@@ -454,7 +454,7 @@ function LessonEditorForm({ lesson, courseId, moduleId, onSaved, onDeleted, navi
                   <FieldLabel hint="MP4 или WebM">Файл видео</FieldLabel>
                   <input type="file" accept="video/mp4,video/webm,video/*"
                     onChange={(e) => setVideoFile(e.target.files?.[0] || null)}
-                    className="block w-full text-sm text-ink/60 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-violet-50 file:text-violet-700 file:font-semibold"/>
+                    className="block w-full text-sm text-muted file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-info file:text-link file:font-semibold"/>
                   {form.video?.embed_url && !videoFile && (
                     <div className="mt-3">
                       <window.VideoExplanation video={form.video} title="Текущее видео"/>
@@ -488,7 +488,7 @@ function LessonEditorForm({ lesson, courseId, moduleId, onSaved, onDeleted, navi
             {(kind === 'radio' || kind === 'checkbox' || kind === 'short_answer') && (
               <div>
                 <FieldLabel>Текст вопроса</FieldLabel>
-                {form.archive_task_public_id && <p className="mb-2 text-sm text-violet-700">Условие, ответ и решение редактируются в архиве заданий.</p>}
+                {form.archive_task_public_id && <p className="mb-2 text-sm text-link">Условие, ответ и решение редактируются в архиве заданий.</p>}
                 <TextArea value={form.question_text} onChange={(v) => setForm({ ...form, question_text: v })} rows={4} readOnly={!!form.archive_task_public_id}/>
               </div>
             )}
@@ -504,7 +504,7 @@ function LessonEditorForm({ lesson, courseId, moduleId, onSaved, onDeleted, navi
                   <select
                     value={form.answer_normalize || 'strip_casefold'}
                     onChange={(e) => setForm({ ...form, answer_normalize: e.target.value })}
-                    className="w-full h-11 px-3 rounded-xl bg-white ring-1 ring-black/[0.08] text-sm"
+                    className="w-full h-11 px-3 rounded-xl bg-field ring-1 ring-control text-sm"
                   >
                     <option value="strip_casefold">Trim + пробелы + без регистра</option>
                     <option value="exact">Точное совпадение</option>
@@ -572,7 +572,7 @@ function LessonEditorForm({ lesson, courseId, moduleId, onSaved, onDeleted, navi
                   <div>
                     <FieldLabel>Сложность</FieldLabel>
                     <select value={form.difficulty || 'medium'} onChange={(e) => setForm({ ...form, difficulty: e.target.value })}
-                      className="w-full h-11 px-3 rounded-xl bg-white ring-1 ring-black/[0.08] text-sm">
+                      className="w-full h-11 px-3 rounded-xl bg-field ring-1 ring-control text-sm">
                       {DIFFICULTY_OPTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                     </select>
                   </div>
@@ -587,7 +587,7 @@ function LessonEditorForm({ lesson, courseId, moduleId, onSaved, onDeleted, navi
                 <TextInput value={String(form.order_index ?? '')} onChange={(v) => setForm({ ...form, order_index: Number(v) || 1 })}/>
               </div>
               <div className="flex items-end pb-1">
-                <label className="flex items-center gap-2 text-sm text-ink/70">
+                <label className="flex items-center gap-2 text-sm text-secondary">
                   <input type="checkbox" checked={form.is_active !== false} onChange={(e) => setForm({ ...form, is_active: e.target.checked })}/>
                   Опубликован
                 </label>
@@ -672,26 +672,26 @@ function GlobalAssistantPromptPanel() {
   };
 
   return (
-    <div className="mb-4 rounded-2xl ring-1 ring-violet-200/80 bg-violet-50/40 overflow-hidden">
+    <div className="mb-4 rounded-2xl ring-1 ring-line bg-info overflow-hidden">
       <button type="button" onClick={() => setOpen((v) => !v)}
-        className="w-full flex items-center gap-2 px-4 py-3 text-left hover:bg-violet-50/80">
-        <span className="text-sm font-semibold text-violet-900">Общий промпт ИИ (вся школа)</span>
-        <span className="text-[11px] text-violet-700/70 ml-auto">{open ? 'Скрыть' : 'Настроить'}</span>
+        className="w-full flex items-center gap-2 px-4 py-3 text-left hover:bg-info">
+        <span className="text-sm font-semibold text-link">Общий промпт ИИ (вся школа)</span>
+        <span className="text-[11px] text-link ml-auto">{open ? 'Скрыть' : 'Настроить'}</span>
       </button>
       {open && (
-        <div className="px-4 pb-4 space-y-3 border-t border-violet-100">
-          <p className="text-[11px] text-ink/50 pt-3">
+        <div className="px-4 pb-4 space-y-3 border-t border-line">
+          <p className="text-[11px] text-muted pt-3">
             Правила для всей школы. Дальше добавляются: курс → модуль → урок.
             Плейсхолдеры: {'{{course}}'}, {'{{module}}'}, {'{{title}}'}, {'{{kind}}'}, {'{{condition}}'}, {'{{instructions}}'}, {'{{tests}}'}, {'{{code}}'}.
           </p>
           {loading ? (
-            <p className="text-sm text-ink/45">Загрузка…</p>
+            <p className="text-sm text-muted">Загрузка…</p>
           ) : (
             <TextArea mono value={prompt} onChange={setPrompt} rows={8}
               placeholder="Общие правила помощника…"/>
           )}
-          {err && <p className="text-sm text-red-600">{err}</p>}
-          {msg && <p className="text-sm text-emerald-700">{msg}</p>}
+          {err && <p className="text-sm text-danger-ink">{err}</p>}
+          {msg && <p className="text-sm text-success-ink">{msg}</p>}
           <button type="button" disabled={saving || loading} onClick={save}
             className="h-10 px-4 rounded-xl text-sm font-semibold bg-violet-600 text-white disabled:opacity-40">
             {saving ? 'Сохраняю…' : 'Сохранить общий промпт'}
@@ -732,23 +732,23 @@ function CoursePromptEditor({ courseId, outline, onSaved }) {
   };
 
   return (
-    <div className="mb-4 rounded-2xl ring-1 ring-sky-200/80 bg-sky-50/40 overflow-hidden">
+    <div className="mb-4 rounded-2xl ring-1 ring-line bg-info overflow-hidden">
       <button type="button" onClick={() => setOpen((v) => !v)}
-        className="w-full flex items-center gap-2 px-4 py-3 text-left hover:bg-sky-50/80">
-        <span className="text-sm font-semibold text-sky-900">Промпт ИИ курса</span>
-        <span className="text-[11px] text-sky-700/70 ml-auto">
+        className="w-full flex items-center gap-2 px-4 py-3 text-left hover:bg-info">
+        <span className="text-sm font-semibold text-info-ink">Промпт ИИ курса</span>
+        <span className="text-[11px] text-info-ink ml-auto">
           {open ? 'Скрыть' : (outline?.assistant_prompt ? 'Задан ✓' : 'Настроить')}
         </span>
       </button>
       {open && (
-        <div className="px-4 pb-4 space-y-3 border-t border-sky-100">
-          <p className="text-[11px] text-ink/50 pt-3">
+        <div className="px-4 pb-4 space-y-3 border-t border-line">
+          <p className="text-[11px] text-muted pt-3">
             Добавляется ко всем урокам этого курса. Можно вставить {'{{condition}}'} / {'{{instructions}}'},
             чтобы модель видела текст текущего задания и могла его решать.
           </p>
           <TextArea mono value={prompt} onChange={setPrompt} rows={6}
             placeholder={'Например:\nУсловие задания:\n{{condition}}\n\nРеши задачу и объясни кратко.'}/>
-          {err && <p className="text-sm text-red-600">{err}</p>}
+          {err && <p className="text-sm text-danger-ink">{err}</p>}
           <button type="button" disabled={saving} onClick={save}
             className="h-10 px-4 rounded-xl text-sm font-semibold bg-sky-600 text-white disabled:opacity-40">
             {saving ? 'Сохраняю…' : 'Сохранить промпт курса'}
@@ -806,19 +806,19 @@ function ContentPackImportPanel({ courseId, onImported }) {
   };
 
   return (
-    <div className="rounded-2xl ring-1 ring-emerald-200 bg-emerald-50/50 overflow-hidden">
+    <div className="rounded-2xl ring-1 ring-line bg-success overflow-hidden">
       <button type="button" onClick={() => setOpen((v) => !v)}
-        className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-emerald-50 transition-colors">
+        className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-success transition-colors">
         <span className="text-xl">📦</span>
         <div className="flex-1 min-w-0">
-          <div className="text-sm font-bold text-emerald-900">Импорт пакета заданий</div>
-          <div className="text-[11px] text-emerald-800/70">ZIP с manifest.json и questions.json</div>
+          <div className="text-sm font-bold text-success-ink">Импорт пакета заданий</div>
+          <div className="text-[11px] text-success-ink">ZIP с manifest.json и questions.json</div>
         </div>
-        <span className="text-[11px] text-emerald-700/70">{open ? 'Скрыть' : 'Открыть'}</span>
+        <span className="text-[11px] text-success-ink">{open ? 'Скрыть' : 'Открыть'}</span>
       </button>
       {open && (
-        <div className="px-4 pb-4 space-y-4 border-t border-emerald-100">
-          <div className="pt-3 text-[12px] text-ink/60 space-y-2">
+        <div className="px-4 pb-4 space-y-4 border-t border-line">
+          <div className="pt-3 text-[12px] text-muted space-y-2">
             <p><strong>Что положить в ZIP:</strong></p>
             <ul className="list-disc pl-5 space-y-1">
               <li><code className="text-[11px]">manifest.json</code> — куда вешать пакет (курс, модуль, pack_id)</li>
@@ -838,19 +838,19 @@ function ContentPackImportPanel({ courseId, onImported }) {
             }}
             onClick={() => inputRef.current?.click()}
             className={`rounded-xl border-2 border-dashed p-6 text-center cursor-pointer transition-colors
-              ${dragOver ? 'border-emerald-400 bg-emerald-50' : 'border-emerald-200/80 bg-white/70 hover:border-emerald-300'}`}>
+              ${dragOver ? 'border-control bg-success' : 'border-line bg-surface hover:border-control'}`}>
             <input ref={inputRef} type="file" accept=".zip,application/zip" className="hidden"
               onChange={(e) => pickFile(e.target.files?.[0] || null)} />
             <div className="text-2xl mb-2">⬆️</div>
-            <p className="text-sm font-semibold text-ink/75">
+            <p className="text-sm font-semibold text-secondary">
               {file ? file.name : 'Перетащите ZIP сюда или нажмите для выбора'}
             </p>
-            <p className="text-[11px] text-ink/45 mt-1">Только .zip</p>
+            <p className="text-[11px] text-muted mt-1">Только .zip</p>
           </div>
 
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={!file || !!busy} onClick={() => upload(true)}
-              className="h-10 px-4 rounded-xl text-sm font-semibold bg-white ring-1 ring-emerald-200 text-emerald-800 disabled:opacity-40">
+              className="h-10 px-4 rounded-xl text-sm font-semibold bg-surface ring-1 ring-control text-success-ink disabled:opacity-40">
               {busy === 'preview' ? 'Проверяю…' : 'Проверить (без записи)'}
             </button>
             <button type="button" disabled={!file || !!busy} onClick={() => upload(false)}
@@ -860,27 +860,27 @@ function ContentPackImportPanel({ courseId, onImported }) {
           </div>
 
           {error && (
-            <div className="p-3 rounded-xl bg-red-50 text-red-700 text-sm ring-1 ring-red-100">{error}</div>
+            <div className="p-3 rounded-xl bg-danger text-danger-ink text-sm ring-1 ring-line">{error}</div>
           )}
 
           {preview && (
-            <div className="p-4 rounded-xl bg-white ring-1 ring-emerald-100 space-y-3 text-sm">
-              <p className="font-semibold text-emerald-900">{preview.message}</p>
-              <div className="grid sm:grid-cols-2 gap-2 text-[12px] text-ink/65">
-                <div><span className="text-ink/40">pack_id:</span> {preview.pack_id}</div>
-                <div><span className="text-ink/40">модуль:</span> {preview.module_title}</div>
-                <div><span className="text-ink/40">создать:</span> {preview.created}</div>
-                <div><span className="text-ink/40">обновить:</span> {preview.updated}</div>
+            <div className="p-4 rounded-xl bg-surface ring-1 ring-line space-y-3 text-sm">
+              <p className="font-semibold text-success-ink">{preview.message}</p>
+              <div className="grid sm:grid-cols-2 gap-2 text-[12px] text-secondary">
+                <div><span className="text-muted">pack_id:</span> {preview.pack_id}</div>
+                <div><span className="text-muted">модуль:</span> {preview.module_title}</div>
+                <div><span className="text-muted">создать:</span> {preview.created}</div>
+                <div><span className="text-muted">обновить:</span> {preview.updated}</div>
               </div>
               {preview.lessons?.length > 0 && (
                 <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-ink/40 mb-2">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-muted mb-2">
                     Уроки в архиве ({preview.lesson_count || preview.lessons.length})
                   </div>
-                  <ul className="max-h-40 overflow-y-auto space-y-1 text-[12px] text-ink/70">
+                  <ul className="max-h-40 overflow-y-auto space-y-1 text-[12px] text-secondary">
                     {preview.lessons.map((ls) => (
                       <li key={`${ls.index}-${ls.title}`} className="flex gap-2">
-                        <span className="text-ink/35 shrink-0">{ls.index}.</span>
+                        <span className="text-muted shrink-0">{ls.index}.</span>
                         <span className="shrink-0">{KIND_META[ls.type]?.emoji || '•'}</span>
                         <span className="truncate">{ls.title}</span>
                       </li>
@@ -928,18 +928,18 @@ function ModulePromptEditor({ mod, onSaved }) {
     <div className="mt-1 mb-2">
       <button type="button"
         onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
-        className="text-[10px] font-semibold px-2 py-1 rounded-md bg-violet-50 text-violet-700 hover:bg-violet-100">
+        className="text-[10px] font-semibold px-2 py-1 rounded-md bg-info text-link hover:bg-info-strong">
         {open ? 'Скрыть промпт модуля' : (mod.assistant_prompt ? 'Промпт модуля ✓' : 'Промпт модуля')}
       </button>
       {open && (
-        <div className="mt-2 p-3 rounded-xl bg-paper ring-1 ring-black/[0.06] space-y-2" onClick={(e) => e.stopPropagation()}>
-          <p className="text-[10px] text-ink/45">
+        <div className="mt-2 p-3 rounded-xl bg-paper ring-1 ring-line space-y-2" onClick={(e) => e.stopPropagation()}>
+          <p className="text-[10px] text-muted">
             Добавляется ко всем урокам модуля (после общего и курса). Вставьте {'{{condition}}'} / {'{{instructions}}'},
             если модель должна видеть текст задания и уметь его выполнять.
           </p>
           <TextArea mono value={prompt} onChange={setPrompt} rows={5}
             placeholder={'Условие:\n{{condition}}\n\nИнструкции:\n{{instructions}}\n\nРеши и проверь по {{tests}}.'}/>
-          {err && <p className="text-xs text-red-600">{err}</p>}
+          {err && <p className="text-xs text-danger-ink">{err}</p>}
           <button type="button" disabled={saving} onClick={save}
             className="h-8 px-3 rounded-lg text-xs font-semibold bg-violet-600 text-white disabled:opacity-40">
             {saving ? '…' : 'Сохранить'}
@@ -1066,17 +1066,17 @@ function ModuleLessonList({
       rows.push(
         <div key={`unit-${unit || 'rest'}-${index}`} className="pt-1">
           <div className="flex flex-wrap items-center gap-1 px-1 pb-1">
-            <span className="text-[11px] font-bold text-ink/55">{editorUnitLabel(labelGroup)}</span>
+            <span className="text-[11px] font-bold text-muted">{editorUnitLabel(labelGroup)}</span>
             {first && (
               <>
                 <button type="button" disabled={!!rowBusy}
                   onClick={() => onHideMany(all, true)}
-                  className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-black/[0.04] hover:bg-violet-100 disabled:opacity-40">
+                  className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-hover hover:bg-info-strong disabled:opacity-40">
                   Скрыть урок
                 </button>
                 <button type="button" disabled={!!rowBusy}
                   onClick={() => onDeleteMany(all)}
-                  className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md text-red-700 hover:bg-red-50 disabled:opacity-40">
+                  className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md text-danger-ink hover:bg-danger disabled:opacity-40">
                   Удалить урок
                 </button>
               </>
@@ -1096,7 +1096,7 @@ function ModuleLessonList({
         data-order-row={mod.public_id}
         data-order-index={index}
         className={`flex items-center gap-1 px-1 py-1 rounded-xl
-          ${active ? 'bg-violet-50 ring-1 ring-violet-200' : 'hover:bg-black/[0.025]'}
+          ${active ? 'bg-info ring-1 ring-line' : 'hover:bg-hover'}
           ${!ls.is_active ? 'opacity-45' : ''}
           ${over ? 'order-row-over' : ''}
           ${dragging ? 'opacity-60' : ''}`}>
@@ -1105,18 +1105,18 @@ function ModuleLessonList({
         <button type="button"
           onClick={() => onSelect({ ...ls, module_public_id: mod.public_id })}
           className={`min-w-0 flex-1 flex items-center gap-2 px-2 py-1 rounded-lg text-left text-sm
-            ${active ? 'text-violet-900' : 'text-ink/75'}`}>
+            ${active ? 'text-link' : 'text-secondary'}`}>
           <span>{meta.emoji}</span>
           <span className="truncate flex-1">{ls.title}</span>
         </button>
         <button type="button" disabled={!!rowBusy}
           onClick={(event) => onToggleHidden(ls, event)}
-          className="shrink-0 text-[10px] font-semibold px-1.5 py-1 rounded-md bg-black/[0.04] hover:bg-violet-100 hover:text-violet-700 disabled:opacity-40">
+          className="shrink-0 text-[10px] font-semibold px-1.5 py-1 rounded-md bg-hover hover:bg-info-strong hover:text-link disabled:opacity-40">
           {ls.is_active ? 'Скрыть' : 'Вернуть'}
         </button>
         <button type="button" disabled={!!rowBusy}
           onClick={(event) => onRemove(ls, event)}
-          className="shrink-0 text-[10px] font-semibold px-1.5 py-1 rounded-md text-red-700 hover:bg-red-50 disabled:opacity-40">
+          className="shrink-0 text-[10px] font-semibold px-1.5 py-1 rounded-md text-danger-ink hover:bg-danger disabled:opacity-40">
           Удалить
         </button>
       </div>
@@ -1128,7 +1128,7 @@ function ModuleLessonList({
       {hidden.length > 0 && (
         <button type="button" disabled={!!rowBusy}
           onClick={() => onDeleteMany(hidden)}
-          className="text-[10px] font-semibold px-2 py-1 rounded-md text-red-700 bg-red-50 hover:bg-red-100 disabled:opacity-40">
+          className="text-[10px] font-semibold px-2 py-1 rounded-md text-danger-ink bg-danger hover:bg-danger-strong disabled:opacity-40">
           Удалить скрытые ({hidden.length})
         </button>
       )}
@@ -1137,7 +1137,7 @@ function ModuleLessonList({
         {Object.entries(KIND_META).map(([k, m]) => (
           <button key={k} type="button" disabled={creating === `${mod.public_id}-${k}`}
             onClick={() => onCreate(mod.public_id, k)}
-            className="text-[10px] font-semibold px-2 py-1 rounded-md bg-black/[0.04] hover:bg-violet-100 hover:text-violet-700 disabled:opacity-40">
+            className="text-[10px] font-semibold px-2 py-1 rounded-md bg-hover hover:bg-info-strong hover:text-link disabled:opacity-40">
             + {m.emoji}
           </button>
         ))}
@@ -1513,11 +1513,11 @@ function ContentEditorPanel({ courseId, courses, onCourseChange, onCoursesRefres
       <CoursePromptEditor courseId={courseId} outline={outline} onSaved={loadOutline} />
       <ContentPackImportPanel courseId={courseId} onImported={loadOutline} />
       <div className="grid lg:grid-cols-[minmax(260px,320px)_1fr] gap-6 min-h-[560px]">
-      <div className="bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-soft flex flex-col min-h-[480px] overflow-hidden">
-        <div className="p-4 border-b border-black/[0.06] space-y-3">
-          <div className="text-[11px] font-semibold uppercase tracking-widest text-ink/40">Курс</div>
-          <select value={courseId || ''} onChange={(e) => onCourseChange(e.target.value)}
-            className="w-full h-10 px-3 rounded-xl bg-paper ring-1 ring-black/[0.08] text-sm">
+      <div className="bg-surface rounded-2xl ring-1 ring-line shadow-soft flex flex-col min-h-[480px] overflow-hidden">
+        <div className="p-4 border-b border-line space-y-3">
+          <div className="text-[11px] font-semibold uppercase tracking-widest text-muted">Курс</div>
+          <select aria-label="Курс в редакторе" value={courseId || ''} onChange={(e) => onCourseChange(e.target.value)}
+            className="w-full h-10 px-3 rounded-xl bg-paper ring-1 ring-control text-sm">
             {(courses || []).map((c) => (
               <option key={c.course_public_id} value={c.course_public_id}>{c.course_title}</option>
             ))}
@@ -1525,7 +1525,7 @@ function ContentEditorPanel({ courseId, courses, onCourseChange, onCoursesRefres
           <div className="flex gap-2">
             <input type="text" value={newCourseTitle} onChange={(e) => setNewCourseTitle(e.target.value)}
               placeholder="Новый курс…"
-              className="flex-1 h-9 px-3 rounded-lg bg-paper ring-1 ring-black/[0.08] text-xs"/>
+              className="flex-1 h-9 px-3 rounded-lg bg-paper ring-1 ring-control text-xs"/>
             <button type="button" disabled={creatingCourse || !newCourseTitle.trim()} onClick={createCourse}
               className="h-9 px-3 rounded-lg text-xs font-semibold bg-violet-600 text-white disabled:opacity-40">
               +
@@ -1533,15 +1533,15 @@ function ContentEditorPanel({ courseId, courses, onCourseChange, onCoursesRefres
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={!courseId || creating === 'module'} onClick={createModule}
-              className="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-black/[0.04] hover:bg-violet-100 hover:text-violet-700 disabled:opacity-40">
+              className="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-hover hover:bg-info-strong hover:text-link disabled:opacity-40">
               + Модуль
             </button>
             <button type="button" disabled={!courseId || creating === 'exam'} onClick={createExam}
-              className="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-black/[0.04] hover:bg-amber-100 hover:text-amber-800 disabled:opacity-40">
+              className="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-hover hover:bg-warning-strong hover:text-warning-ink disabled:opacity-40">
               + КР
             </button>
             <button type="button" onClick={() => setShowHidden((value) => !value)}
-              className="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-black/[0.04] hover:bg-violet-100 hover:text-violet-700">
+              className="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-hover hover:bg-info-strong hover:text-link">
               {showHidden ? 'Спрятать скрытые' : 'Показать скрытые'}
             </button>
           </div>
@@ -1549,11 +1549,11 @@ function ContentEditorPanel({ courseId, courses, onCourseChange, onCoursesRefres
 
         <div className="flex-1 overflow-y-auto scrollbar-thin p-3">
           {loading && !outline ? (
-            <p className="text-sm text-ink/45 p-4">Загрузка структуры…</p>
+            <p className="text-sm text-muted p-4">Загрузка структуры…</p>
           ) : (
             <>
               {(outline?.modules || []).length === 0 ? (
-                <p className="text-sm text-ink/45 p-4">Нет модулей — нажмите «+ Модуль».</p>
+                <p className="text-sm text-muted p-4">Нет модулей — нажмите «+ Модуль».</p>
               ) : (
                 (outline.modules || []).map((mod, index) => {
                   const taskNo = moduleTaskNumber(mod);
@@ -1563,31 +1563,31 @@ function ContentEditorPanel({ courseId, courses, onCourseChange, onCoursesRefres
                   return (
                   <div key={mod.public_id} className={`mb-3 ${dragging ? 'opacity-60' : ''}`}>
                     {taskNo && (
-                      <div className="px-2 pt-1 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-ink/40">
+                      <div className="px-2 pt-1 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-muted">
                         Задание {taskNo}
                       </div>
                     )}
-                    <div className="ml-1 border-l border-black/[0.06] pl-1">
+                    <div className="ml-1 border-l border-line pl-1">
                     <div
                       data-order-row="module"
                       data-order-index={index}
-                      className={`flex items-center gap-1 px-1 py-1 rounded-lg hover:bg-black/[0.03] ${over ? 'order-row-over' : ''}`}>
+                      className={`flex items-center gap-1 px-1 py-1 rounded-lg hover:bg-hover ${over ? 'order-row-over' : ''}`}>
                       <OrderGrip disabled={!!rowBusy} label="Переместить модуль"
                         onPointerDown={() => beginDrag('module', index, reorderModules)} />
                       <button type="button" onClick={() => setExpandedModules((p) => ({ ...p, [mod.public_id]: !p[mod.public_id] }))}
                         className="min-w-0 flex-1 flex items-center gap-2 px-1 py-1 rounded-lg text-left">
-                        <span className="text-ink/35 text-xs">{expandedModules[mod.public_id] ? '▼' : '▶'}</span>
-                        <span className="font-semibold text-sm text-ink truncate">{mod.title}</span>
-                        <span className="text-[10px] text-ink/35 ml-auto">{mod.lessons?.length || 0}</span>
+                        <span className="text-muted text-xs">{expandedModules[mod.public_id] ? '▼' : '▶'}</span>
+                        <span className="font-semibold text-sm text-fg truncate">{mod.title}</span>
+                        <span className="text-[10px] text-muted ml-auto">{mod.lessons?.length || 0}</span>
                       </button>
                       <button type="button" disabled={!!rowBusy}
                         onClick={(event) => removeModule(mod, event)}
-                        className="shrink-0 text-[10px] font-semibold px-1.5 py-1 rounded-md text-red-700 hover:bg-red-50 disabled:opacity-40">
+                        className="shrink-0 text-[10px] font-semibold px-1.5 py-1 rounded-md text-danger-ink hover:bg-danger disabled:opacity-40">
                         Удалить
                       </button>
                     </div>
                     {expandedModules[mod.public_id] && (
-                      <div className="ml-2 pl-2 border-l border-black/[0.06] space-y-1">
+                      <div className="ml-2 pl-2 border-l border-line space-y-1">
                         <ModulePromptEditor mod={mod} onSaved={loadOutline} />
                         <ModuleLessonList
                           mod={mod}
@@ -1616,15 +1616,15 @@ function ContentEditorPanel({ courseId, courses, onCourseChange, onCoursesRefres
                 })
               )}
               {(outline?.exams || []).length > 0 && (
-                <div className="mt-4 pt-3 border-t border-black/[0.06]">
-                  <div className="text-[11px] font-semibold uppercase tracking-widest text-ink/40 px-2 mb-2">Контрольные</div>
+                <div className="mt-4 pt-3 border-t border-line">
+                  <div className="text-[11px] font-semibold uppercase tracking-widest text-muted px-2 mb-2">Контрольные</div>
                   {outline.exams.map((ex) => (
                     <div key={ex.public_id}
-                      className="px-3 py-2 rounded-xl text-sm text-ink/70 bg-amber-50/60 ring-1 ring-amber-100 mb-1">
+                      className="px-3 py-2 rounded-xl text-sm text-secondary bg-warning ring-1 ring-line mb-1">
                       📝 {ex.title}
                     </div>
                   ))}
-                  <p className="text-[10px] text-ink/40 px-2 mt-2">
+                  <p className="text-[10px] text-muted px-2 mt-2">
                     Задания КР пока добавляются через структуру курса в панели владельца при необходимости. Unlock/retake — вкладка «КР».
                   </p>
                 </div>
@@ -1634,15 +1634,15 @@ function ContentEditorPanel({ courseId, courses, onCourseChange, onCoursesRefres
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-soft p-5 sm:p-6 min-h-[480px] flex flex-col">
+      <div className="bg-surface rounded-2xl ring-1 ring-line shadow-soft p-5 sm:p-6 min-h-[480px] flex flex-col">
         {error && (
-          <div className="mb-4 p-3 rounded-xl bg-red-50 text-red-700 text-sm ring-1 ring-red-100">{error}</div>
+          <div className="mb-4 p-3 rounded-xl bg-danger text-danger-ink text-sm ring-1 ring-line">{error}</div>
         )}
         {!selected ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center py-16 px-6">
             <div className="text-5xl mb-4 opacity-30">✏️</div>
-            <h3 className="text-lg font-bold text-ink/70">Редактор контента</h3>
-            <p className="text-sm text-ink/45 mt-2 max-w-sm">
+            <h3 className="text-lg font-bold text-secondary">Редактор контента</h3>
+            <p className="text-sm text-muted mt-2 max-w-sm">
               Создайте модуль, добавьте уроки слева. Всё для менторов — здесь, без Django Admin.
             </p>
           </div>

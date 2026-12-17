@@ -226,10 +226,10 @@ function TaskSquares({ lessons, currentLesson, completed, onOpen }) {
         const face = state === 'done'
           ? 'bg-emerald-500 text-white ring-1 ring-emerald-500'
           : state === 'locked'
-            ? 'task-locked bg-slate-50 text-ink/40 cursor-not-allowed'
+            ? 'task-locked bg-paper text-muted cursor-not-allowed'
             : active
-              ? 'bg-violet-50 text-violet-700 ring-2 ring-violet-500'
-              : 'bg-white text-violet-700 ring-1 ring-violet-200 hover:bg-violet-50';
+              ? 'bg-info text-link ring-2 ring-violet-500'
+              : 'bg-surface text-link ring-1 ring-line hover:bg-info';
         return (
           <button
             key={lessonKey(lesson.type, lesson.id) || `locked-${idx}`}
@@ -242,7 +242,7 @@ function TaskSquares({ lessons, currentLesson, completed, onOpen }) {
             data-state={state}
             className={`task-square rounded-lg transition-all select-none ${face}`}
           >
-            <span className={`task-num ${state === 'done' ? 'text-white' : 'text-ink/40'}`}>
+            <span className={`task-num ${state === 'done' ? 'text-white' : 'text-muted'}`}>
               {idx + 1}
             </span>
             <span className="task-ico">
@@ -257,11 +257,11 @@ function TaskSquares({ lessons, currentLesson, completed, onOpen }) {
 
 function EmptyModuleNote() {
   return (
-    <div className="mt-4 rounded-2xl border border-dashed border-black/15 bg-black/[0.02] px-4 py-8 text-center">
-      <div className="mx-auto mb-2 grid h-11 w-11 place-items-center rounded-xl bg-black/[0.04] text-ink/40">
+    <div className="mt-4 rounded-2xl border border-dashed border-line bg-hover px-4 py-8 text-center">
+      <div className="mx-auto mb-2 grid h-11 w-11 place-items-center rounded-xl bg-hover text-muted">
         <I.Lock className="w-5 h-5" />
       </div>
-      <div className="text-sm font-semibold text-ink/60">В этом модуле пока нет материалов</div>
+      <div className="text-sm font-semibold text-muted">В этом модуле пока нет материалов</div>
     </div>
   );
 }
@@ -333,12 +333,12 @@ function CourseModuleFlow({
 
   const main = examFocus ? (
     <div className="min-w-0 p-4 sm:p-5">
-      <div className="text-[10px] font-semibold uppercase tracking-widest text-amber-700">Контрольная</div>
-      <h3 className="mt-1 text-[16px] font-bold leading-snug text-ink">{examFocus.title}</h3>
+      <div className="text-[10px] font-semibold uppercase tracking-widest text-warning-ink">Контрольная</div>
+      <h3 className="mt-1 text-[16px] font-bold leading-snug text-fg">{examFocus.title}</h3>
       {visibleText(examFocus.description) ? (
-        <p className="mt-1 text-[13px] leading-relaxed text-ink/55">{visibleText(examFocus.description)}</p>
+        <p className="mt-1 text-[13px] leading-relaxed text-muted">{visibleText(examFocus.description)}</p>
       ) : null}
-      <p className="mt-1 text-[12px] text-ink/45">
+      <p className="mt-1 text-[12px] text-muted">
         {examFocus.duration_minutes} мин · {ruPieces(buildExamLessonItems(examFocus).length, 'задание', 'задания', 'заданий')}
       </p>
       <button
@@ -354,17 +354,17 @@ function CourseModuleFlow({
       {selectedModule ? (
         <>
           <div className="flex items-baseline justify-between gap-3">
-            <h3 className="min-w-0 text-[16px] font-bold leading-snug text-ink">{selectedModule.title}</h3>
+            <h3 className="min-w-0 text-[16px] font-bold leading-snug text-fg">{selectedModule.title}</h3>
             {lessonTotal > 0 && (
-              <span className="shrink-0 text-[11px] text-ink/45">{doneCount}/{lessonTotal}</span>
+              <span className="shrink-0 text-[11px] text-muted">{doneCount}/{lessonTotal}</span>
             )}
           </div>
           {blurb ? (
-            <p className="mt-1 text-[13px] leading-relaxed text-ink/55 line-clamp-3">{blurb}</p>
+            <p className="mt-1 text-[13px] leading-relaxed text-muted line-clamp-3">{blurb}</p>
           ) : null}
           {groups.length === 0 ? <EmptyModuleNote /> : (
             <>
-              <div className="mt-4 text-[10px] font-semibold uppercase tracking-widest text-ink/40">Уроки</div>
+              <div className="mt-4 text-[10px] font-semibold uppercase tracking-widest text-muted">Уроки</div>
               <div className="mt-2 flex flex-wrap gap-2">
                 {groups.map((group) => {
                   const on = selectedGroup && selectedGroup.key === group.key;
@@ -374,14 +374,14 @@ function CourseModuleFlow({
                       type="button"
                       onClick={() => chooseGroup(group)}
                       aria-pressed={on}
-                      className={`h-9 px-3 rounded-lg text-xs font-semibold ring-1 ${on ? 'bg-violet-600 text-white ring-violet-600' : 'bg-white text-ink/70 ring-black/[0.08] hover:bg-violet-50'}`}
+                      className={`h-9 px-3 rounded-lg text-xs font-semibold ring-1 ${on ? 'bg-violet-600 text-white ring-violet-600' : 'bg-surface text-secondary ring-control hover:bg-info'}`}
                     >
                       {group.label}
                     </button>
                   );
                 })}
               </div>
-              <div className="mt-4 text-[10px] font-semibold uppercase tracking-widest text-ink/40">Задания</div>
+              <div className="mt-4 text-[10px] font-semibold uppercase tracking-widest text-muted">Задания</div>
               <div className="mt-2">
                 <TaskSquares
                   lessons={selectedGroup ? selectedGroup.lessons : []}
@@ -398,7 +398,7 @@ function CourseModuleFlow({
   );
 
   if (!showModuleList) {
-    return <div className="mb-8 rounded-2xl bg-white ring-1 ring-black/[0.06]">{main}</div>;
+    return <div className="mb-8 rounded-2xl bg-surface ring-1 ring-line">{main}</div>;
   }
 
   const modulePickValue = examFocus ? `exam:${examFocus.public_id}` : (selectedModule ? selectedModule.public_id : '');
@@ -414,9 +414,9 @@ function CourseModuleFlow({
   };
 
   return (
-    <div className="course-split rounded-2xl bg-white ring-1 ring-black/[0.06] overflow-hidden">
-      <div className="course-split-side bg-slate-50 p-3 sm:p-4">
-        <label htmlFor="course-module-pick" className="block text-[10px] font-semibold uppercase tracking-widest text-ink/40">
+    <div className="course-split rounded-2xl bg-surface ring-1 ring-line overflow-hidden">
+      <div className="course-split-side bg-paper p-3 sm:p-4">
+        <label htmlFor="course-module-pick" className="block text-[10px] font-semibold uppercase tracking-widest text-muted">
           Модуль
         </label>
         <select
@@ -856,7 +856,7 @@ function LearnPage({ navigate, hashParams }) {
   // ── loading / error states ──
   if (!courseId || courseState === 'loading') {
     return (
-      <div className="min-h-screen flex items-center justify-center gap-3 text-ink/60 bg-paper">
+      <div className="min-h-screen flex items-center justify-center gap-3 text-muted bg-paper">
         <span className="w-8 h-8 rounded-full border-2 border-violet-500 border-t-transparent animate-spin"/>
         <span className="text-sm">Загружаем курс…</span>
       </div>
@@ -883,7 +883,7 @@ function LearnPage({ navigate, hashParams }) {
           />
         ) : (
           <>
-            <div className="text-xl font-bold text-ink/80">Курс не найден</div>
+            <div className="text-xl font-bold text-secondary">Курс не найден</div>
             <button onClick={() => navigate(Routes.CATALOG)}
               className="btn-grad btn-shimmer h-11 px-6 rounded-xl text-white font-semibold mt-4">
               Каталог курсов
@@ -913,7 +913,7 @@ function LearnPage({ navigate, hashParams }) {
 
       {/* ── Mobile sidebar backdrop ── */}
       {sidebarOpen && (
-        <div className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+        <div className="fixed inset-0 z-30 bg-scrim/[0.72] lg:hidden"
           onClick={() => setSidebarOpen(false)} aria-hidden/>
       )}
 
@@ -922,28 +922,28 @@ function LearnPage({ navigate, hashParams }) {
         fixed lg:static z-40 left-0
         top-14 lg:top-0 bottom-0
         w-[min(18rem,calc(100vw-2.5rem))] flex-shrink-0 flex flex-col
-        bg-white border-r border-black/[0.06]
+        bg-surface border-r border-line
         transition-transform duration-300 ease-in-out
         ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
       `}>
 
         {/* sidebar header */}
-        <div className="px-5 pt-4 pb-3 border-b border-black/[0.06] shrink-0">
+        <div className="px-5 pt-4 pb-3 border-b border-line shrink-0">
           <button
             onClick={() => navigate(Routes.COURSE, { id: courseId })}
-            className="flex items-center gap-1.5 text-[11px] text-ink/50 hover:text-violet-600 transition-colors mb-3">
+            className="flex items-center gap-1.5 text-[11px] text-muted hover:text-link transition-colors mb-3">
             <I.ChevronRight className="w-3 h-3 rotate-180"/> Назад к курсу
           </button>
-          <div className="font-bold text-[13px] leading-snug text-ink line-clamp-2">
+          <div className="font-bold text-[13px] leading-snug text-fg line-clamp-2">
             {courseData.title}
           </div>
           {/* progress bar */}
           <div className="mt-3">
-            <div className="flex justify-between text-[10px] text-ink/45 mb-1.5">
+            <div className="flex justify-between text-[10px] text-muted mb-1.5">
               <span>Прогресс</span>
               <span>{doneCount}/{totalLessons} уроков</span>
             </div>
-            <div className="h-1.5 bg-black/[0.06] rounded-full overflow-hidden">
+            <div className="h-1.5 bg-hover rounded-full overflow-hidden">
               <div
                 className="h-full grad-bg rounded-full transition-all duration-500"
                 style={{ width: `${progressPct}%` }}/>
@@ -1006,7 +1006,7 @@ function LearnPage({ navigate, hashParams }) {
             );
           })}
           {((courseData.modules || []).length + (courseData.exams || []).length) === 0 && (
-            <div className="px-5 py-10 text-sm text-ink/35 text-center">
+            <div className="px-5 py-10 text-sm text-muted text-center">
               В этом курсе пока нет материалов
             </div>
           )}
@@ -1017,10 +1017,10 @@ function LearnPage({ navigate, hashParams }) {
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
 
         {/* top bar */}
-        <div className="bg-white border-b border-black/[0.06] px-4 py-3 flex items-center gap-3 shrink-0">
+        <div className="bg-surface border-b border-line px-4 py-3 flex items-center gap-3 shrink-0">
           {/* hamburger (mobile) */}
           <button onClick={() => setSidebarOpen(true)}
-            className="lg:hidden w-11 h-11 rounded-lg hover:bg-black/[0.04] text-ink/60 shrink-0 inline-flex items-center justify-center"
+            className="lg:hidden w-11 h-11 rounded-lg hover:bg-hover text-muted shrink-0 inline-flex items-center justify-center"
             aria-label="Открыть меню">
             <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M3 6h18M3 12h18M3 18h18" strokeLinecap="round"/>
@@ -1030,18 +1030,18 @@ function LearnPage({ navigate, hashParams }) {
           {/* breadcrumb */}
           <div className="flex-1 min-w-0">
             {givenParam ? (
-              <div className="text-[13px] font-medium text-ink/80">Мне задали</div>
+              <div className="text-[13px] font-medium text-secondary">Мне задали</div>
             ) : inExamMode && currentExam ? (
               <div className="flex items-center gap-1.5 text-[13px] min-w-0">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 shrink-0">КР</span>
-                <I.ChevronRight className="w-3 h-3 text-ink/30 shrink-0"/>
-                <span className="font-medium text-ink/80 truncate">{currentExam.title}</span>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-warning-ink shrink-0">КР</span>
+                <I.ChevronRight className="w-3 h-3 text-muted shrink-0"/>
+                <span className="font-medium text-secondary truncate">{currentExam.title}</span>
               </div>
             ) : currentLesson && (
               <div className="flex items-center gap-1.5 text-[13px] min-w-0">
-                <span className="text-ink/40 shrink-0 truncate max-w-[120px]">{currentLesson.modTitle}</span>
-                <I.ChevronRight className="w-3 h-3 text-ink/30 shrink-0"/>
-                <span className="font-medium text-ink/80 truncate">{currentLesson.title}</span>
+                <span className="text-muted shrink-0 truncate max-w-[120px]">{currentLesson.modTitle}</span>
+                <I.ChevronRight className="w-3 h-3 text-muted shrink-0"/>
+                <span className="font-medium text-secondary truncate">{currentLesson.title}</span>
               </div>
             )}
           </div>
@@ -1059,7 +1059,7 @@ function LearnPage({ navigate, hashParams }) {
 
           {/* counter */}
           {!inExamMode && !givenParam && totalLessons > 0 && (
-            <div className="text-[11px] text-ink/40 shrink-0 font-mono">
+            <div className="text-[11px] text-muted shrink-0 font-mono">
               {currentIdx + 1} / {totalLessons}
             </div>
           )}
@@ -1083,10 +1083,10 @@ function LearnPage({ navigate, hashParams }) {
             {progressPct === 100 && certificateId && (
               <button type="button"
                 onClick={() => navigate(Routes.CERTIFICATE, { id: certificateId })}
-                className="mb-8 w-full text-left rounded-2xl p-5 bg-[#FBF8F1] ring-1 ring-violet-200 shadow-soft hover:shadow-glow transition-shadow">
-                <div className="text-[11px] font-semibold uppercase tracking-widest text-violet-700">Курс пройден</div>
+                className="mb-8 w-full text-left rounded-2xl p-5 bg-warning ring-1 ring-control shadow-soft hover:shadow-glow transition-shadow">
+                <div className="text-[11px] font-semibold uppercase tracking-widest text-link">Курс пройден</div>
                 <div className="mt-1 font-extrabold text-[17px]">Именной сертификат готов</div>
-                <div className="text-sm text-ink/55 mt-1">Откройте и при желании распечатайте.</div>
+                <div className="text-sm text-muted mt-1">Откройте и при желании распечатайте.</div>
               </button>
             )}
 
@@ -1114,7 +1114,7 @@ function LearnPage({ navigate, hashParams }) {
 
             <div id="lesson-work">
             {lessonLoading ? (
-              <div className="flex items-center justify-center gap-3 py-24 text-ink/50">
+              <div className="flex items-center justify-center gap-3 py-24 text-muted">
                 <span className="w-6 h-6 rounded-full border-2 border-violet-500 border-t-transparent animate-spin"/>
                 <span className="text-sm">Загружаем урок…</span>
               </div>
@@ -1128,7 +1128,7 @@ function LearnPage({ navigate, hashParams }) {
                   onCatalog={() => navigate(Routes.CATALOG)}
                 />
               ) : (
-                <div className="text-center py-24 text-ink/40">
+                <div className="text-center py-24 text-muted">
                   <div className="text-sm">Не удалось загрузить содержимое урока</div>
                 </div>
               )
@@ -1204,20 +1204,20 @@ function LearnPage({ navigate, hashParams }) {
               />
 
             ) : (
-              <div className="text-center py-16 text-ink/40">
+              <div className="text-center py-16 text-muted">
                 <div className="text-5xl mb-4">🎓</div>
-                <div className="text-lg font-semibold text-ink/60 mb-2">Выбери задание</div>
+                <div className="text-lg font-semibold text-muted mb-2">Выбери задание</div>
                 <div className="text-sm">Нажми на квадрат в программе курса выше</div>
               </div>
             )}
 
             {/* ── Prev / Next navigation ── */}
             {totalLessons > 0 && (currentIdx > 0 || currentIdx <= totalLessons - 1) && (
-              <div className="mt-12 pt-6 border-t border-black/[0.05] flex items-center justify-between gap-4">
+              <div className="mt-12 pt-6 border-t border-line flex items-center justify-between gap-4">
                 <button onClick={goPrev} disabled={currentIdx === 0}
-                  className="flex items-center gap-2 px-4 h-11 rounded-xl border border-black/[0.08] text-sm font-semibold text-ink/60
-                    hover:border-violet-300 hover:text-violet-600 transition-colors
-                    disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:border-black/[0.08] disabled:hover:text-ink/60">
+                  className="flex items-center gap-2 px-4 h-11 rounded-xl border border-control text-sm font-semibold text-muted
+                    hover:border-control hover:text-link transition-colors
+                    disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:border-control disabled:hover:text-muted">
                   <I.ChevronRight className="w-4 h-4 rotate-180"/>
                   Предыдущий
                 </button>
@@ -1299,18 +1299,18 @@ function TheoryLesson({ lesson, isDone, onComplete, onLogin, navigate }) {
       {lesson.video ? (
         <window.VideoExplanation video={lesson.video} title="Видео-объяснение"/>
       ) : lesson.video_requires_pro || lesson.has_video ? (
-        <div className="mt-6 rounded-xl ring-1 ring-amber-200/80 bg-amber-50/80 p-4">
+        <div className="mt-6 rounded-xl ring-1 ring-line bg-warning p-4">
           <div className="flex items-start gap-3">
-            <I.Play className="w-5 h-5 text-amber-700 shrink-0 mt-0.5"/>
+            <I.Play className="w-5 h-5 text-warning-ink shrink-0 mt-0.5"/>
             <div>
-              <p className="text-[14px] font-semibold text-ink">Видео теории — в тарифе Pro</p>
-              <p className="text-[12px] text-ink/55 mt-1 leading-relaxed">
+              <p className="text-[14px] font-semibold text-fg">Видео теории — в тарифе Pro</p>
+              <p className="text-[12px] text-muted mt-1 leading-relaxed">
                 Текст урока доступен всем. Видео-объяснение открывается по тарифу Pro.
               </p>
               <button
                 type="button"
                 onClick={() => (navigate ? navigate(window.Routes.PRO) : (window.location.href = '/pro'))}
-                className="mt-3 inline-flex items-center gap-1.5 min-h-11 text-[13px] font-semibold text-violet-700 hover:text-violet-800"
+                className="mt-3 inline-flex items-center gap-1.5 min-h-11 text-[13px] font-semibold text-link hover:text-link"
               >
                 Подключить Pro <I.ChevronRight className="w-3.5 h-3.5"/>
               </button>
@@ -1336,14 +1336,14 @@ function TheoryLesson({ lesson, isDone, onComplete, onLogin, navigate }) {
 
       <div className="mt-10">
         {isDone ? (
-          <div className="flex items-center gap-3 p-4 rounded-xl bg-emerald-50 border border-emerald-200">
+          <div className="flex items-center gap-3 p-4 rounded-xl bg-success border border-line">
             <span className="check-dot"/>
-            <span className="text-sm font-semibold text-emerald-700">Прочитано</span>
+            <span className="text-sm font-semibold text-success-ink">Прочитано</span>
           </div>
         ) : (
-          <div className="flex items-center gap-3 p-4 rounded-xl bg-blue-50 border border-blue-200">
+          <div className="flex items-center gap-3 p-4 rounded-xl bg-info border border-line">
             <span className="w-2 h-2 rounded-full bg-blue-400"/>
-            <span className="text-sm font-semibold text-blue-700">Отметится автоматически после открытия</span>
+            <span className="text-sm font-semibold text-link">Отметится автоматически после открытия</span>
           </div>
         )}
       </div>
@@ -1398,8 +1398,8 @@ function RadioLesson({ lesson, selected, setSelected, submitted, result, loading
         <window.LessonAttachments items={lesson.attachments} navigate={navigate} lessonTitle={lesson.title} lessonId={lesson.public_id} statement={lesson.question_text} options={lesson.answer_options} />
       )}
 
-      <div className="mt-6 p-6 bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-soft">
-        <p className="text-[14px] text-ink/80 leading-relaxed">{visibleText(lesson.question_text)}</p>
+      <div className="mt-6 p-6 bg-surface rounded-2xl ring-1 ring-line shadow-soft">
+        <p className="text-[14px] text-secondary leading-relaxed">{visibleText(lesson.question_text)}</p>
       </div>
 
       <window.LessonInstructorNote text={lesson.comment} />
@@ -1413,11 +1413,11 @@ function RadioLesson({ lesson, selected, setSelected, submitted, result, loading
           return (
             <label key={opt.public_id}
               className={`flex items-center gap-4 p-4 rounded-xl cursor-pointer select-none transition-all ring-1
-                ${submitted ? 'cursor-default' : 'hover:ring-violet-300 hover:bg-violet-50/60'}
-                ${isSel && !submitted          ? 'ring-violet-500 bg-violet-50' : ''}
-                ${showOk                        ? 'ring-emerald-400 bg-emerald-50' : ''}
-                ${showBad                       ? 'ring-red-400 bg-red-50' : ''}
-                ${!isSel                        ? 'ring-black/[0.06] bg-white' : ''}
+                ${submitted ? 'cursor-default' : 'hover:ring-control hover:bg-info'}
+                ${isSel && !submitted          ? 'ring-violet-500 bg-info' : ''}
+                ${showOk                        ? 'ring-control bg-success' : ''}
+                ${showBad                       ? 'ring-control bg-danger' : ''}
+                ${!isSel                        ? 'ring-line bg-surface' : ''}
               `}>
               <input type="radio" className="sr-only"
                 name={`rq_${lesson.public_id}`}
@@ -1429,17 +1429,17 @@ function RadioLesson({ lesson, selected, setSelected, submitted, result, loading
                 ${showOk  ? 'border-emerald-500 bg-emerald-500' : ''}
                 ${showBad ? 'border-red-500 bg-red-500' : ''}
                 ${isSel && !submitted ? 'border-violet-600 bg-violet-600' : ''}
-                ${!isSel  ? 'border-ink/20' : ''}
+                ${!isSel  ? 'border-line' : ''}
               `}>
-                {isSel && <div className="w-2 h-2 rounded-full bg-white"/>}
+                {isSel && <div className="w-2 h-2 rounded-full bg-surface"/>}
               </div>
               <span className={`text-[14px] font-medium leading-snug flex-1
-                ${showOk  ? 'text-emerald-800' : ''}
-                ${showBad ? 'text-red-800' : ''}
-                ${isSel && !submitted ? 'text-violet-800' : 'text-ink/75'}
+                ${showOk  ? 'text-success-ink' : ''}
+                ${showBad ? 'text-danger-ink' : ''}
+                ${isSel && !submitted ? 'text-link' : 'text-secondary'}
               `}>{opt.text}</span>
-              {showOk  && <I.Check className="w-5 h-5 text-emerald-500 shrink-0"/>}
-              {showBad && <I.X    className="w-5 h-5 text-red-500 shrink-0"/>}
+              {showOk  && <I.Check className="w-5 h-5 text-success-ink shrink-0"/>}
+              {showBad && <I.X    className="w-5 h-5 text-danger-ink shrink-0"/>}
             </label>
           );
         })}
@@ -1535,13 +1535,13 @@ function CheckboxLesson({ lesson, selected, setSelected, submitted, result, load
         <window.LessonAttachments items={lesson.attachments} navigate={navigate} lessonTitle={lesson.title} lessonId={lesson.public_id} statement={lesson.question_text} options={lesson.answer_options} />
       )}
 
-      <div className="mt-6 p-6 bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-soft">
-        <p className="text-[14px] text-ink/80 leading-relaxed">{visibleText(lesson.question_text)}</p>
+      <div className="mt-6 p-6 bg-surface rounded-2xl ring-1 ring-line shadow-soft">
+        <p className="text-[14px] text-secondary leading-relaxed">{visibleText(lesson.question_text)}</p>
       </div>
 
       <window.LessonInstructorNote text={lesson.comment} />
 
-      <div className="mt-4 text-[11px] text-ink/40 flex items-center gap-1.5 mb-4">
+      <div className="mt-4 text-[11px] text-muted flex items-center gap-1.5 mb-4">
         <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
         </svg>
@@ -1554,10 +1554,10 @@ function CheckboxLesson({ lesson, selected, setSelected, submitted, result, load
           return (
             <label key={opt.public_id}
               className={`flex items-center gap-4 p-4 rounded-xl cursor-pointer select-none transition-all ring-1
-                ${submitted ? 'cursor-default' : 'hover:ring-cyan-300 hover:bg-cyan-50/60'}
-                ${isSel && !submitted ? 'ring-cyan-500 bg-cyan-50' : ''}
-                ${isSel &&  submitted ? 'ring-violet-400 bg-violet-50' : ''}
-                ${!isSel              ? 'ring-black/[0.06] bg-white' : ''}
+                ${submitted ? 'cursor-default' : 'hover:ring-control hover:bg-info'}
+                ${isSel && !submitted ? 'ring-cyan-500 bg-info' : ''}
+                ${isSel &&  submitted ? 'ring-control bg-info' : ''}
+                ${!isSel              ? 'ring-line bg-surface' : ''}
               `}>
               <input type="checkbox" className="sr-only"
                 checked={isSel}
@@ -1566,11 +1566,11 @@ function CheckboxLesson({ lesson, selected, setSelected, submitted, result, load
               <div className={`w-5 h-5 rounded border-2 flex items-center justify-center shrink-0 transition-all
                 ${isSel
                   ? 'border-cyan-600 bg-cyan-600'
-                  : 'border-ink/20 bg-white'}
+                  : 'border-line bg-surface'}
               `}>
                 {isSel && <I.Check className="w-3 h-3 text-white"/>}
               </div>
-              <span className={`text-[14px] font-medium leading-snug flex-1 ${isSel ? 'text-ink' : 'text-ink/70'}`}>
+              <span className={`text-[14px] font-medium leading-snug flex-1 ${isSel ? 'text-fg' : 'text-secondary'}`}>
                 {opt.text}
               </span>
             </label>
@@ -1663,7 +1663,7 @@ function ShortAnswerPython({ lessonId, starter, navigate }) {
         </button>
       </div>
       {output != null && (
-        <pre role="status" className="mt-3 max-h-60 overflow-auto whitespace-pre-wrap rounded-xl bg-white p-4 text-sm">
+        <pre role="status" className="mt-3 max-h-60 overflow-auto whitespace-pre-wrap rounded-xl bg-surface p-4 text-sm">
           {output}
         </pre>
       )}
@@ -1721,10 +1721,10 @@ function ShortAnswerLesson({
   const statementHtml = /<\/?[a-z][a-z0-9]*(?:\s|>|\/)/i.test(statement);
   const taskText = visibleText(statement);
   const taskCard = (statementHtml || taskText) ? (
-    <div className="mt-6 p-6 bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-soft">
+    <div className="mt-6 p-6 bg-surface rounded-2xl ring-1 ring-line shadow-soft">
       {statementHtml
         ? <div className="theory-content break-words" dangerouslySetInnerHTML={{ __html: window.dropStudentCoaching(window.renderTaskBodyHtml(statement)) }} />
-        : (window.renderExamTruthQuestion(taskText) || <p className="text-[14px] text-ink/80 leading-relaxed">{taskText}</p>)}
+        : (window.renderExamTruthQuestion(taskText) || <p className="text-[14px] text-secondary leading-relaxed">{taskText}</p>)}
     </div>
   ) : null;
   const explanation = Array.isArray(lesson.explanation_blocks) ? lesson.explanation_blocks : [];
@@ -1753,7 +1753,7 @@ function ShortAnswerLesson({
 
       {explanation.length > 0 && window.TheoryBlocksView && (
         <div className="mt-6" data-archive-explanation>
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-ink/45">Объяснение</p>
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-muted">Объяснение</p>
           <window.TheoryBlocksView
             lesson={{
               title: lesson.title,
@@ -1770,7 +1770,7 @@ function ShortAnswerLesson({
       <window.LessonInstructorNote text={lesson.comment} />
 
       <div className="mt-5">
-        <label className="text-[11px] font-semibold uppercase tracking-widest text-ink/45 mb-2 block">
+        <label className="text-[11px] font-semibold uppercase tracking-widest text-muted mb-2 block">
           Ваш ответ
         </label>
         <input
@@ -1785,9 +1785,9 @@ function ShortAnswerLesson({
             }
           }}
           placeholder="Введите ответ…"
-          className="w-full h-12 px-4 rounded-xl bg-white ring-1 ring-black/[0.08] text-[15px] focus:ring-violet-300 disabled:opacity-70"
+          className="w-full h-12 px-4 rounded-xl bg-field ring-1 ring-control text-[15px] focus:ring-focus disabled:opacity-70"
         />
-        <p className="mt-2 text-[11px] text-ink/40">
+        <p className="mt-2 text-[11px] text-muted">
           Сравнение без учёта регистра и лишних пробелов.
         </p>
       </div>
@@ -1851,11 +1851,11 @@ function ShortAnswerLesson({
 function LessonHeader({ type, title, label, badge, points }) {
   const icons = { theory: '📖', radio: '🔘', checkbox: '☑️', short_answer: '✎', coding: '💻' };
   const tints = {
-    theory: 'bg-blue-50',
-    radio: 'bg-violet-50',
-    checkbox: 'bg-cyan-50',
-    short_answer: 'bg-amber-50',
-    coding: 'bg-purple-50',
+    theory: 'bg-info',
+    radio: 'bg-info',
+    checkbox: 'bg-info',
+    short_answer: 'bg-warning',
+    coding: 'bg-info',
   };
   return (
     <div className="flex items-start gap-3">
@@ -1863,12 +1863,12 @@ function LessonHeader({ type, title, label, badge, points }) {
         {icons[type] || '📄'}
       </div>
       <div className="flex-1 min-w-0">
-        <div className="text-[10px] font-semibold uppercase tracking-widest text-ink/40 mb-0.5">{label}</div>
-        <h1 className="text-[17px] font-bold text-ink leading-snug">{title}</h1>
+        <div className="text-[10px] font-semibold uppercase tracking-widest text-muted mb-0.5">{label}</div>
+        <h1 className="text-[17px] font-bold text-fg leading-snug">{title}</h1>
         {(badge || points != null) && (
           <div className="mt-2 flex flex-wrap gap-2">
-            {badge && <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-violet-500/10 text-violet-600">{badge}</span>}
-            {points != null && <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-flame-500/10 text-flame-500">+{points} XP</span>}
+            {badge && <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-info text-link">{badge}</span>}
+            {points != null && <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-info text-link">+{points} XP</span>}
           </div>
         )}
       </div>
@@ -1879,8 +1879,8 @@ function LessonHeader({ type, title, label, badge, points }) {
 function QuizMeta({ points }) {
   if (!points) return null;
   return (
-    <div className="mt-4 text-[11px] text-ink/40 flex items-center gap-1">
-      <I.Star className="w-3 h-3 text-amber-400"/>
+    <div className="mt-4 text-[11px] text-muted flex items-center gap-1">
+      <I.Star className="w-3 h-3 text-warning-ink"/>
       {points} {points === 1 ? 'балл' : points < 5 ? 'балла' : 'баллов'} за правильный ответ
     </div>
   );
@@ -1901,7 +1901,7 @@ function QuizActions({ disabled, loading, loggedIn, onSubmit, onLogin }) {
       </button>
       {!loggedIn && (
         <button onClick={onLogin}
-          className="h-12 px-4 rounded-xl border border-black/[0.08] text-sm text-ink/55 hover:border-violet-300 hover:text-violet-600 transition-colors">
+          className="h-12 px-4 rounded-xl border border-control text-sm text-muted hover:border-control hover:text-link transition-colors">
           Войти для сохранения баллов
         </button>
       )}
@@ -1914,21 +1914,21 @@ function QuizResult({ isCorrect, hasResult, explanation, pointsEarned, loggedIn,
   return (
     <div className={`mt-7 p-5 rounded-2xl border ${
       !showScore
-        ? 'bg-blue-50 border-blue-200'
+        ? 'bg-info border-line'
         : isCorrect
-          ? 'bg-emerald-50 border-emerald-200'
-          : 'bg-rose-50 border-rose-200'
+          ? 'bg-success border-line'
+          : 'bg-danger border-line'
     }`}>
       <div className="flex items-center gap-2 mb-2">
         {!showScore && (
-          <span className="text-sm font-semibold text-blue-700">Ответ записан</span>
+          <span className="text-sm font-semibold text-link">Ответ записан</span>
         )}
         {showScore && isCorrect && (
           <>
             <span className="check-dot"/>
-            <span className="font-bold text-emerald-700">Правильно!</span>
+            <span className="font-bold text-success-ink">Правильно!</span>
             {pointsEarned > 0 && (
-              <span className="text-xs font-semibold text-emerald-600 px-2 py-0.5 rounded-full bg-emerald-100">
+              <span className="text-xs font-semibold text-success-ink px-2 py-0.5 rounded-full bg-success-strong">
                 +{pointsEarned} {pointsEarned === 1 ? 'балл' : pointsEarned < 5 ? 'балла' : 'баллов'}
               </span>
             )}
@@ -1937,32 +1937,32 @@ function QuizResult({ isCorrect, hasResult, explanation, pointsEarned, loggedIn,
         {showScore && !isCorrect && (
           <>
             <span className="cross-dot"/>
-            <span className="font-bold text-red-700">Неверно</span>
+            <span className="font-bold text-danger-ink">Неверно</span>
           </>
         )}
       </div>
       {explanation && (
-        <p className="text-[13.5px] text-ink/70 leading-relaxed mt-1">{explanation}</p>
+        <p className="text-[13.5px] text-secondary leading-relaxed mt-1">{explanation}</p>
       )}
       {solutionUnlocked && hasReferenceSolution && (
         <button type="button" onClick={() => window.scrollToLessonReferenceSolution?.()}
-          className="mt-4 h-11 px-5 rounded-xl bg-white border border-violet-200 text-sm font-semibold text-violet-700
-            hover:border-violet-300 hover:bg-violet-50 transition-colors inline-flex items-center gap-2">
+          className="mt-4 h-11 px-5 rounded-xl bg-surface border border-control text-sm font-semibold text-link
+            hover:border-control hover:bg-info transition-colors inline-flex items-center gap-2">
           <I.Play className="w-4 h-4"/>
           Разбор ниже ↓
         </button>
       )}
       {onRetry && (
         <button type="button" onClick={onRetry}
-          className="mt-4 h-11 px-5 rounded-xl bg-white border border-rose-200 text-sm font-semibold text-rose-700
-            hover:border-rose-300 hover:bg-rose-50 transition-colors inline-flex items-center gap-2">
+          className="mt-4 h-11 px-5 rounded-xl bg-surface border border-control text-sm font-semibold text-danger-ink
+            hover:border-control hover:bg-danger transition-colors inline-flex items-center gap-2">
           <I.Refresh className="w-4 h-4"/>
           Решить ещё раз
         </button>
       )}
       {!loggedIn && (
         <button onClick={onLogin}
-          className="mt-3 text-[12px] text-violet-600 underline underline-offset-2 hover:text-violet-800 transition-colors">
+          className="mt-3 text-[12px] text-link underline underline-offset-2 hover:text-link transition-colors">
           Войдите, чтобы сохранить прогресс →
         </button>
       )}
@@ -1984,21 +1984,21 @@ function CodeSubmissionResult({ result, points, loggedIn, onLogin, onRetry, solu
   return (
     <div className={`mt-7 p-5 rounded-2xl border ${
       pending
-        ? 'bg-blue-50 border-blue-200'
+        ? 'bg-info border-line'
         : passed
-          ? 'bg-emerald-50 border-emerald-200'
-          : 'bg-rose-50 border-rose-200'
+          ? 'bg-success border-line'
+          : 'bg-danger border-line'
     }`}>
       <div className="flex flex-wrap items-center gap-2 mb-2">
         {pending && (
-          <span className="text-sm font-semibold text-blue-700">Решение в очереди на проверку…</span>
+          <span className="text-sm font-semibold text-link">Решение в очереди на проверку…</span>
         )}
         {passed && (
           <>
             <span className="check-dot"/>
-            <span className="font-bold text-emerald-700">Все тесты пройдены!</span>
+            <span className="font-bold text-success-ink">Все тесты пройдены!</span>
             {points > 0 && (
-              <span className="text-xs font-semibold text-emerald-600 px-2 py-0.5 rounded-full bg-emerald-100">
+              <span className="text-xs font-semibold text-success-ink px-2 py-0.5 rounded-full bg-success-strong">
                 +{points} {points === 1 ? 'балл' : points < 5 ? 'балла' : 'баллов'}
               </span>
             )}
@@ -2007,13 +2007,13 @@ function CodeSubmissionResult({ result, points, loggedIn, onLogin, onRetry, solu
         {!pending && !passed && (
           <>
             <span className="cross-dot"/>
-            <span className="font-bold text-red-700">Решение не принято</span>
+            <span className="font-bold text-danger-ink">Решение не принято</span>
           </>
         )}
       </div>
 
       {testsLine && (
-        <p className="text-[13.5px] text-ink/70">{testsLine}</p>
+        <p className="text-[13.5px] text-secondary">{testsLine}</p>
       )}
 
       {result.error_message && (
@@ -2023,7 +2023,7 @@ function CodeSubmissionResult({ result, points, loggedIn, onLogin, onRetry, solu
       )}
 
       {result.failed_test_number != null && (
-        <p className="mt-2 text-[13px] text-ink/65">
+        <p className="mt-2 text-[13px] text-secondary">
           Не прошёл тест №{result.failed_test_number}
         </p>
       )}
@@ -2033,13 +2033,13 @@ function CodeSubmissionResult({ result, points, loggedIn, onLogin, onRetry, solu
           {result.actual_output != null && (
             <div>
               <span className="text-white/40">ваш вывод</span>
-              <pre className="whitespace-pre-wrap mt-1 text-red-300">{result.actual_output}</pre>
+              <pre className="whitespace-pre-wrap mt-1 text-danger-ink">{result.actual_output}</pre>
             </div>
           )}
           {result.expected_output != null && (
             <div>
               <span className="text-white/40">ожидалось</span>
-              <pre className="whitespace-pre-wrap mt-1 text-emerald-300">{result.expected_output}</pre>
+              <pre className="whitespace-pre-wrap mt-1 text-success-ink">{result.expected_output}</pre>
             </div>
           )}
         </div>
@@ -2047,8 +2047,8 @@ function CodeSubmissionResult({ result, points, loggedIn, onLogin, onRetry, solu
 
       {!pending && !passed && onRetry && (
         <button type="button" onClick={onRetry}
-          className="mt-4 h-11 px-5 rounded-xl bg-white border border-rose-200 text-sm font-semibold text-rose-700
-            hover:border-rose-300 hover:bg-rose-50 transition-colors inline-flex items-center gap-2">
+          className="mt-4 h-11 px-5 rounded-xl bg-surface border border-control text-sm font-semibold text-danger-ink
+            hover:border-control hover:bg-danger transition-colors inline-flex items-center gap-2">
           <I.Refresh className="w-4 h-4"/>
           Решить ещё раз
         </button>
@@ -2056,8 +2056,8 @@ function CodeSubmissionResult({ result, points, loggedIn, onLogin, onRetry, solu
 
       {solutionUnlocked && hasReferenceSolution && (
         <button type="button" onClick={() => window.scrollToLessonReferenceSolution?.()}
-          className="mt-4 h-11 px-5 rounded-xl bg-white border border-violet-200 text-sm font-semibold text-violet-700
-            hover:border-violet-300 hover:bg-violet-50 transition-colors inline-flex items-center gap-2">
+          className="mt-4 h-11 px-5 rounded-xl bg-surface border border-control text-sm font-semibold text-link
+            hover:border-control hover:bg-info transition-colors inline-flex items-center gap-2">
           <I.Play className="w-4 h-4"/>
           Разбор ниже ↓
         </button>
@@ -2065,7 +2065,7 @@ function CodeSubmissionResult({ result, points, loggedIn, onLogin, onRetry, solu
 
       {!loggedIn && (
         <button onClick={onLogin}
-          className="mt-3 text-[12px] text-violet-600 underline underline-offset-2 hover:text-violet-800 transition-colors">
+          className="mt-3 text-[12px] text-link underline underline-offset-2 hover:text-link transition-colors">
           Войдите, чтобы сохранить прогресс →
         </button>
       )}
@@ -2218,7 +2218,7 @@ function CodingLesson({ lesson, isDone, onComplete, onLogin, onRefreshLesson, na
       )}
 
       {visibleText(lesson.description) && (
-        <div className="mt-6 p-6 bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-soft whitespace-pre-wrap text-[15px] text-ink/80 leading-relaxed">
+        <div className="mt-6 p-6 bg-surface rounded-2xl ring-1 ring-line shadow-soft whitespace-pre-wrap text-[15px] text-secondary leading-relaxed">
           {visibleText(lesson.description)}
         </div>
       )}
@@ -2227,8 +2227,8 @@ function CodingLesson({ lesson, isDone, onComplete, onLogin, onRefreshLesson, na
 
       {lesson.instructions && (
         <div className="mt-5">
-          <div className="text-xs font-semibold uppercase tracking-widest text-ink/60 mb-2">Инструкции</div>
-          <div className="rounded-xl bg-black/[0.025] ring-1 ring-black/[0.04] p-4 font-mono text-[13px] whitespace-pre-wrap">
+          <div className="text-xs font-semibold uppercase tracking-widest text-muted mb-2">Инструкции</div>
+          <div className="rounded-xl bg-hover ring-1 ring-line p-4 font-mono text-[13px] whitespace-pre-wrap">
             {lesson.instructions}
           </div>
         </div>
@@ -2236,14 +2236,14 @@ function CodingLesson({ lesson, isDone, onComplete, onLogin, onRefreshLesson, na
 
       {tests.length > 0 && (
         <div className="mt-6 space-y-3">
-          <div className="text-xs font-semibold uppercase tracking-widest text-ink/60">
+          <div className="text-xs font-semibold uppercase tracking-widest text-muted">
             Публичные тесты ({tests.length})
           </div>
           {tests.map((tc, i) => (
-            <div key={tc.public_id || i} className="rounded-xl ring-1 ring-black/[0.06] p-4 bg-black/[0.02] text-[13px] font-mono">
-              <div className="text-[11px] font-semibold uppercase tracking-widest text-ink/45 mb-2">Тест {i + 1}</div>
-              <div><span className="text-ink/50">вход: </span><pre className="whitespace-pre-wrap mt-0.5">{tc.input_data}</pre></div>
-              <div><span className="text-ink/50">ожидается: </span><pre className="whitespace-pre-wrap mt-0.5 text-emerald-700">{tc.expected_output}</pre></div>
+            <div key={tc.public_id || i} className="rounded-xl ring-1 ring-line p-4 bg-hover text-[13px] font-mono">
+              <div className="text-[11px] font-semibold uppercase tracking-widest text-muted mb-2">Тест {i + 1}</div>
+              <div><span className="text-muted">вход: </span><pre className="whitespace-pre-wrap mt-0.5">{tc.input_data}</pre></div>
+              <div><span className="text-muted">ожидается: </span><pre className="whitespace-pre-wrap mt-0.5 text-success-ink">{tc.expected_output}</pre></div>
             </div>
           ))}
         </div>
@@ -2260,13 +2260,13 @@ function CodingLesson({ lesson, isDone, onComplete, onLogin, onRefreshLesson, na
       </div>
 
       {(lesson.time_limit_ms || lesson.memory_limit_mb) && (
-        <p className="mt-3 text-sm text-ink/50">
+        <p className="mt-3 text-sm text-muted">
           Лимиты: {lesson.time_limit_ms || '—'} мс, {lesson.memory_limit_mb || '—'} МБ.
         </p>
       )}
 
       {submitError && (
-        <p className="mt-4 text-sm text-red-600">{submitError}</p>
+        <p className="mt-4 text-sm text-danger-ink">{submitError}</p>
       )}
 
       {(!submitResult || failed) && (
@@ -2290,15 +2290,15 @@ function CodingLesson({ lesson, isDone, onComplete, onLogin, onRefreshLesson, na
       />
 
       {loggedIn && (
-        <div className="mt-8 rounded-2xl ring-1 ring-black/[0.06] bg-white overflow-hidden">
-          <div className="px-4 py-3 border-b border-black/[0.06] flex items-center justify-between">
+        <div className="mt-8 rounded-2xl ring-1 ring-line bg-surface overflow-hidden">
+          <div className="px-4 py-3 border-b border-line flex items-center justify-between">
             <div className="text-sm font-bold">История проверок</div>
-            {historyLoading && <span className="text-[11px] text-ink/40">загрузка…</span>}
+            {historyLoading && <span className="text-[11px] text-muted">загрузка…</span>}
           </div>
           {!history.length ? (
-            <div className="px-4 py-6 text-sm text-ink/45">Пока нет отправок по этой задаче.</div>
+            <div className="px-4 py-6 text-sm text-muted">Пока нет отправок по этой задаче.</div>
           ) : (
-            <ul className="divide-y divide-black/[0.05]">
+            <ul className="divide-y divide-line">
               {history.map((row) => {
                 const ok = row.status === 'completed';
                 const when = row.submitted_at
@@ -2308,25 +2308,25 @@ function CodingLesson({ lesson, isDone, onComplete, onLogin, onRefreshLesson, na
                   <li key={row.public_id} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 text-sm">
-                        <span className={`font-semibold ${ok ? 'text-emerald-700' : 'text-rose-600'}`}>
+                        <span className={`font-semibold ${ok ? 'text-success-ink' : 'text-danger-ink'}`}>
                           {ok ? 'Принято' : (row.status || 'ошибка')}
                         </span>
                         {row.total_tests > 0 && (
-                          <span className="text-ink/45 text-xs font-mono">{row.tests_passed}/{row.total_tests}</span>
+                          <span className="text-muted text-xs font-mono">{row.tests_passed}/{row.total_tests}</span>
                         )}
-                        <span className="text-ink/35 text-xs">{when}</span>
+                        <span className="text-muted text-xs">{when}</span>
                       </div>
                       {row.error_message && (
-                        <div className="mt-1 text-xs text-ink/55 line-clamp-2">{row.error_message}</div>
+                        <div className="mt-1 text-xs text-muted line-clamp-2">{row.error_message}</div>
                       )}
                     </div>
                     <div className="flex gap-2 shrink-0">
                       <button type="button" onClick={() => setCode(row.code || '')}
-                        className="h-9 px-3 rounded-lg text-xs font-semibold ring-1 ring-black/[0.08] hover:bg-black/[0.03]">
+                        className="h-9 px-3 rounded-lg text-xs font-semibold ring-1 ring-control hover:bg-hover">
                         В редактор
                       </button>
                       <button type="button" onClick={() => window.openPlaygroundWithCode?.(null, row.code || '', '', null, { taskId: lesson.public_id, force: true })}
-                        className="h-9 px-3 rounded-lg text-xs font-semibold text-cyan-800 bg-cyan-50 ring-1 ring-cyan-200/80 hover:bg-cyan-100">
+                        className="h-9 px-3 rounded-lg text-xs font-semibold text-info-ink bg-info ring-1 ring-control hover:bg-info-strong">
                         Интерпретатор
                       </button>
                     </div>
@@ -2339,9 +2339,9 @@ function CodingLesson({ lesson, isDone, onComplete, onLogin, onRefreshLesson, na
       )}
 
       {solved && !submitLoading && (
-        <div className="mt-6 flex items-center gap-3 p-4 rounded-xl bg-emerald-50 border border-emerald-200">
+        <div className="mt-6 flex items-center gap-3 p-4 rounded-xl bg-success border border-line">
           <span className="check-dot"/>
-          <span className="text-sm font-semibold text-emerald-700">Задача решена</span>
+          <span className="text-sm font-semibold text-success-ink">Задача решена</span>
         </div>
       )}
 

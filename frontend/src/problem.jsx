@@ -39,7 +39,7 @@ function ProblemPage({ hashParams, navigate }) {
   }, [challengeParam, navigate]);
 
   return (
-    <div className="min-h-[calc(100vh-64px)] flex flex-col items-center justify-center gap-3 text-ink/60 bg-paper px-6 text-center">
+    <div className="min-h-[calc(100vh-64px)] flex flex-col items-center justify-center gap-3 text-muted bg-paper px-6 text-center">
       <span className="w-8 h-8 rounded-full border-2 border-violet-500 border-t-transparent animate-spin"/>
       <div className="text-sm">{message}</div>
     </div>

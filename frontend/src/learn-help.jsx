@@ -68,20 +68,20 @@ function LearnAssistantPane({ context }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="shrink-0 border-b border-black/[.06] bg-sky-50/80 px-4 py-3 text-xs text-ink/70">
-        <div className="font-semibold text-ink/80">Контекст задания</div>
+      <div className="shrink-0 border-b border-line bg-info px-4 py-3 text-xs text-secondary">
+        <div className="font-semibold text-secondary">Контекст задания</div>
         <div className="mt-1 line-clamp-3">
           {context?.lesson_title
             ? `${context.lesson_kind || 'урок'}: ${context.lesson_title}`
             : 'Откройте урок — помощник увидит условие.'}
         </div>
         {mode === 'mock' || mode === 'mock_fallback' ? (
-          <div className="mt-2 text-[11px] text-amber-700">Демо-режим (без ключа LLM)</div>
+          <div className="mt-2 text-[11px] text-warning-ink">Демо-режим (без ключа LLM)</div>
         ) : null}
       </div>
       <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 scrollbar-thin">
         {!messages.length && (
-          <div className="rounded-xl bg-black/[.03] px-3 py-3 text-sm text-ink/55">
+          <div className="rounded-xl bg-hover px-3 py-3 text-sm text-muted">
             Спросите про текущую задачу: «с чего начать?», «почему тест падает?»
           </div>
         )}
@@ -91,27 +91,27 @@ function LearnAssistantPane({ context }) {
             className={`max-w-[92%] rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap ${
               m.role === 'user'
                 ? 'ml-auto bg-violet-600 text-white'
-                : 'mr-auto bg-white ring-1 ring-black/[.06] text-ink/85'
+                : 'mr-auto bg-surface ring-1 ring-line text-secondary'
             }`}
           >
             {m.content}
           </div>
         ))}
-        {busy && <div className="text-xs text-ink/45">Думаю…</div>}
+        {busy && <div className="text-xs text-muted">Думаю…</div>}
       </div>
       {error && (
-        <div className="mx-4 mb-2 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700 ring-1 ring-red-200">
+        <div className="mx-4 mb-2 rounded-xl bg-danger px-3 py-2 text-xs text-danger-ink ring-1 ring-line">
           {error}
         </div>
       )}
-      <div className="shrink-0 border-t border-black/[.06] p-3">
+      <div className="shrink-0 border-t border-line p-3">
         <div className="flex gap-2">
           <textarea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             rows={2}
             placeholder="Вопрос по заданию…"
-            className="min-h-[44px] flex-1 resize-none rounded-xl border border-black/[.08] bg-white px-3 py-2 text-sm outline-none focus:border-violet-400"
+            className="min-h-[44px] flex-1 resize-none rounded-xl border border-control bg-field px-3 py-2 text-sm outline-none focus:border-focus"
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
@@ -189,17 +189,17 @@ function LearnHelpDrawer({ open, onClose, navigate, courseTitle, moduleTitle, le
 
   return (
     <div className="fixed inset-0 z-[70] flex justify-end">
-      <button type="button" aria-label="Закрыть" className="absolute inset-0 bg-black/35" onClick={onClose} />
+      <button type="button" aria-label="Закрыть" className="absolute inset-0 bg-scrim/[0.72]" onClick={onClose} />
       <aside
         role="dialog"
         aria-modal="true"
         aria-label="Помощь на уроке"
-        className="relative z-10 flex h-full w-full max-w-md flex-col bg-paper shadow-glow ring-1 ring-black/[.06]"
+        className="relative z-10 flex h-full w-full max-w-md flex-col bg-paper shadow-glow ring-1 ring-line"
       >
-        <div className="flex items-center gap-2 border-b border-black/[.06] bg-white px-3 py-3">
+        <div className="flex items-center gap-2 border-b border-line bg-surface px-3 py-3">
           <div className="min-w-0 flex-1">
             <div className="text-sm font-bold">Помощь</div>
-            <div className="truncate text-[11px] text-ink/45">
+            <div className="truncate text-[11px] text-muted">
               {tab === 'mentor'
                 ? (mentorInfo?.mentor
                   ? mentorDisplayName(mentorInfo.mentor)
@@ -211,13 +211,13 @@ function LearnHelpDrawer({ open, onClose, navigate, courseTitle, moduleTitle, le
             type="button"
             aria-label="Закрыть панель"
             onClick={onClose}
-            className="grid h-9 w-9 place-items-center rounded-xl ring-1 ring-black/[.08]"
+            className="grid h-9 w-9 place-items-center rounded-xl ring-1 ring-control"
           >
             <I.X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex shrink-0 gap-1 border-b border-black/[.06] bg-white px-3 py-2">
+        <div className="flex shrink-0 gap-1 border-b border-line bg-surface px-3 py-2">
           {[
             { id: 'mentor', label: 'Ментор' },
             { id: 'ai', label: 'ИИ-помощник' },
@@ -229,7 +229,7 @@ function LearnHelpDrawer({ open, onClose, navigate, courseTitle, moduleTitle, le
               className={`h-9 flex-1 rounded-xl text-xs font-semibold transition-colors ${
                 tab === item.id
                   ? 'bg-violet-600 text-white'
-                  : 'bg-black/[.03] text-ink/65 hover:bg-black/[.06]'
+                  : 'bg-hover text-secondary hover:bg-hover'
               }`}
             >
               {item.label}
@@ -239,7 +239,7 @@ function LearnHelpDrawer({ open, onClose, navigate, courseTitle, moduleTitle, le
 
         <div className="min-h-0 flex-1">
           {!token ? (
-            <div className="p-6 text-center text-sm text-ink/60">
+            <div className="p-6 text-center text-sm text-muted">
               Войдите, чтобы писать ментору или ИИ.
               <button
                 type="button"
@@ -251,12 +251,12 @@ function LearnHelpDrawer({ open, onClose, navigate, courseTitle, moduleTitle, le
             </div>
           ) : tab === 'mentor' ? (
             loading ? (
-              <div className="flex h-full items-center justify-center text-sm text-ink/45">Открываем чат…</div>
+              <div className="flex h-full items-center justify-center text-sm text-muted">Открываем чат…</div>
             ) : loadError ? (
-              <div className="p-4 text-sm text-red-600">{loadError}</div>
+              <div className="p-4 text-sm text-danger-ink">{loadError}</div>
             ) : !mentorInfo?.mentor ? (
-              <div className="p-6 text-sm text-ink/70">
-                <p className="font-semibold text-ink">Ментор ещё не назначен</p>
+              <div className="p-6 text-sm text-secondary">
+                <p className="font-semibold text-fg">Ментор ещё не назначен</p>
                 <p className="mt-2">
                   Вы уже ученик и можете писать команде. Личная переписка с ментором появится, когда он возьмёт вас к себе.
                 </p>
@@ -277,7 +277,7 @@ function LearnHelpDrawer({ open, onClose, navigate, courseTitle, moduleTitle, le
                 markReadOnView
               />
             ) : (
-              <div className="p-4 text-sm text-ink/55">Диалог недоступен</div>
+              <div className="p-4 text-sm text-muted">Диалог недоступен</div>
             )
           ) : (
             <LearnAssistantPane context={context} />

@@ -75,7 +75,7 @@ function applyBaTheme(monaco) {
     base: 'vs',
     inherit: true,
     rules: [
-      { token: 'comment', foreground: '64748B', fontStyle: 'italic' },
+      { token: 'comment', foreground: '53637B', fontStyle: 'italic' },
       { token: 'string', foreground: '0F766E' },
       { token: 'keyword', foreground: '1D4ED8', fontStyle: 'bold' },
       { token: 'number', foreground: '0369A1' },
@@ -85,7 +85,7 @@ function applyBaTheme(monaco) {
     colors: {
       'editor.background': '#FFFFFF',
       'editor.foreground': '#0B1226',
-      'editorLineNumber.foreground': '#94A3B8',
+      'editorLineNumber.foreground': '#5C6E89',
       'editorLineNumber.activeForeground': '#1D4ED8',
       'editor.selectionBackground': '#FDE68A',
       'editor.inactiveSelectionBackground': '#FEF3C7',
@@ -98,6 +98,37 @@ function applyBaTheme(monaco) {
       'scrollbarSlider.hoverBackground': '#2563EB44',
       'editorWidget.background': '#FFFFFF',
       'editorWidget.border': '#E2E8F0',
+    },
+  });
+  monaco.editor.defineTheme('ba-dark', {
+    base: 'vs-dark',
+    inherit: true,
+    rules: [
+      { token: 'comment', foreground: 'A1B2CB', fontStyle: 'italic' },
+      { token: 'string', foreground: '85E7C3' },
+      { token: 'keyword', foreground: 'A8BBFF', fontStyle: 'bold' },
+      { token: 'number', foreground: 'FFD899' },
+      { token: 'type', foreground: 'FFACB8' },
+      { token: 'delimiter', foreground: 'C2CEE0' },
+    ],
+    colors: {
+      'editor.background': '#101929',
+      'editor.foreground': '#F1F5FC',
+      'editorLineNumber.foreground': '#A1B2CB',
+      'editorLineNumber.activeForeground': '#86C7FF',
+      'editor.selectionBackground': '#354D77',
+      'editor.inactiveSelectionBackground': '#293C5C',
+      'editor.selectionHighlightBackground': '#293C5C',
+      'editorCursor.foreground': '#7DD3FC',
+      'editor.lineHighlightBackground': '#1B2B43',
+      'editorIndentGuide.background1': '#2B3D56',
+      'editorIndentGuide.activeBackground1': '#7288A8',
+      'editorWidget.background': '#1B2B43',
+      'editorWidget.foreground': '#F1F5FC',
+      'editorWidget.border': '#7288A8',
+      'editorSuggestWidget.selectedBackground': '#293C5C',
+      'editorError.foreground': '#FFACB8',
+      'editorWarning.foreground': '#FFD899',
     },
   });
   monaco.editor.__baTheme = true;
@@ -603,7 +634,7 @@ function PythonCodeEditor({
       const editor = monacoApi.editor.create(hostRef.current, {
         value: valueRef.current || '',
         language: 'python',
-        theme: 'ba-light',
+        theme: `ba-${window.AcademyTheme.getResolved()}`,
         readOnly: !!readOnly,
         automaticLayout: true,
         fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
@@ -642,7 +673,16 @@ function PythonCodeEditor({
     };
 
     mount();
+    const theme = window.AcademyTheme;
+    let resolvedTheme = theme.getResolved();
+    const unsubscribe = theme.subscribe(() => {
+      const next = theme.getResolved();
+      if (next === resolvedTheme) return;
+      resolvedTheme = next;
+      monacoApi.editor.setTheme(`ba-${next}`);
+    });
     return () => {
+      unsubscribe();
       disposed = true;
       cancelAnimationFrame(raf);
       resizeObs?.disconnect();
@@ -650,7 +690,6 @@ function PythonCodeEditor({
       editorRef.current = null;
       setReady(false);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monacoApi, loadError]);
 
   React.useEffect(() => {
@@ -674,14 +713,14 @@ function PythonCodeEditor({
   const showTextarea = !ready;
 
   return (
-    <div className={`rounded-2xl overflow-hidden ring-1 ring-black/[0.06] bg-white ${className}`}>
+    <div className={`rounded-2xl overflow-hidden ring-1 ring-line bg-surface ${className}`}>
       {showHeader && (
-        <div className="px-4 py-2.5 border-b border-black/[0.06] flex items-center gap-2 text-xs text-ink/55 bg-white">
-          <span className="px-2 py-0.5 rounded bg-sky-50 text-sky-800 font-semibold ring-1 ring-sky-200">Python</span>
-          <span className="ml-auto font-mono text-[11px] text-ink/40">{filename}</span>
+        <div className="px-4 py-2.5 border-b border-line flex items-center gap-2 text-xs text-muted bg-surface">
+          <span className="px-2 py-0.5 rounded bg-info text-info-ink font-semibold ring-1 ring-line">Python</span>
+          <span className="ml-auto font-mono text-[11px] text-muted">{filename}</span>
         </div>
       )}
-      <div className="relative bg-white" style={{ minHeight: height }}>
+      <div className="relative bg-surface" style={{ minHeight: height }}>
         {showTextarea && (
           <textarea
             value={value || ''}
@@ -698,7 +737,7 @@ function PythonCodeEditor({
             ref={hostRef}
             style={{
               height,
-              background: '#ffffff',
+              background: 'rgb(var(--ba-field))',
               overflow: 'hidden',
               visibility: ready ? 'visible' : 'hidden',
               position: ready ? 'relative' : 'absolute',

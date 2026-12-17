@@ -734,7 +734,7 @@ function usePaneDivider({ label, vertical, storageKey, min, max, initial, percen
       aria-orientation={vertical ? 'vertical' : 'horizontal'}
       aria-valuemin={min} aria-valuemax={max} aria-valuenow={position}
       title={label + ' · Двойной щелчок для сброса'}
-      className={`flex shrink-0 touch-none select-none items-center justify-center bg-slate-100 hover:bg-violet-100 focus-visible:ring-2 focus-visible:ring-violet-500 ${vertical ? 'w-3 cursor-col-resize' : 'h-3 cursor-row-resize'}`}
+      className={`flex shrink-0 touch-none select-none items-center justify-center bg-hover hover:bg-info-strong focus-visible:ring-2 focus-visible:ring-focus ${vertical ? 'w-3 cursor-col-resize' : 'h-3 cursor-row-resize'}`}
       onPointerDown={e => {
         if (e.button !== 0) return;
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -803,7 +803,6 @@ function PlaygroundPage({ navigate, embedded = false, active = true, source }) {
     };
     // Seed the snapshot once. Later edits compare against it and are written
     // before the board (or a reload) can drop the in-memory copy.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   React.useEffect(() => {
@@ -885,14 +884,14 @@ function PlaygroundPage({ navigate, embedded = false, active = true, source }) {
       <div className={embedded ? 'p-3' : 'max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10'}>
         <div className={embedded ? 'flex justify-between items-center mb-3' : 'flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6'}>
           {embedded ? <strong>Python</strong> : <div>
-            <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-sky-700 mb-2">Песочница</div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
+            <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-info-ink mb-2">Песочница</div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-fg">
               Python<span className="grad-text">‑интерпретатор</span>
             </h1>
           </div>}
           <div className="flex items-center gap-2">
             {!embedded && window.getAccessToken() && window.whiteboardFeatureEnabled() && (
-              <button type="button" className="h-11 px-3 rounded-xl text-sm font-bold bg-violet-50 text-violet-700"
+              <button type="button" className="h-11 px-3 rounded-xl text-sm font-bold bg-info text-link"
                 onClick={() => navigate(window.Routes.WHITEBOARD, { python: '1' })}>С доской</button>
             )}
             <button
@@ -909,17 +908,17 @@ function PlaygroundPage({ navigate, embedded = false, active = true, source }) {
           </div>
         </div>
 
-        {status ? <p className="mb-4 text-xs text-ink/45">{status}</p> : null}
+        {status ? <p className="mb-4 text-xs text-muted">{status}</p> : null}
 
-        <div className="mb-4 rounded-2xl ring-1 ring-black/[0.06] bg-white px-4 py-3">
+        <div className="mb-4 rounded-2xl ring-1 ring-line bg-surface px-4 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-widest text-sky-800">Файлы</div>
+              <div className="text-[11px] font-bold uppercase tracking-widest text-info-ink">Файлы</div>
             </div>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="h-9 px-3 rounded-lg text-[12px] font-semibold text-sky-800 bg-sky-50 ring-1 ring-sky-200 hover:bg-sky-100"
+              className="h-9 px-3 rounded-lg text-[12px] font-semibold text-info-ink bg-info ring-1 ring-control hover:bg-info-strong"
             >
               Добавить txt
             </button>
@@ -941,12 +940,12 @@ function PlaygroundPage({ navigate, embedded = false, active = true, source }) {
           {files.length > 0 && (
             <ul className="mt-3 space-y-1.5">
               {files.map((file) => (
-                <li key={file.name} className="flex items-center justify-between gap-3 rounded-lg bg-black/[0.03] px-3 py-2">
-                  <span className="min-w-0 truncate font-mono text-[12px] text-ink/80">{file.name}</span>
+                <li key={file.name} className="flex items-center justify-between gap-3 rounded-lg bg-hover px-3 py-2">
+                  <span className="min-w-0 truncate font-mono text-[12px] text-secondary">{file.name}</span>
                   <button
                     type="button"
                     onClick={() => setFiles((prev) => prev.filter((row) => row.name !== file.name))}
-                    className="shrink-0 text-[11px] font-semibold text-ink/45 hover:text-ink"
+                    className="shrink-0 text-[11px] font-semibold text-muted hover:text-fg"
                   >
                     Убрать
                   </button>
@@ -968,45 +967,45 @@ function PlaygroundPage({ navigate, embedded = false, active = true, source }) {
           {embedded && heightDivider}
 
           <div className="flex flex-col gap-4 min-h-0">
-            <div className="rounded-2xl overflow-hidden ring-1 ring-black/[0.06] bg-white flex flex-col min-h-[160px]">
-              <div className="px-4 py-2.5 border-b border-black/[0.06] flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-widest text-amber-700">Входные данные</span>
+            <div className="rounded-2xl overflow-hidden ring-1 ring-line bg-surface flex flex-col min-h-[160px]">
+              <div className="px-4 py-2.5 border-b border-line flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-widest text-warning-ink">Входные данные</span>
               </div>
               <textarea
                 value={stdin}
                 onChange={(e) => setStdin(e.target.value)}
                 spellCheck="false"
                 placeholder={'строка 1\nстрока 2'}
-                className="flex-1 min-h-[120px] w-full bg-white text-ink font-mono text-xs leading-[1.55] p-4 resize-y focus:outline-none placeholder:text-ink/30"
+                className="flex-1 min-h-[120px] w-full bg-field text-fg font-mono text-xs leading-[1.55] p-4 resize-y focus:outline-none placeholder:text-muted"
                 style={{ caretColor: '#D97706' }}
               />
             </div>
 
-            <div className="rounded-2xl overflow-hidden ring-1 ring-black/[0.06] bg-white flex flex-col flex-1 min-h-[220px]">
-              <div className="px-4 py-2.5 border-b border-black/[0.06] flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-widest text-emerald-700">Вывод</span>
+            <div className="rounded-2xl overflow-hidden ring-1 ring-line bg-surface flex flex-col flex-1 min-h-[220px]">
+              <div className="px-4 py-2.5 border-b border-line flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-widest text-success-ink">Вывод</span>
                 <button
                   type="button"
                   onClick={() => { setStdout(''); setStderr(''); setRunError(''); setTurtleUrl(''); }}
-                  className="text-[10px] font-semibold text-ink/45 hover:text-ink"
+                  className="text-[10px] font-semibold text-muted hover:text-fg"
                 >
                   Очистить
                 </button>
               </div>
               {turtleUrl ? (
-                <div className="border-b border-black/[0.06] bg-[#f8fbff] px-4 py-3">
-                  <div className="mb-2 text-[11px] font-bold uppercase tracking-widest text-sky-800">Рисунок черепашки</div>
-                  <img src={turtleUrl} alt="Рисунок черепашки" className="max-h-[420px] max-w-full h-auto rounded-xl bg-white ring-1 ring-black/10" />
+                <div className="border-b border-line bg-paper px-4 py-3">
+                  <div className="mb-2 text-[11px] font-bold uppercase tracking-widest text-info-ink">Рисунок черепашки</div>
+                  <img src={turtleUrl} alt="Рисунок черепашки" className="max-h-[420px] max-w-full h-auto rounded-xl bg-surface ring-1 ring-line" />
                 </div>
               ) : null}
               <pre className="flex-1 overflow-auto p-4 text-xs font-mono leading-[1.55] min-h-[180px] whitespace-pre-wrap break-words">
                 {!stdout && !stderr && !runError ? (
-                  turtleUrl ? null : <span className="text-ink/35">Пока пусто</span>
+                  turtleUrl ? null : <span className="text-muted">Пока пусто</span>
                 ) : (
                   <>
-                    {stdout ? <span className="text-ink">{stdout}</span> : null}
-                    {stderr ? <span className="block text-rose-600">{stderr}</span> : null}
-                    {runError ? <span className="block text-rose-600">{runError}</span> : null}
+                    {stdout ? <span className="text-fg">{stdout}</span> : null}
+                    {stderr ? <span className="block text-danger-ink">{stderr}</span> : null}
+                    {runError ? <span className="block text-danger-ink">{runError}</span> : null}
                   </>
                 )}
               </pre>

@@ -28,11 +28,11 @@ function AuthPage({ navigate }) {
         }}/>
 
       <div className="relative max-w-6xl mx-auto px-5 sm:px-8 py-10 lg:py-12 min-h-[calc(100vh-64px)] flex items-center">
-        <div className={`w-full ${AUTH_CARD_H} rounded-3xl shadow-glow ring-1 ring-black/[0.06] overflow-hidden bg-white/[0.96]`}>
+        <div className={`w-full ${AUTH_CARD_H} rounded-3xl shadow-glow ring-1 ring-line overflow-hidden bg-surface`}>
           {/* Desktop: колонки едут через transform, без layout/reflow */}
           <div className="hidden lg:block relative h-full isolate">
             <M.div
-              className="absolute top-0 bottom-0 w-1/2 p-8 xl:p-10 flex flex-col justify-start overflow-hidden bg-white z-[2]"
+              className="absolute top-0 bottom-0 w-1/2 p-8 xl:p-10 flex flex-col justify-start overflow-hidden bg-raised z-[2]"
               initial={false}
               animate={{ x: isLogin ? 0 : '100%' }}
               transition={{ duration: AUTH_SWAP_MS, ease: AUTH_EASE }}
@@ -50,7 +50,7 @@ function AuthPage({ navigate }) {
             </M.div>
 
             <M.div
-              className="absolute top-8 bottom-8 w-px bg-black/[0.07] z-[3] pointer-events-none"
+              className="absolute top-8 bottom-8 w-px bg-hover z-[3] pointer-events-none"
               initial={false}
               animate={{ left: '50%' }}
               transition={{ duration: AUTH_SWAP_MS, ease: AUTH_EASE }}
@@ -62,7 +62,7 @@ function AuthPage({ navigate }) {
             <div className="p-5 sm:p-10 shrink-0">
               <AuthForm mode={mode} setMode={setMode} navigate={navigate}/>
             </div>
-            <div className="grad-bg-soft border-t border-black/[0.06] p-5 sm:p-10 shrink-0">
+            <div className="grad-bg-soft border-t border-line p-5 sm:p-10 shrink-0">
               <AuthIllustration mode={mode}/>
             </div>
           </div>
@@ -159,7 +159,7 @@ function ForgotPasswordPanel({ onBack, onDone }) {
   return (
     <div className="flex flex-col flex-1 min-h-0">
       <button type="button" onClick={onBack}
-        className="inline-flex items-center gap-1.5 text-sm text-ink/55 hover:text-violet-600 transition-colors mb-5 w-fit">
+        className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-link transition-colors mb-5 w-fit">
         <I.ChevronRight className="w-4 h-4 rotate-180"/>
         Назад ко входу
       </button>
@@ -167,7 +167,7 @@ function ForgotPasswordPanel({ onBack, onDone }) {
       <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
         Восстановление <span className="grad-text">пароля</span>
       </h2>
-      <p className="text-sm text-ink/60 mt-2">
+      <p className="text-sm text-muted mt-2">
         {step === 'contact' && 'Укажи email — пришлём код для сброса пароля.'}
         {step === 'code' && 'Введи 6-значный код из письма.'}
         {step === 'password' && 'Придумай новый надёжный пароль.'}
@@ -177,17 +177,17 @@ function ForgotPasswordPanel({ onBack, onDone }) {
         {FORGOT_STEPS.map((s, i) => (
           <React.Fragment key={s.id}>
             <div className={`flex items-center gap-2 text-xs font-semibold uppercase tracking-widest ${
-              i <= stepIdx ? 'text-violet-600' : 'text-ink/35'
+              i <= stepIdx ? 'text-link' : 'text-muted'
             }`}>
               <span className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] ${
-                i < stepIdx ? 'bg-emerald-500 text-white' : i === stepIdx ? 'grad-bg text-white' : 'bg-black/[0.06] text-ink/45'
+                i < stepIdx ? 'bg-emerald-500 text-white' : i === stepIdx ? 'btn-grad text-white' : 'bg-hover text-muted'
               }`}>
                 {i < stepIdx ? <I.Check className="w-3.5 h-3.5"/> : i + 1}
               </span>
               <span className="hidden sm:inline">{s.label}</span>
             </div>
             {i < FORGOT_STEPS.length - 1 && (
-              <div className={`flex-1 h-px max-w-[2.5rem] ${i < stepIdx ? 'bg-violet-300' : 'bg-black/[0.08]'}`}/>
+              <div className={`flex-1 h-px max-w-[2.5rem] ${i < stepIdx ? 'bg-info-strong' : 'bg-hover'}`}/>
             )}
           </React.Fragment>
         ))}
@@ -205,7 +205,7 @@ function ForgotPasswordPanel({ onBack, onDone }) {
             <>
               <Field label="Email или телефон" value={login} onChange={setLogin}
                 placeholder="you@bervinov.dev или +7…" Icon={I.Mail}/>
-              <p className="text-xs text-ink/50 mt-2 leading-relaxed">
+              <p className="text-xs text-muted mt-2 leading-relaxed">
                 На почту придёт письмо с кодом. Код действует 15 минут.
               </p>
             </>
@@ -216,17 +216,17 @@ function ForgotPasswordPanel({ onBack, onDone }) {
               <Field label="Код подтверждения" value={code} onChange={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}
                 placeholder="000000" inputMode="numeric"/>
               {info && (
-                <div className="mt-3 text-sm text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3">
+                <div className="mt-3 text-sm text-success-ink bg-success border border-line rounded-xl px-4 py-3">
                   {info}
                 </div>
               )}
               {devCode && (
-                <div className="mt-3 text-xs text-violet-700 bg-violet-50 border border-violet-200 rounded-xl px-4 py-3 font-mono">
+                <div className="mt-3 text-xs text-link bg-info border border-line rounded-xl px-4 py-3 font-mono">
                   Код для разработки: <strong>{devCode}</strong>
                 </div>
               )}
               <button type="button" onClick={sendCode} disabled={loading}
-                className="mt-4 text-sm text-violet-600 font-semibold hover:underline w-fit disabled:opacity-50">
+                className="mt-4 text-sm text-link font-semibold hover:underline w-fit disabled:opacity-50">
                 Отправить код ещё раз
               </button>
             </>
@@ -237,7 +237,7 @@ function ForgotPasswordPanel({ onBack, onDone }) {
               <Field label="Новый пароль" type={showPass ? 'text' : 'password'} value={password} onChange={setPassword}
                 placeholder="••••••••" Icon={I.Lock}
                 rightSlot={(
-                  <button type="button" onClick={() => setShowPass((s) => !s)} className="text-ink/40 hover:text-ink">
+                  <button type="button" aria-label={showPass ? 'Скрыть пароль' : 'Показать пароль'} onClick={() => setShowPass((s) => !s)} className="text-muted hover:text-fg">
                     <I.Eye className="w-4 h-4"/>
                   </button>
                 )}/>
@@ -249,7 +249,7 @@ function ForgotPasswordPanel({ onBack, onDone }) {
           )}
 
           {error && (
-            <div className="mt-4 text-sm text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-4 py-3">
+            <div className="mt-4 text-sm text-danger-ink bg-danger border border-line rounded-xl px-4 py-3">
               {error}
             </div>
           )}
@@ -417,7 +417,7 @@ function AuthForm({ mode, setMode, navigate }) {
         <I.Logo className="w-10 h-10"/>
         <div className="leading-tight">
           <div className="font-bold tracking-tight text-base">Bervinov<span className="grad-text">Academy</span></div>
-          <div className="text-[10px] text-ink/50 uppercase tracking-widest">курсы и занятия</div>
+          <div className="text-[10px] text-muted uppercase tracking-widest">курсы и занятия</div>
         </div>
       </button>
 
@@ -427,13 +427,13 @@ function AuthForm({ mode, setMode, navigate }) {
             <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight">
               С возвращением
             </h1>
-            <p className="text-sm text-ink/60 mt-2">Войдите — курс и переписка с преподавателем на месте.</p>
+            <p className="text-sm text-muted mt-2">Войдите — курс и переписка с преподавателем на месте.</p>
           </AuthFadePanel>
           <AuthFadePanel show={!isLogin} className="absolute inset-0">
             <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight">
               Создайте аккаунт
             </h1>
-            <p className="text-sm text-ink/60 mt-2">Курсы по ЕГЭ и IT с нуля. Преподаватель поможет, если задание не идёт.</p>
+            <p className="text-sm text-muted mt-2">Курсы по ЕГЭ и IT с нуля. Преподаватель поможет, если задание не идёт.</p>
           </AuthFadePanel>
         </div>
       )}
@@ -452,13 +452,13 @@ function AuthForm({ mode, setMode, navigate }) {
         </div>
       ) : (
       <>
-      <div className="mt-5 flex w-full gap-1.5 p-1 rounded-2xl bg-black/[0.04] ring-1 ring-black/[0.08] shrink-0">
+      <div className="mt-5 flex w-full gap-1.5 p-1 rounded-2xl bg-hover ring-1 ring-line shrink-0">
         {['login', 'register'].map((m) => (
           <button key={m} type="button" onClick={() => { setMode(m); setServerError(''); setServerInfo(''); }}
             className={`flex-1 min-w-0 h-10 text-sm font-semibold rounded-xl transition-all duration-200 ${
               mode === m
-                ? 'text-white bg-gradient-to-br from-violet-600 via-violet-500 to-cyan-500 shadow-[0_4px_14px_rgba(109,40,217,0.3)]'
-                : 'text-ink/70 hover:text-ink hover:bg-white/80'
+                ? 'text-white btn-grad shadow-soft'
+                : 'text-secondary hover:text-fg hover:bg-surface'
             }`}>
             {m === 'login' ? 'Вход' : 'Регистрация'}
           </button>
@@ -479,7 +479,7 @@ function AuthForm({ mode, setMode, navigate }) {
                 placeholder="••••••••" error={errors.pass}
                 Icon={I.Lock} name="password" autoComplete={rememberMe ? 'current-password' : 'off'}
                 rightSlot={(
-                  <button type="button" onClick={() => setShowPass((s) => !s)} className="text-ink/40 hover:text-ink">
+                  <button type="button" aria-label={showPass ? 'Скрыть пароль' : 'Показать пароль'} onClick={() => setShowPass((s) => !s)} className="text-muted hover:text-fg">
                     <I.Eye className="w-4 h-4"/>
                   </button>
                 )}/>
@@ -494,23 +494,23 @@ function AuthForm({ mode, setMode, navigate }) {
                   <span
                     aria-hidden="true"
                     className={`relative w-10 h-6 rounded-full shrink-0 transition-colors duration-200 motion-reduce:transition-none
-                      ring-1 ring-black/[0.08] peer-focus-visible:ring-2 peer-focus-visible:ring-violet-500/50
+                      ring-1 ring-line peer-focus-visible:ring-2 peer-focus-visible:ring-focus
                       ${rememberMe
                         ? 'bg-gradient-to-r from-violet-600 to-cyan-500'
-                        : 'bg-black/[0.10] group-hover:bg-black/[0.14]'}`}
+                        : 'bg-hover group-hover:bg-hover'}`}
                   >
-                    <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm
+                    <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-surface shadow-sm
                       transition-transform duration-200 ease-out motion-reduce:transition-none
                       ${rememberMe ? 'translate-x-4' : 'translate-x-0'}`}/>
                   </span>
-                  <span className="text-sm font-medium text-ink/70 group-hover:text-ink">
+                  <span className="text-sm font-medium text-secondary group-hover:text-fg">
                     Запомнить меня · до 6 месяцев
                   </span>
                 </label>
                 <button
                   type="button"
                   onClick={() => { setShowForgot(true); setServerError(''); setServerInfo(''); }}
-                  className="text-sm font-semibold text-violet-600 hover:text-violet-700
+                  className="text-sm font-semibold text-link hover:text-link
                     underline-offset-2 hover:underline self-start sm:self-auto min-h-11"
                 >
                   Забыли пароль?
@@ -538,7 +538,7 @@ function AuthForm({ mode, setMode, navigate }) {
                   placeholder="••••••••" error={errors.pass}
                   Icon={I.Lock}
                   rightSlot={(
-                    <button type="button" onClick={() => setShowPass((s) => !s)} className="text-ink/40 hover:text-ink">
+                    <button type="button" aria-label={showPass ? 'Скрыть пароль' : 'Показать пароль'} onClick={() => setShowPass((s) => !s)} className="text-muted hover:text-fg">
                       <I.Eye className="w-4 h-4"/>
                     </button>
                   )}/>
@@ -555,13 +555,13 @@ function AuthForm({ mode, setMode, navigate }) {
           )}
         </div>
 
-        <div className="shrink-0 pt-4 mt-2 border-t border-black/[0.06] bg-white">
+        <div className="shrink-0 pt-4 mt-2 border-t border-line bg-surface">
           {serverInfo ? (
-            <div className="mb-3 text-sm text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5">
+            <div className="mb-3 text-sm text-success-ink bg-success border border-line rounded-xl px-4 py-2.5">
               {serverInfo}
             </div>
           ) : serverError ? (
-            <div className="mb-3 text-sm text-rose-500 bg-rose-50 border border-rose-200 rounded-xl px-4 py-2.5">
+            <div className="mb-3 text-sm text-danger-ink bg-danger border border-line rounded-xl px-4 py-2.5">
               {serverError}
             </div>
           ) : null}
@@ -573,29 +573,29 @@ function AuthForm({ mode, setMode, navigate }) {
             }
           </button>
           <div className="relative flex items-center gap-3 py-3">
-            <div className="flex-1 h-px bg-black/[0.08]"/>
-            <div className="text-[11px] uppercase tracking-widest text-ink/40">или</div>
-            <div className="flex-1 h-px bg-black/[0.08]"/>
+            <div className="flex-1 h-px bg-hover"/>
+            <div className="text-[11px] uppercase tracking-widest text-muted">или</div>
+            <div className="flex-1 h-px bg-hover"/>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <button type="button" disabled={loading} onClick={() => startOAuth('yandex')}
-              className={`h-10 leading-none overflow-visible rounded-xl bg-white ring-1 hover:ring-violet-300 transition-colors text-sm font-medium inline-flex items-center justify-center gap-2 disabled:opacity-50 ${
-                isLogin && lastLoginMethod === 'yandex' ? 'ring-violet-400' : 'ring-black/[0.08]'
+              className={`h-10 leading-none overflow-visible rounded-xl bg-surface ring-1 hover:ring-control transition-colors text-sm font-medium inline-flex items-center justify-center gap-2 disabled:opacity-50 ${
+                isLogin && lastLoginMethod === 'yandex' ? 'ring-control' : 'ring-control'
               }`}>
               <I.Yandex className="w-5 h-5"/> <span className="leading-none">Яндекс</span>
             </button>
             <button type="button" disabled={loading} onClick={() => startOAuth('vk')}
-              className={`h-10 leading-none overflow-visible rounded-xl bg-white ring-1 hover:ring-violet-300 transition-colors text-sm font-medium inline-flex items-center justify-center gap-2 disabled:opacity-50 ${
-                isLogin && lastLoginMethod === 'vk' ? 'ring-violet-400' : 'ring-black/[0.08]'
+              className={`h-10 leading-none overflow-visible rounded-xl bg-surface ring-1 hover:ring-control transition-colors text-sm font-medium inline-flex items-center justify-center gap-2 disabled:opacity-50 ${
+                isLogin && lastLoginMethod === 'vk' ? 'ring-control' : 'ring-control'
               }`}>
               <I.VK className="w-5 h-5"/> <span className="leading-none">VK</span>
             </button>
           </div>
-          <div className="text-center text-sm text-ink/60 pt-2 pb-1">
+          <div className="text-center text-sm text-muted pt-2 pb-1">
             {isLogin ? (
-              <>Нет аккаунта? <button type="button" onClick={() => setMode('register')} className="text-violet-600 font-semibold hover:underline">Зарегистрироваться</button></>
+              <>Нет аккаунта? <button type="button" onClick={() => setMode('register')} className="text-link font-semibold hover:underline">Зарегистрироваться</button></>
             ) : (
-              <>Уже есть аккаунт? <button type="button" onClick={() => setMode('login')} className="text-violet-600 font-semibold hover:underline">Войти</button></>
+              <>Уже есть аккаунт? <button type="button" onClick={() => setMode('login')} className="text-link font-semibold hover:underline">Войти</button></>
             )}
           </div>
         </div>
@@ -627,7 +627,7 @@ function LastLoginHint() {
     : '';
   if (!text) return null;
   return (
-    <div className="text-sm text-violet-800 bg-violet-50 ring-1 ring-violet-200 rounded-xl px-4 py-2.5">
+    <div className="text-sm text-link bg-info ring-1 ring-line rounded-xl px-4 py-2.5">
       {text}
     </div>
   );
@@ -640,13 +640,13 @@ function LoginPerks() {
   ];
   return (
     <div className="mt-3">
-      <div className="text-[11px] font-semibold uppercase tracking-widest text-ink/45 mb-2">Тебя ждёт</div>
+      <div className="text-[11px] font-semibold uppercase tracking-widest text-muted mb-2">Тебя ждёт</div>
       <div className="grid grid-cols-2 gap-2">
         {perks.map((p) => (
-          <div key={p.title} className="p-3 rounded-xl bg-violet-500/[0.05] ring-1 ring-violet-500/10">
+          <div key={p.title} className="p-3 rounded-xl bg-info ring-1 ring-violet-500/10">
             <span className="text-base leading-none">{p.emoji}</span>
-            <div className="text-[13px] font-semibold text-ink/85 leading-tight mt-1.5">{p.title}</div>
-            <div className="text-[11px] text-ink/55 mt-0.5">{p.desc}</div>
+            <div className="text-[13px] font-semibold text-secondary leading-tight mt-1.5">{p.title}</div>
+            <div className="text-[11px] text-muted mt-0.5">{p.desc}</div>
           </div>
         ))}
       </div>
@@ -656,9 +656,9 @@ function LoginPerks() {
 
 function RegisterNote() {
   return (
-    <div className="p-3 rounded-xl bg-cyan-500/[0.06] ring-1 ring-cyan-500/15">
-      <div className="text-sm font-semibold text-ink/80">Бесплатный старт</div>
-      <p className="text-xs text-ink/55 mt-0.5 leading-relaxed">
+    <div className="p-3 rounded-xl bg-info ring-1 ring-cyan-500/15">
+      <div className="text-sm font-semibold text-secondary">Бесплатный старт</div>
+      <p className="text-xs text-muted mt-0.5 leading-relaxed">
         Первый модуль и встреча с ментором — без оплаты. Пароль не короче 8 символов.
       </p>
     </div>
@@ -671,17 +671,17 @@ function Field({
   const id = React.useId();
   return (
     <div>
-      <label htmlFor={id} className="text-xs font-semibold uppercase tracking-widest text-ink/60 ml-1">{label}</label>
+      <label htmlFor={id} className="text-xs font-semibold uppercase tracking-widest text-muted ml-1">{label}</label>
       <div className={`auth-input-wrap mt-1.5 flex items-center gap-2 px-3.5 h-12 rounded-xl ${error ? 'is-error' : ''}`}>
-        {Icon && <Icon className="w-4 h-4 text-ink/40 shrink-0"/>}
+        {Icon && <Icon className="w-4 h-4 text-muted shrink-0"/>}
         <input id={id} name={name} type={type} value={value} onChange={(e) => onChange(e.target.value)} onBlur={onBlur}
           placeholder={placeholder} inputMode={inputMode} autoComplete={autoComplete}
-          className="flex-1 min-w-0 bg-transparent text-sm placeholder:text-ink/35 caret-violet-600 outline-none"/>
+          className="flex-1 min-w-0 bg-transparent text-sm placeholder:text-muted caret-focus outline-none"/>
         {rightSlot}
       </div>
       <div className="h-5 overflow-hidden">
         {error ? (
-          <div className="text-[12px] text-rose-500 mt-1 ml-1 flex items-center gap-1.5">
+          <div className="text-[12px] text-danger-ink mt-1 ml-1 flex items-center gap-1.5">
             <span className="w-1 h-1 rounded-full bg-rose-500"/>{error}
           </div>
         ) : null}
@@ -692,17 +692,17 @@ function Field({
 
 function PassStrength({ score }) {
   const labels = ['слабый', 'средний', 'хороший', 'крепкий'];
-  const tints = ['#EF4444', '#06B6D4', '#38BDF8', '#22C55E'];
+  const tints = ['rgb(var(--ba-danger-ink))', 'rgb(var(--ba-warning-ink))', 'rgb(var(--ba-info-ink))', 'rgb(var(--ba-success-ink))'];
   return (
     <div className="flex items-center gap-2 h-7">
       <div className="flex gap-1 flex-1">
         {[0, 1, 2, 3].map((i) => (
           <div key={i}
             className="h-1 rounded-full flex-1 transition-colors duration-300"
-            style={{ backgroundColor: i < score ? tints[score - 1] : 'rgba(0,0,0,0.06)' }}/>
+            style={{ backgroundColor: i < score ? tints[score - 1] : 'rgb(var(--ba-line))' }}/>
         ))}
       </div>
-      <div className="text-[11px] font-medium uppercase tracking-widest" style={{ color: score ? tints[score - 1] : 'rgba(0,0,0,0.4)' }}>
+      <div className="text-[11px] font-medium uppercase tracking-widest" style={{ color: score ? tints[score - 1] : 'rgb(var(--ba-muted))' }}>
         {score ? labels[score - 1] : '—'}
       </div>
     </div>
@@ -718,17 +718,17 @@ function AuthIllustration({ mode }) {
       <div className="relative aspect-square max-h-[340px] mx-auto">
         <M.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 24, ease: 'linear' }}
           className="absolute inset-[18%] rounded-[42%] grad-bg opacity-90 blur-[1px] shadow-glow"/>
-        <div className="absolute inset-[26%] rounded-full bg-white shadow-glow grid place-items-center text-center px-3 sm:px-4">
+        <div className="absolute inset-[26%] rounded-full bg-surface shadow-glow grid place-items-center text-center px-3 sm:px-4">
           <div className="min-h-[5.5rem] flex flex-col items-center justify-center relative w-full">
             <AuthFadePanel show={isLogin} className="absolute inset-0 flex flex-col items-center justify-center">
               <div className="grad-text text-4xl font-extrabold leading-none">Курс</div>
               <div className="mt-3 text-sm font-bold">на том же месте</div>
-              <div className="text-[11px] text-ink/55">уроки и переписка</div>
+              <div className="text-[11px] text-muted">уроки и переписка</div>
             </AuthFadePanel>
             <AuthFadePanel show={!isLogin} className="absolute inset-0 flex flex-col items-center justify-center px-2">
               <div className="grad-text text-3xl sm:text-4xl font-extrabold leading-none tracking-tight">ЕГЭ и IT</div>
               <div className="mt-2 text-xs sm:text-sm font-bold leading-snug">курсы с преподавателем</div>
-              <div className="text-[10px] sm:text-[11px] text-ink/55 mt-1 leading-snug">информатика и с нуля</div>
+              <div className="text-[10px] sm:text-[11px] text-muted mt-1 leading-snug">информатика и с нуля</div>
             </AuthFadePanel>
           </div>
         </div>
@@ -747,8 +747,8 @@ function AuthIllustration({ mode }) {
         </Orbit>
 
         <div className="absolute -bottom-3 -left-3 code-bg rounded-2xl shadow-glow p-3 font-mono text-[11px] leading-tight w-44">
-          <div className="text-slate-400">lesson.py</div>
-          <div><span className="text-violet-300">print</span>(<span className="text-cyan-300">'привет'</span>)</div>
+          <div className="text-slate-300">lesson.py</div>
+          <div><span className="text-sky-300">print</span>(<span className="text-emerald-300">'привет'</span>)</div>
         </div>
 
         {[
@@ -760,7 +760,7 @@ function AuthIllustration({ mode }) {
             initial={{ scale: 0 }} animate={{ scale: 1 }}
             transition={{ delay: s.delay, duration: 0.6, ease: 'backOut' }}
             className="absolute" style={s}>
-            <I.Sparkle className="w-5 h-5 text-flame-500"/>
+            <I.Sparkle className="w-5 h-5 text-link"/>
           </M.div>
         ))}
       </div>
@@ -768,11 +768,11 @@ function AuthIllustration({ mode }) {
       <div className="mt-6 text-center h-[4.5rem] relative">
         <AuthFadePanel show={isLogin} className="absolute inset-0 flex flex-col items-center justify-start">
           <div className="text-lg font-bold">Продолжайте курс</div>
-          <div className="text-sm text-ink/60 mt-1 max-w-xs mx-auto">Уроки, задания и переписка с преподавателем остаются в аккаунте.</div>
+          <div className="text-sm text-muted mt-1 max-w-xs mx-auto">Уроки, задания и переписка с преподавателем остаются в аккаунте.</div>
         </AuthFadePanel>
         <AuthFadePanel show={!isLogin} className="absolute inset-0 flex flex-col items-center justify-start">
           <div className="text-lg font-bold">Начните с каталога</div>
-          <div className="text-sm text-ink/60 mt-1 max-w-xs mx-auto">ЕГЭ по информатике и другим предметам или IT с нуля.</div>
+          <div className="text-sm text-muted mt-1 max-w-xs mx-auto">ЕГЭ по информатике и другим предметам или IT с нуля.</div>
         </AuthFadePanel>
       </div>
     </div>
@@ -801,7 +801,7 @@ function Orbit({ angle, radius, delay, children }) {
 
 function FloatChip({ emoji, label, tint }) {
   return (
-    <div className="bg-white/95 rounded-xl shadow-md ring-1 ring-black/[0.06] px-2 py-1.5 flex items-center gap-1.5 max-w-[7.5rem] sm:max-w-none sm:px-2.5 sm:py-2 sm:rounded-2xl sm:shadow-glow">
+    <div className="bg-surface rounded-xl shadow-md ring-1 ring-line px-2 py-1.5 flex items-center gap-1.5 max-w-[7.5rem] sm:max-w-none sm:px-2.5 sm:py-2 sm:rounded-2xl sm:shadow-glow">
       <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-md sm:rounded-lg flex items-center justify-center text-sm sm:text-base shrink-0" style={{ background: `${tint}1A` }}>{emoji}</div>
       <div className="text-[10px] sm:text-xs font-semibold leading-tight truncate sm:whitespace-nowrap">{label}</div>
     </div>
@@ -898,17 +898,17 @@ function AuthCallbackPage({ navigate }) {
 
   return (
     <div className="min-h-[calc(100vh-64px)] flex items-center justify-center px-5">
-      <div className="max-w-md w-full rounded-2xl bg-white ring-1 ring-black/[0.06] p-8 text-center shadow-glow">
+      <div className="max-w-md w-full rounded-2xl bg-surface ring-1 ring-line p-8 text-center shadow-glow">
         {error ? (
           <>
-            <p className="text-rose-600 text-sm mb-4">{error}</p>
+            <p className="text-danger-ink text-sm mb-4">{error}</p>
             <button type="button" onClick={() => navigate(window.Routes.AUTH)}
               className="h-11 px-5 rounded-xl btn-grad text-white text-sm font-semibold">
               К входу
             </button>
           </>
         ) : (
-          <p className="text-ink/70 text-sm">
+          <p className="text-secondary text-sm">
             {done ? 'Готово…' : 'Завершаем вход…'}
           </p>
         )}
