@@ -6,6 +6,8 @@ import { spawnSync } from "node:child_process";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = __dirname;
 const dist = path.join(root, "dist");
+const cssFile = path.join(root, "tailwind.css");
+const cssOnly = process.argv.includes("--css-only");
 const enableWhiteboard = process.env.ENABLE_WHITEBOARD !== "false";
 
 const cssBin = process.platform === "win32" ? "npx.cmd" : "npx";
@@ -26,14 +28,18 @@ const css = spawnSync(
     shell: process.platform === "win32",
   },
 );
-if (css.status !== 0) {
-  const existing = path.join(root, "tailwind.css");
-  if (!fs.existsSync(existing)) {
-    console.error("tailwind.css missing and CLI build failed");
-    process.exit(css.status ?? 1);
+if (css.status === 0) {
+  if (!fs.readFileSync(cssFile, "utf8").endsWith("\n")) {
+    fs.appendFileSync(cssFile, "\n");
   }
+} else if (cssOnly || !fs.existsSync(cssFile)) {
+  console.error("Tailwind CSS build failed");
+  process.exit(css.status ?? 1);
+} else {
   console.warn("Tailwind CLI unavailable; using committed tailwind.css");
 }
+
+if (cssOnly) process.exit(0);
 
 fs.rmSync(dist, { recursive: true, force: true });
 fs.mkdirSync(dist, { recursive: true });
