@@ -754,8 +754,8 @@ function MentorLessonsPanel({ isAdmin, mentors }) {
                 <p className="font-semibold">{item.student?.name} · {whenLabel(item.starts_at)}</p>
                 <p className="text-sm text-muted">{LESSON_STATUS[item.status]}</p>
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => setJournal({ ...journal, [item.public_id]: { ...draft, homework_status: 'done' } })} className={`h-9 px-3 rounded-lg text-sm font-semibold ${draft.homework_status === 'done' ? 'bg-emerald-600 text-white' : 'bg-success text-success-ink'}`}>Сдал</button>
-                  <button type="button" onClick={() => setJournal({ ...journal, [item.public_id]: { ...draft, homework_status: 'not_done' } })} className={`h-9 px-3 rounded-lg text-sm font-semibold ${draft.homework_status === 'not_done' ? 'bg-amber-600 text-white' : 'bg-warning text-warning-ink'}`}>Не сдал</button>
+                  <button type="button" onClick={() => setJournal({ ...journal, [item.public_id]: { ...draft, homework_status: 'done' } })} className={`h-9 px-3 rounded-lg text-sm font-semibold ${draft.homework_status === 'done' ? 'bg-emerald-700 text-white' : 'bg-success text-success-ink'}`}>Сдал</button>
+                  <button type="button" onClick={() => setJournal({ ...journal, [item.public_id]: { ...draft, homework_status: 'not_done' } })} className={`h-9 px-3 rounded-lg text-sm font-semibold ${draft.homework_status === 'not_done' ? 'bg-amber-700 text-white' : 'bg-warning text-warning-ink'}`}>Не сдал</button>
                 </div>
                 <label className="block text-sm">
                   <span className="text-muted">Чему научился</span>

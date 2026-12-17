@@ -2832,7 +2832,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
                     )}
                     <button
                       type="button"
-                      className="h-8 rounded-lg bg-sky-600 px-3 text-xs font-semibold text-white"
+                      className="h-8 rounded-lg bg-sky-700 px-3 text-xs font-semibold text-white"
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={commitEditor}
                     >
@@ -2984,7 +2984,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
                   onClick={() => {
                     showPython(selectedCode);
                   }}
-                  className="h-9 rounded-xl bg-sky-600 px-2.5 text-xs font-semibold text-white"
+                  className="h-9 rounded-xl bg-sky-700 px-2.5 text-xs font-semibold text-white"
                 >
                   В интерпретатор
                 </button>

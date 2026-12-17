@@ -224,7 +224,7 @@ function TaskSquares({ lessons, currentLesson, completed, onOpen }) {
         const state = taskVisualState(lesson, completed);
         const stateLabel = TASK_STATE_LABEL[state] || TASK_STATE_LABEL.open;
         const face = state === 'done'
-          ? 'bg-emerald-500 text-white ring-1 ring-emerald-500'
+          ? 'bg-emerald-700 text-white ring-1 ring-emerald-500'
           : state === 'locked'
             ? 'task-locked bg-paper text-muted cursor-not-allowed'
             : active
@@ -344,7 +344,7 @@ function CourseModuleFlow({
       <button
         type="button"
         onClick={() => onOpenExam(examFocus)}
-        className="mt-4 h-10 px-4 rounded-xl bg-amber-500 text-white text-sm font-semibold"
+        className="mt-4 h-10 px-4 rounded-xl bg-warning-strong text-warning-ink text-sm font-semibold"
       >
         Открыть контрольную
       </button>
@@ -1426,10 +1426,10 @@ function RadioLesson({ lesson, selected, setSelected, submitted, result, loading
                 onChange={() => !submitted && setSelected(opt.public_id)}
               />
               <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-all
-                ${showOk  ? 'border-emerald-500 bg-emerald-500' : ''}
-                ${showBad ? 'border-red-500 bg-red-500' : ''}
+                ${showOk  ? 'border-emerald-700 bg-emerald-700' : ''}
+                ${showBad ? 'border-red-700 bg-red-700' : ''}
                 ${isSel && !submitted ? 'border-violet-600 bg-violet-600' : ''}
-                ${!isSel  ? 'border-line' : ''}
+                ${!isSel  ? 'border-control' : ''}
               `}>
                 {isSel && <div className="w-2 h-2 rounded-full bg-surface"/>}
               </div>
@@ -1566,7 +1566,7 @@ function CheckboxLesson({ lesson, selected, setSelected, submitted, result, load
               <div className={`w-5 h-5 rounded border-2 flex items-center justify-center shrink-0 transition-all
                 ${isSel
                   ? 'border-cyan-600 bg-cyan-600'
-                  : 'border-line bg-surface'}
+                  : 'border-control bg-surface'}
               `}>
                 {isSel && <I.Check className="w-3 h-3 text-white"/>}
               </div>

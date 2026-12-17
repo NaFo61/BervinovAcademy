@@ -106,7 +106,7 @@ function OptionsEditor({ options, setOptions, multi }) {
               else setOptions(options.map((o, j) => ({ ...o, is_correct: j === i })));
             }}
             className={`mt-1 w-6 h-6 rounded-md shrink-0 flex items-center justify-center text-xs font-bold ring-1
-              ${opt.is_correct ? 'bg-emerald-500 text-white ring-emerald-500' : 'bg-surface text-muted ring-control'}`}>
+              ${opt.is_correct ? 'bg-emerald-700 text-white ring-emerald-500' : 'bg-surface text-muted ring-control'}`}>
             {opt.is_correct ? '✓' : ''}
           </button>
           <TextInput value={opt.text} onChange={(v) => update(i, { text: v })} className="flex-1"/>
@@ -750,7 +750,7 @@ function CoursePromptEditor({ courseId, outline, onSaved }) {
             placeholder={'Например:\nУсловие задания:\n{{condition}}\n\nРеши задачу и объясни кратко.'}/>
           {err && <p className="text-sm text-danger-ink">{err}</p>}
           <button type="button" disabled={saving} onClick={save}
-            className="h-10 px-4 rounded-xl text-sm font-semibold bg-sky-600 text-white disabled:opacity-40">
+            className="h-10 px-4 rounded-xl text-sm font-semibold bg-sky-700 text-white disabled:opacity-40">
             {saving ? 'Сохраняю…' : 'Сохранить промпт курса'}
           </button>
         </div>
@@ -854,7 +854,7 @@ function ContentPackImportPanel({ courseId, onImported }) {
               {busy === 'preview' ? 'Проверяю…' : 'Проверить (без записи)'}
             </button>
             <button type="button" disabled={!file || !!busy} onClick={() => upload(false)}
-              className="h-10 px-4 rounded-xl text-sm font-semibold bg-emerald-600 text-white disabled:opacity-40">
+              className="h-10 px-4 rounded-xl text-sm font-semibold bg-emerald-700 text-white disabled:opacity-40">
               {busy === 'import' ? 'Импортирую…' : 'Импортировать в курс'}
             </button>
           </div>

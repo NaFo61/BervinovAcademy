@@ -869,7 +869,8 @@
     padding: 3px; border-radius: 999px;
   }
 
-  #root :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  #root :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible,
+  #root label:has(> input.sr-only:focus-visible) {
     outline: 2px solid rgb(var(--ba-focus));
     outline-offset: 2px;
   }

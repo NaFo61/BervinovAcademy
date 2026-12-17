@@ -233,7 +233,7 @@ function ProfileHeader({ user, navigate, isOwnProfile }) {
                 <I.Trophy className="w-3 h-3"/> {roleLabel(user.role)}
               </span>
               {isOwnProfile && user.subscription?.is_pro && (
-                <span className="inline-flex items-center gap-1.5 bg-amber-500 text-white text-xs font-bold px-2.5 py-1 rounded-md uppercase tracking-widest">
+                <span className="inline-flex items-center gap-1.5 bg-warning-strong text-warning-ink text-xs font-bold px-2.5 py-1 rounded-md uppercase tracking-widest">
                   Про
                 </span>
               )}

@@ -376,7 +376,7 @@ function ExamRadioPanel({ lesson, step, attemptId, onUpdated, navigate }) {
               <input type="radio" className="sr-only" checked={isSel} disabled={answered}
                 onChange={() => !answered && setSelected(opt.public_id)}/>
               <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0
-                ${showOk ? 'border-emerald-500 bg-emerald-500' : showBad ? 'border-red-500 bg-red-500' : isSel ? 'border-violet-600 bg-violet-600' : 'border-line'}
+                ${showOk ? 'border-emerald-700 bg-emerald-700' : showBad ? 'border-red-700 bg-red-700' : isSel ? 'border-violet-600 bg-violet-600' : 'border-control'}
               `}>
                 {isSel && <div className="w-2 h-2 rounded-full bg-surface"/>}
               </div>
@@ -468,7 +468,7 @@ function ExamCheckboxPanel({ lesson, step, attemptId, onUpdated, navigate }) {
               `}>
               <input type="checkbox" className="sr-only" checked={isSel} disabled={answered}
                 onChange={() => toggle(opt.public_id)}/>
-              <div className={`w-5 h-5 rounded border-2 flex items-center justify-center ${isSel ? 'border-cyan-600 bg-cyan-600' : 'border-line'}`}>
+              <div className={`w-5 h-5 rounded border-2 flex items-center justify-center ${isSel ? 'border-cyan-600 bg-cyan-600' : 'border-control'}`}>
                 {isSel && <I.Check className="w-3 h-3 text-white"/>}
               </div>
               <span className="text-[14px] font-medium flex-1">{opt.text}</span>

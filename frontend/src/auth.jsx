@@ -180,7 +180,7 @@ function ForgotPasswordPanel({ onBack, onDone }) {
               i <= stepIdx ? 'text-link' : 'text-muted'
             }`}>
               <span className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] ${
-                i < stepIdx ? 'bg-emerald-500 text-white' : i === stepIdx ? 'btn-grad text-white' : 'bg-hover text-muted'
+                i < stepIdx ? 'bg-emerald-700 text-white' : i === stepIdx ? 'btn-grad text-white' : 'bg-hover text-muted'
               }`}>
                 {i < stepIdx ? <I.Check className="w-3.5 h-3.5"/> : i + 1}
               </span>

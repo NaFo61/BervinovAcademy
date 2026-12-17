@@ -1157,7 +1157,7 @@ function ConfirmDialog({
             type="button"
             onClick={onConfirm}
             className={`h-11 px-4 rounded-xl text-sm font-semibold text-white ${
-              danger ? 'bg-rose-600 hover:bg-rose-500' : 'btn-grad'
+              danger ? 'bg-rose-600 hover:bg-rose-700' : 'btn-grad'
             }`}
           >
             {confirmLabel}
@@ -3115,7 +3115,7 @@ function NotificationBell({ navigate }) {
         className="site-header__icon-btn relative">
         <I.Bell className="w-5 h-5" />
         {items.length > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
+          <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-700 text-white text-[10px] font-bold flex items-center justify-center">
             {items.length > 9 ? '9+' : items.length}
           </span>
         )}

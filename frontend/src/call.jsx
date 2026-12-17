@@ -1287,7 +1287,7 @@ function CallPage({ navigate, hashParams }) {
             </button>
             {isMentor && (
               <button type="button" onClick={() => setConfirmMode('end')}
-                className="h-10 px-3 sm:px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-semibold text-white">
+                className="h-10 px-3 sm:px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-sm font-semibold text-white">
                 <span className="sm:hidden">Всем</span>
                 <span className="hidden sm:inline">Завершить для всех</span>
               </button>
@@ -1512,7 +1512,7 @@ function CallControl({ children, label, active, onClick, badge = 0, mic, camera 
       }`}>
         {children}
         {badge > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[1.125rem] h-[1.125rem] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
+          <span className="absolute -top-1 -right-1 min-w-[1.125rem] h-[1.125rem] px-1 rounded-full bg-rose-700 text-white text-[10px] font-bold flex items-center justify-center">
             {badge > 99 ? '99+' : badge}
           </span>
         )}
@@ -1650,7 +1650,7 @@ function CallFloatingBar({ navigate, route }) {
             <button
               type="button"
               onClick={leave}
-              className="h-10 rounded-xl bg-rose-600 px-3 text-sm font-semibold text-white hover:bg-rose-500"
+              className="h-10 rounded-xl bg-rose-600 px-3 text-sm font-semibold text-white hover:bg-rose-700"
             >
               Выйти
             </button>
