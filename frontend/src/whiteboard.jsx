@@ -880,7 +880,8 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
   };
   const ownerFromQuery = ownerPublicId || hashParams?.get('user') || '';
   const canvasRef = React.useRef(null);
-  const metricsRef = React.useRef(null);
+  const markersRef = React.useRef(new Map());
+  const toolbarRef = React.useRef(null);
   const docRef = React.useRef(emptyBoard());
   const wsRef = React.useRef(null);
   // The socket echoes commits in order. Only the last echo confirms the current text.
@@ -915,7 +916,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
   }, []);
   const cursorClockRef = React.useRef(0);
   const cursorTimerRef = React.useRef(0);
-  const cursorPendingRef = React.useRef(null);
+  const lastPointRef = React.useRef(null);
   const ignoreEditorBlurRef = React.useRef(false);
   const historyRef = React.useRef({ undo: [], redo: [] });
   const recordingRef = React.useRef(true);
@@ -988,53 +989,87 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     }
   }, [socketOpen]);
 
-  const sendCursor = React.useCallback((point, gone) => {
-    if (!socketOpen()) return;
-    const payload = { client: clientIdRef.current };
-    if (gone) payload.gone = true;
-    else if (point) {
-      payload.x = point[0];
-      payload.y = point[1];
-    } else return;
-    sendJson({ event: 'cursor', payload });
+  const sendCursor = React.useCallback((point) => {
+    if (!socketOpen() || !point) return;
+    cursorClockRef.current = performance.now();
+    sendJson({ event: 'cursor', payload: {
+      client: clientIdRef.current, x: point[0], y: point[1],
+    } });
   }, [sendJson, socketOpen]);
 
-  // Keep idle users discoverable, including when the pointer is over the toolbar.
+  // Publish the newest world point, including the final move before leaving the canvas.
+  const noteCursor = React.useCallback((event) => {
+    const canvas = canvasRef.current;
+    if (!canvas || !event) return;
+    pointerRef.current = { clientX: event.clientX, clientY: event.clientY };
+    const point = worldFromEvent(event, viewOf(canvas), cameraRef.current);
+    const prev = lastPointRef.current;
+    if (prev && prev[0] === point[0] && prev[1] === point[1]) return;
+    lastPointRef.current = point;
+    if (cursorTimerRef.current) return;
+    const delay = 1000 / 60 - (performance.now() - cursorClockRef.current);
+    if (delay <= 0) sendCursor(point);
+    else cursorTimerRef.current = window.setTimeout(() => {
+      cursorTimerRef.current = 0;
+      sendCursor(lastPointRef.current);
+    }, delay);
+  }, [sendCursor]);
+
   React.useEffect(() => {
     if (!ready) return;
     const timer = window.setInterval(() => {
-      if (Date.now() - cursorClockRef.current < 900 || followRef.current) return;
+      if (performance.now() - cursorClockRef.current < 900) return;
       const cam = cameraRef.current;
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      sendCursor(pointerRef.current
-        ? worldFromEvent(pointerRef.current, viewOf(canvas), cam)
-        : [cam.x, cam.y], false);
+      sendCursor(lastPointRef.current || [cam.x, cam.y]);
     }, 1200);
     return () => window.clearInterval(timer);
   }, [ready, sendCursor]);
 
-  const noteCursor = React.useCallback((point) => {
-    if (!point) return;
-    const now = Date.now();
-    if (now - cursorClockRef.current < 50) {
-      cursorPendingRef.current = point;
-      if (!cursorTimerRef.current) {
-        cursorTimerRef.current = window.setTimeout(() => {
-          cursorTimerRef.current = 0;
-          const pending = cursorPendingRef.current;
-          cursorPendingRef.current = null;
-          if (!pending) return;
-          cursorClockRef.current = Date.now();
-          sendCursor(pending, false);
-        }, 50);
+  const updateMarkers = React.useCallback((rect) => {
+    const peers = Object.entries(remoteCursorsRef.current);
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    canvas.dataset.peers = String(peers.length);
+    if (!peers.length) return;
+    const { width, height } = rect || canvas.getBoundingClientRect();
+    const camera = cameraRef.current;
+    const top = Math.min(height / 2, (toolbarRef.current?.offsetTop || 0) + (toolbarRef.current?.offsetHeight || 0) + 22);
+    const occupied = [];
+    for (const [key, peer] of peers) {
+      const marker = markersRef.current.get(key);
+      if (!marker) continue;
+      const dx = (peer.x - camera.x) * camera.scale;
+      const dy = (peer.y - camera.y) * camera.scale;
+      const cx = width / 2, cy = height / 2;
+      let x = cx + dx, y = cy + dy;
+      const edge = x < 0 || x >= width || y < 0 || y >= height;
+      const [pointer, arrow, label] = marker.children;
+      if (edge) {
+        // Intersect the ray from the viewport centre with the inset board edges.
+        const t = Math.min(dx ? (cx - 20) / Math.abs(dx) : Infinity,
+          dy ? (dy < 0 ? cy - top : cy - 48) / Math.abs(dy) : Infinity);
+        x = Math.max(20, Math.min(width - 20, cx + dx * Math.max(0, t)));
+        y = Math.max(top, Math.min(height - 48, cy + dy * Math.max(0, t)));
+        const vertical = x <= 21 || x >= width - 21;
+        for (let n = 1; n <= occupied.length * 2; n++) {
+          if (!occupied.some(([a,b]) => Math.abs(x-a) < 124 && Math.abs(y-b) < 34)) break;
+          const offset = Math.ceil(n / 2) * (n % 2 ? 1 : -1);
+          if (vertical) y = Math.max(top, Math.min(height - 48, cy + dy * t + offset * 36));
+          else x = Math.max(20, Math.min(width - 20, cx + dx * t + offset * 128));
+        }
+        occupied.push([x,y]);
+        arrow.style.transform = 'rotate(' + Math.atan2(dy, dx) + 'rad)';
       }
-      return;
+      marker.dataset.edge = String(edge);
+      marker.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+      pointer.style.display = edge ? 'none' : 'block';
+      arrow.style.display = edge ? 'grid' : 'none';
+      label.style.transform = 'translate(' + (x > width - 138 ? 'calc(-100% - 19px)' : '19px') +
+        ', ' + (edge ? '-50%' : y > height - 46 ? '-32px' : '15px') + ')';
     }
-    cursorClockRef.current = now;
-    cursorPendingRef.current = null;
-    sendCursor(point, false);
-  }, [sendCursor]);
+  }, []);
+
+  React.useLayoutEffect(() => { updateMarkers(); }, [participants, updateMarkers]);
 
   const flushPending = React.useCallback(() => {
     if (!socketOpen()) return;
@@ -1205,7 +1240,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       const canvas = canvasRef.current;
       if (!canvas) return;
       const view = viewOf(canvas);
-      metricsRef.current = view;
+      updateMarkers(view.rect);
       const camera = cameraRef.current;
       canvas.dataset.zoom = String(camera.scale);
       canvas.dataset.camX = String(Math.round(camera.x));
@@ -1219,7 +1254,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       }
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
-      ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+      ctx.setTransform(pxW / view.rect.width, 0, 0, pxH / view.rect.height, 0, 0);
       ctx.clearRect(0, 0, view.rect.width, view.rect.height);
       ctx.fillStyle = '#F6F8FC';
       ctx.fillRect(0, 0, view.rect.width, view.rect.height);
@@ -1370,37 +1405,6 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
           ctx.restore();
         }
       }
-      const peers = Object.values(remoteCursorsRef.current);
-      canvas.dataset.peers = String(peers.length);
-      peers.forEach((peer) => {
-        ctx.save();
-        ctx.translate(peer.x, peer.y);
-        ctx.scale(1 / camera.scale, 1 / camera.scale);
-        ctx.fillStyle = peer.color;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(0, 16);
-        ctx.lineTo(4.5, 12.5);
-        ctx.lineTo(8, 18);
-        ctx.lineTo(11, 16.5);
-        ctx.lineTo(7, 11);
-        ctx.lineTo(13, 11);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        const label = String(peer.name || 'Участник').slice(0, 40);
-        ctx.font = '600 12px Inter, sans-serif';
-        const pill = Math.min(168, ctx.measureText(label).width + 14);
-        ctx.fillStyle = peer.color;
-        roundRectPath(ctx, 16, 16, pill, 18, 8);
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(label, 23, 25, pill - 14);
-        ctx.restore();
-      });
       const cursor = eraserCursorRef.current;
       if (cursor && toolRef.current === 'eraser') {
         const radius = (eraserRef.current && eraserRef.current.radius) || eraserRadius(camera.scale);
@@ -1436,7 +1440,10 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
   React.useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
-    const observer = new ResizeObserver(() => paintRef.current());
+    const observer = new ResizeObserver(() => {
+      paintRef.current();
+      if (!followRef.current) noteCursor(pointerRef.current);
+    });
     observer.observe(canvas);
     window.addEventListener('resize', paintRef.current);
     return () => {
@@ -1834,6 +1841,8 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
           remoteCursorsRef.current = {};
           setParticipants([]);
           follow('');
+          const cam = cameraRef.current;
+          sendCursor(lastPointRef.current || [cam.x, cam.y]);
           applyRemoteHello(payload.document);
         } else if (message.event === 'cursor' && !fromMe) {
           const key = payload.author || payload.client;
@@ -1860,7 +1869,9 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
           if (payload.gone || previous?.name !== remoteCursorsRef.current[key]?.name) {
             setParticipants(Object.entries(remoteCursorsRef.current));
           }
-          scheduleDraw();
+          if (followRef.current === key && !payload.gone &&
+              (previous?.x !== payload.x || previous?.y !== payload.y)) scheduleDraw();
+          else updateMarkers();
         } else if (message.event === 'live' && payload.item && !fromMe) {
           remoteLiveRef.current[payload.item.id] = payload.item;
           scheduleDraw();
@@ -1942,6 +1953,8 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       window.clearTimeout(retryTimerRef.current);
       window.clearTimeout(cursorTimerRef.current);
       cursorTimerRef.current = 0;
+      lastPointRef.current = null;
+      pointerRef.current = null;
       if (wsRef.current) {
         wsRef.current.onclose = null;
         wsRef.current.close();
@@ -2100,7 +2113,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     const onWheel = (event) => {
       event.preventDefault();
       follow('');
-      const view = metricsRef.current || viewOf(canvas);
+      const view = viewOf(canvas);
       const cam = cameraRef.current;
       if (event.ctrlKey || event.metaKey) {
         const factor = event.deltaY < 0 ? 1.08 : 1 / 1.08;
@@ -2117,6 +2130,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
         cam.x += event.deltaX / cam.scale;
         cam.y += event.deltaY / cam.scale;
       }
+      noteCursor(event);
       scheduleDraw();
     };
     canvas.addEventListener('wheel', onWheel, { passive: false });
@@ -2298,7 +2312,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
   const zoomToward = (clientX, clientY, nextScale) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const view = metricsRef.current || viewOf(canvas);
+    const view = viewOf(canvas);
     const cam = cameraRef.current;
     const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, nextScale));
     const sx = clientX - view.rect.left;
@@ -2320,77 +2334,12 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     scheduleDraw();
   };
 
-  // Headings are ordinary shared text, so moving or undoing them also updates navigation.
-  const destinations = React.useMemo(() => (docRef.current.items || []).filter(item =>
-    item.type === 'image' || (item.type === 'text' && item.mode !== 'code' && item.text?.startsWith('# '))
-  ), [docVersion]);
-
-  const groupContents = (heading) => docRef.current.items.filter(item => {
-    if (item.id === heading.id) return true;
-    const box = itemBounds(item);
-    return box && box.minX >= heading.x && box.minX < heading.x + 1400 && box.minY >= heading.y;
-  });
-
-  const moveToGroup = (heading) => {
-    const selected = docRef.current.items.filter(item => selectionRef.current.has(item.id));
-    const box = contentBox(selected);
-    if (!box || selectionRef.current.has(heading.id)) return;
-    const existing = groupContents(heading).filter(item => !selectionRef.current.has(item.id));
-    const bottom = contentBox(existing).maxY;
-    const dx = heading.x + 40 - box.minX;
-    const dy = bottom + 60 - box.minY;
-    if (box.maxX + dx > WORLD_MAX || box.maxY + dy > WORLD_MAX) {
-      setNotice('Недостаточно места в группе');
-      return;
-    }
-    const moved = selected.map(item => movedItem(item, dx, dy));
-    remember(placingRef.current ? [] : selected, moved);
-    if (placingRef.current) {
-      placingRef.current = null;
-      setPlacing(false);
-      setStatus('Задание размещено');
-    }
-    moved.forEach(item => commitItem(item));
-    showAll([heading, ...existing, ...moved]);
-  };
-
-  const visitGroup = (heading) => {
-    const contents = groupContents(heading);
-    if (contents.length > 1) return showAll(contents);
-    follow('');
-    cameraRef.current = { x: heading.x + 600, y: heading.y + 400, scale: 1 };
-    const rect = viewOf(canvasRef.current).rect;
-    zoomBy(Math.min(1, rect.width / 1400, rect.height / 1100));
-  };
-
-  const createGroup = () => {
-    const name = window.prompt('Название группы заданий')?.trim();
-    if (!name) return;
-    const items = docRef.current.items || [];
-    const box = contentBox(items);
-    const x = box ? Math.max(box.maxX + 200, ...destinations.map(item => item.x + 1600)) : cameraRef.current.x - 600;
-    if (x > WORLD_MAX - 1400) return setNotice('Справа нет места для новой группы');
-    const heading = {
-      id: newId(), type: 'text', mode: 'text', text: '# ' + name.slice(0, 60),
-      color: '#7C3AED', font: FONTS[0].value, size: 32, x,
-      y: Math.min(WORLD_MAX - 900, Math.max(WORLD_MIN, cameraRef.current.y - 400)),
-      z: nextFrontLayer(items),
-    };
-    const layout = layoutText(heading, 1200);
-    heading.w = layout.contentW;
-    heading.h = layout.h;
-    remember([], [heading]);
-    commitItem(heading);
-    setSelection([]);
-    visitGroup(heading);
-  };
-
-  const showAll = (items = docRef.current.items) => {
+  const showAll = () => {
     follow('');
     const canvas = canvasRef.current;
     if (!canvas) return;
     const view = viewOf(canvas);
-    const next = fitCamera(items, view.rect.width, view.rect.height);
+    const next = fitCamera(docRef.current.items, view.rect.width, view.rect.height);
     cameraRef.current = next;
     setViewScale(next.scale);
     scheduleDraw();
@@ -2450,6 +2399,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
   const onPointerDown = (event) => {
     if (!ready) return;
     follow('');
+    noteCursor(event);
     const button = event.button;
     if (button === 2) {
       event.preventDefault();
@@ -2475,7 +2425,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     }
     const point = worldFromEvent(
       event,
-      metricsRef.current || viewOf(event.currentTarget),
+      viewOf(event.currentTarget),
       cameraRef.current,
     );
     if (!point) return;
@@ -2588,17 +2538,11 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
   };
 
   const onPointerMove = (event) => {
-    const hovered = worldFromEvent(
-      event,
-      metricsRef.current || viewOf(event.currentTarget),
-      cameraRef.current,
-    );
-    pointerRef.current = { clientX: event.clientX, clientY: event.clientY };
-    if (hovered && !followRef.current) noteCursor(hovered);
     if (zoomDragRef.current) {
       const drag = zoomDragRef.current;
       const dy = drag.y - event.clientY;
       zoomToward(drag.x, drag.y, drag.scale * Math.exp(dy * 0.008));
+      noteCursor(event);
       return;
     }
     if (panRef.current) {
@@ -2608,13 +2552,15 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       cam.y -= (event.clientY - pan.y) / cam.scale;
       pan.x = event.clientX;
       pan.y = event.clientY;
+      noteCursor(event);
       scheduleDraw();
       return;
     }
+    noteCursor(event);
     if (eraserRef.current) {
       const point = worldFromEvent(
         event,
-        metricsRef.current || viewOf(event.currentTarget),
+        viewOf(event.currentTarget),
         cameraRef.current,
       );
       previewEraser(point);
@@ -2622,7 +2568,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     }
     const point = worldFromEvent(
       event,
-      metricsRef.current || viewOf(event.currentTarget),
+      viewOf(event.currentTarget),
       cameraRef.current,
     );
     if (resizeRef.current && point) {
@@ -2712,6 +2658,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
   };
 
   const onPointerUp = (event) => {
+    if (event.type === "pointerup") noteCursor(event);
     const canvas = event.currentTarget;
     if (canvas && canvas.dataset) {
       const cursor = toolCursor(toolRef.current);
@@ -2766,7 +2713,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     if (!ready || toolRef.current !== 'select') return;
     const point = worldFromEvent(
       event,
-      metricsRef.current || viewOf(event.currentTarget),
+      viewOf(event.currentTarget),
       cameraRef.current,
     );
     if (!point) return;
@@ -2908,15 +2855,33 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
             onDoubleClick={onDoubleClick}
             onPointerLeave={() => {
               eraserCursorRef.current = null;
-              cursorPendingRef.current = null;
-              window.clearTimeout(cursorTimerRef.current);
-              cursorTimerRef.current = 0;
               pointerRef.current = null;
               scheduleDraw();
             }}
             onAuxClick={(event) => event.preventDefault()}
             onContextMenu={(event) => event.preventDefault()}
           />
+          {participants.map(([key, peer]) => (
+            <div key={key} ref={node => {
+              if (node) markersRef.current.set(key, node);
+              else markersRef.current.delete(key);
+            }} data-board-peer={peer.name} className="absolute left-0 top-0 pointer-events-none"
+              style={{ zIndex: 24, color: peer.color, width: 0, height: 0 }}>
+              <svg width="18" height="23" viewBox="-2 -2 18 23" style={{ position: 'absolute', left: -2, top: -2, maxWidth: 'none' }}>
+                <path d="M0 0V16L4.5 12.5L8 18L11 16.5L7 11H13Z" stroke="white" strokeWidth="1.5" fill="currentColor" />
+              </svg>
+              <button type="button" title={'К курсору: ' + peer.name} onClick={() => visitPeer(key, false)}
+                className="absolute pointer-events-auto shadow-soft"
+                style={{ display: 'none', left: -16, top: -16, width: 32, height: 32, borderRadius: '50%',
+                  background: peer.color, border: '2px solid white', placeItems: 'center', color: 'white' }}>
+                <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 9H15M9 3L15 9L9 15" />
+                </svg>
+              </button>
+              <span className="absolute truncate text-xs font-semibold shadow-soft" style={{ background: peer.color,
+                color: 'white', maxWidth: 105, padding: '3px 8px', borderRadius: 9 }}>{peer.name}</span>
+            </div>
+          ))}
           {editor && (
             <div
               ref={editorWrapRef}
@@ -3025,7 +2990,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
               Перетащите картинку и отпустите
             </div>
           )}
-          <div className={`absolute ${placing ? 'top-14' : 'top-3'} left-3 right-3 z-20 flex flex-wrap items-center gap-2 pointer-events-none`}>
+          <div ref={toolbarRef} className={`absolute ${placing ? 'top-14' : 'top-3'} left-3 right-3 z-20 flex flex-wrap items-center gap-2 pointer-events-none`}>
             <div
               className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-2xl bg-surface p-1 shadow-soft ring-1 ring-line"
               onMouseDown={(event) => {
@@ -3173,32 +3138,6 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
                   </button>
                 </div>
               ))}
-              <select aria-label="Группы и задания" value="" style={{ maxWidth: 150 }}
-                className="rounded-xl bg-violet-50 text-violet-700 px-2 h-9 text-xs font-semibold"
-                onChange={event => {
-                  const value = event.target.value;
-                  if (value.startsWith('move:')) {
-                    const heading = destinations.find(row => row.id === value.slice(5));
-                    if (heading) moveToGroup(heading);
-                    return;
-                  }
-                  if (value === 'new') return createGroup();
-                  if (value === 'selection') return showAll(docRef.current.items.filter(item => selectionRef.current.has(item.id)));
-                  const item = destinations.find(row => row.id === value);
-                  if (item) item.type === 'image' ? showAll([item]) : visitGroup(item);
-                }}>
-                <option disabled value="">Группы и задания</option>
-                <option value="new">+ Создать группу</option>
-                {!!selectionIds.length && <option value="selection">К выделению</option>}
-                {!!selectionIds.length && destinations.filter(item => item.type === 'text' && !selectionIds.includes(item.id)).map(item => (
-                  <option key={'move:' + item.id} value={'move:' + item.id}>Перенести в «{item.text.slice(2)}»</option>
-                ))}
-                {destinations.map((item, index) => (
-                  <option key={item.id} value={item.id}>
-                    {item.type === 'image' ? 'Изображение ' + (index + 1) : item.text.slice(2)}
-                  </option>
-                ))}
-              </select>
               <button type="button" title="Отдалить" aria-label="Отдалить" onClick={() => zoomBy(1 / 1.2)} className={iconBtn(false)}>
                 <Icon><path d="M6 12h12" /></Icon>
               </button>
@@ -3220,7 +3159,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
               <button type="button" title="Приблизить" aria-label="Приблизить" onClick={() => zoomBy(1.2)} className={iconBtn(false)}>
                 <Icon><path d="M12 6v12" /><path d="M6 12h12" /></Icon>
               </button>
-              <button type="button" title="Показать всё" aria-label="Показать всё" onClick={() => showAll()} className={iconBtn(false)}>
+              <button type="button" title="Показать всё" aria-label="Показать всё" onClick={showAll} className={iconBtn(false)}>
                 <Icon><path d="M9 4H4v5" /><path d="M15 4h5v5" /><path d="M9 20H4v-5" /><path d="M15 20h5v-5" /></Icon>
               </button>
             </div>
