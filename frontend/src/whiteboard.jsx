@@ -4,7 +4,7 @@ const Routes = window.Routes;
 
 const WORLD_MIN = -1000000;
 const WORLD_MAX = 1000000;
-const MIN_SCALE = 0.2;
+const MIN_SCALE = 0.01;
 const MAX_SCALE = 4;
 const IMAGE_MAX = 20000;
 const TEXT_BOX_MAX = 40000;
@@ -904,6 +904,15 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
   const eraserCursorRef = React.useRef(null);
   const remoteCursorsRef = React.useRef({});
   const actorIdRef = React.useRef('');
+  const [participants, setParticipants] = React.useState([]);
+  const [following, setFollowing] = React.useState('');
+  const followRef = React.useRef('');
+  const pointerRef = React.useRef(null);
+  const [zoomInput, setZoomInput] = React.useState(null);
+  const follow = React.useCallback((key) => {
+    followRef.current = key;
+    setFollowing(key);
+  }, []);
   const cursorClockRef = React.useRef(0);
   const cursorTimerRef = React.useRef(0);
   const cursorPendingRef = React.useRef(null);
@@ -989,6 +998,21 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     } else return;
     sendJson({ event: 'cursor', payload });
   }, [sendJson, socketOpen]);
+
+  // Keep idle users discoverable, including when the pointer is over the toolbar.
+  React.useEffect(() => {
+    if (!ready) return;
+    const timer = window.setInterval(() => {
+      if (Date.now() - cursorClockRef.current < 900 || followRef.current) return;
+      const cam = cameraRef.current;
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      sendCursor(pointerRef.current
+        ? worldFromEvent(pointerRef.current, viewOf(canvas), cam)
+        : [cam.x, cam.y], false);
+    }, 1200);
+    return () => window.clearInterval(timer);
+  }, [ready, sendCursor]);
 
   const noteCursor = React.useCallback((point) => {
     if (!point) return;
@@ -1212,10 +1236,11 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       ctx.fillRect(left, top, worldW, worldH);
       ctx.fillStyle = 'rgba(11, 18, 38, 0.16)';
       const dot = 1.6 / camera.scale;
-      const xStart = Math.floor(left / DOT) * DOT;
-      const yStart = Math.floor(top / DOT) * DOT;
-      for (let x = xStart; x <= left + worldW; x += DOT) {
-        for (let y = yStart; y <= top + worldH; y += DOT) ctx.fillRect(x, y, dot, dot);
+      const spacing = DOT * 2 ** Math.max(0, Math.ceil(Math.log2(16 / (DOT * camera.scale))));
+      const xStart = Math.floor(left / spacing) * spacing;
+      const yStart = Math.floor(top / spacing) * spacing;
+      for (let x = xStart; x <= left + worldW; x += spacing) {
+        for (let y = yStart; y <= top + worldH; y += spacing) ctx.fillRect(x, y, dot, dot);
       }
       const drawItem = (item) => {
         if (!item) return;
@@ -1807,11 +1832,17 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
         if (message.event === 'hello') {
           actorIdRef.current = String(payload.actor_public_id || '');
           remoteCursorsRef.current = {};
+          setParticipants([]);
+          follow('');
           applyRemoteHello(payload.document);
         } else if (message.event === 'cursor' && !fromMe) {
           const key = payload.author || payload.client;
           if (!key || key === actorIdRef.current) return;
-          if (payload.gone) delete remoteCursorsRef.current[key];
+          const previous = remoteCursorsRef.current[key];
+          if (payload.gone) {
+            delete remoteCursorsRef.current[key];
+            if (followRef.current === key) follow('');
+          }
           else {
             const x = Number(payload.x);
             const y = Number(payload.y);
@@ -1822,6 +1853,12 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
               name: String(payload.name || 'Участник').slice(0, 40),
               color: peerColor(key),
             };
+            if (followRef.current === key) {
+              cameraRef.current = { ...cameraRef.current, x, y };
+            }
+          }
+          if (payload.gone || previous?.name !== remoteCursorsRef.current[key]?.name) {
+            setParticipants(Object.entries(remoteCursorsRef.current));
           }
           scheduleDraw();
         } else if (message.event === 'live' && payload.item && !fromMe) {
@@ -1838,6 +1875,10 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       ws.onclose = () => {
         if (wsRef.current === ws) wsRef.current = null;
         if (cancelled || stoppedRef.current) return;
+        remoteCursorsRef.current = {};
+        setParticipants([]);
+        follow('');
+        scheduleDraw();
         setStatus('Нет связи — рисунок сохранится');
         retryTimerRef.current = window.setTimeout(connect, 1500);
       };
@@ -2058,6 +2099,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     if (!canvas || !ready) return undefined;
     const onWheel = (event) => {
       event.preventDefault();
+      follow('');
       const view = metricsRef.current || viewOf(canvas);
       const cam = cameraRef.current;
       if (event.ctrlKey || event.metaKey) {
@@ -2270,11 +2312,85 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
     scheduleDraw();
   };
 
-  const showAll = () => {
+  const visitPeer = (key, track) => {
+    const peer = remoteCursorsRef.current[key];
+    follow(track && peer ? key : '');
+    if (!peer) return;
+    cameraRef.current = { ...cameraRef.current, x: peer.x, y: peer.y };
+    scheduleDraw();
+  };
+
+  // Headings are ordinary shared text, so moving or undoing them also updates navigation.
+  const destinations = React.useMemo(() => (docRef.current.items || []).filter(item =>
+    item.type === 'image' || (item.type === 'text' && item.mode !== 'code' && item.text?.startsWith('# '))
+  ), [docVersion]);
+
+  const groupContents = (heading) => docRef.current.items.filter(item => {
+    if (item.id === heading.id) return true;
+    const box = itemBounds(item);
+    return box && box.minX >= heading.x && box.minX < heading.x + 1400 && box.minY >= heading.y;
+  });
+
+  const moveToGroup = (heading) => {
+    const selected = docRef.current.items.filter(item => selectionRef.current.has(item.id));
+    const box = contentBox(selected);
+    if (!box || selectionRef.current.has(heading.id)) return;
+    const existing = groupContents(heading).filter(item => !selectionRef.current.has(item.id));
+    const bottom = contentBox(existing).maxY;
+    const dx = heading.x + 40 - box.minX;
+    const dy = bottom + 60 - box.minY;
+    if (box.maxX + dx > WORLD_MAX || box.maxY + dy > WORLD_MAX) {
+      setNotice('Недостаточно места в группе');
+      return;
+    }
+    const moved = selected.map(item => movedItem(item, dx, dy));
+    remember(placingRef.current ? [] : selected, moved);
+    if (placingRef.current) {
+      placingRef.current = null;
+      setPlacing(false);
+      setStatus('Задание размещено');
+    }
+    moved.forEach(item => commitItem(item));
+    showAll([heading, ...existing, ...moved]);
+  };
+
+  const visitGroup = (heading) => {
+    const contents = groupContents(heading);
+    if (contents.length > 1) return showAll(contents);
+    follow('');
+    cameraRef.current = { x: heading.x + 600, y: heading.y + 400, scale: 1 };
+    const rect = viewOf(canvasRef.current).rect;
+    zoomBy(Math.min(1, rect.width / 1400, rect.height / 1100));
+  };
+
+  const createGroup = () => {
+    const name = window.prompt('Название группы заданий')?.trim();
+    if (!name) return;
+    const items = docRef.current.items || [];
+    const box = contentBox(items);
+    const x = box ? Math.max(box.maxX + 200, ...destinations.map(item => item.x + 1600)) : cameraRef.current.x - 600;
+    if (x > WORLD_MAX - 1400) return setNotice('Справа нет места для новой группы');
+    const heading = {
+      id: newId(), type: 'text', mode: 'text', text: '# ' + name.slice(0, 60),
+      color: '#7C3AED', font: FONTS[0].value, size: 32, x,
+      y: Math.min(WORLD_MAX - 900, Math.max(WORLD_MIN, cameraRef.current.y - 400)),
+      z: nextFrontLayer(items),
+    };
+    const layout = layoutText(heading, 1200);
+    heading.w = layout.contentW;
+    heading.h = layout.h;
+    remember([], [heading]);
+    commitItem(heading);
+    setSelection([]);
+    visitGroup(heading);
+  };
+
+  const showAll = (items = docRef.current.items) => {
+    follow('');
     const canvas = canvasRef.current;
     if (!canvas) return;
     const view = viewOf(canvas);
-    const next = fitCamera(docRef.current.items, view.rect.width, view.rect.height);
+    const next = fitCamera(items, view.rect.width, view.rect.height);
     cameraRef.current = next;
     setViewScale(next.scale);
     scheduleDraw();
@@ -2333,6 +2449,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
 
   const onPointerDown = (event) => {
     if (!ready) return;
+    follow('');
     const button = event.button;
     if (button === 2) {
       event.preventDefault();
@@ -2476,7 +2593,8 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       metricsRef.current || viewOf(event.currentTarget),
       cameraRef.current,
     );
-    if (hovered) noteCursor(hovered);
+    pointerRef.current = { clientX: event.clientX, clientY: event.clientY };
+    if (hovered && !followRef.current) noteCursor(hovered);
     if (zoomDragRef.current) {
       const drag = zoomDragRef.current;
       const dy = drag.y - event.clientY;
@@ -2793,7 +2911,7 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
               cursorPendingRef.current = null;
               window.clearTimeout(cursorTimerRef.current);
               cursorTimerRef.current = 0;
-              sendCursor(null, true);
+              pointerRef.current = null;
               scheduleDraw();
             }}
             onAuxClick={(event) => event.preventDefault()}
@@ -3041,14 +3159,68 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
                 />
               ))}
               <span className="mx-1 h-6 w-px bg-hover" />
+              {participants.map(([key, peer]) => (
+                <div key={key} className="inline-flex items-center gap-1 text-xs font-semibold">
+                  <button type="button" style={{ color: peer.color, maxWidth: 120 }} className="truncate h-9 px-2"
+                    title={'Перейти к участнику: ' + peer.name} onClick={() => visitPeer(key, false)}>
+                    ↗ {peer.name}
+                  </button>
+                  <button type="button" aria-pressed={following === key}
+                    title="Двигаться за курсором до первого действия на холсте"
+                    className="rounded-xl bg-violet-50 text-violet-700 px-2 h-9"
+                    onClick={() => following === key ? follow('') : visitPeer(key, true)}>
+                    {following === key ? 'Остановить' : 'Следить'}
+                  </button>
+                </div>
+              ))}
+              <select aria-label="Группы и задания" value="" style={{ maxWidth: 150 }}
+                className="rounded-xl bg-violet-50 text-violet-700 px-2 h-9 text-xs font-semibold"
+                onChange={event => {
+                  const value = event.target.value;
+                  if (value.startsWith('move:')) {
+                    const heading = destinations.find(row => row.id === value.slice(5));
+                    if (heading) moveToGroup(heading);
+                    return;
+                  }
+                  if (value === 'new') return createGroup();
+                  if (value === 'selection') return showAll(docRef.current.items.filter(item => selectionRef.current.has(item.id)));
+                  const item = destinations.find(row => row.id === value);
+                  if (item) item.type === 'image' ? showAll([item]) : visitGroup(item);
+                }}>
+                <option disabled value="">Группы и задания</option>
+                <option value="new">+ Создать группу</option>
+                {!!selectionIds.length && <option value="selection">К выделению</option>}
+                {!!selectionIds.length && destinations.filter(item => item.type === 'text' && !selectionIds.includes(item.id)).map(item => (
+                  <option key={'move:' + item.id} value={'move:' + item.id}>Перенести в «{item.text.slice(2)}»</option>
+                ))}
+                {destinations.map((item, index) => (
+                  <option key={item.id} value={item.id}>
+                    {item.type === 'image' ? 'Изображение ' + (index + 1) : item.text.slice(2)}
+                  </option>
+                ))}
+              </select>
               <button type="button" title="Отдалить" aria-label="Отдалить" onClick={() => zoomBy(1 / 1.2)} className={iconBtn(false)}>
                 <Icon><path d="M6 12h12" /></Icon>
               </button>
-              <span className="min-w-[3rem] text-center text-xs font-semibold text-muted">{Math.round(viewScale * 100)}%</span>
+              <label className="text-xs font-semibold text-muted">
+                <input aria-label="Масштаб в процентах" type="number" min="1" max="400" step="1"
+                  style={{ width: 52 }} className="text-center rounded-xl bg-sky-50 h-9"
+                  value={zoomInput ?? Math.round(viewScale * 100)}
+                  onFocus={event => event.target.select()}
+                  onChange={event => setZoomInput(event.target.value)}
+                  onBlur={() => {
+                    if (zoomInput) zoomBy(Number(zoomInput) / 100 / cameraRef.current.scale);
+                    setZoomInput(null);
+                  }}
+                  onKeyDown={event => {
+                    if (event.key === 'Enter') event.currentTarget.blur();
+                    if (event.key === 'Escape') setZoomInput(null);
+                  }} />%
+              </label>
               <button type="button" title="Приблизить" aria-label="Приблизить" onClick={() => zoomBy(1.2)} className={iconBtn(false)}>
                 <Icon><path d="M12 6v12" /><path d="M6 12h12" /></Icon>
               </button>
-              <button type="button" title="Показать всё" aria-label="Показать всё" onClick={showAll} className={iconBtn(false)}>
+              <button type="button" title="Показать всё" aria-label="Показать всё" onClick={() => showAll()} className={iconBtn(false)}>
                 <Icon><path d="M9 4H4v5" /><path d="M15 4h5v5" /><path d="M9 20H4v-5" /><path d="M15 20h5v-5" /></Icon>
               </button>
             </div>
