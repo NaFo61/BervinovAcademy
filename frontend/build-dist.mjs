@@ -2,6 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { runInNewContext } from "node:vm";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = __dirname;
@@ -66,6 +68,41 @@ copy("public", "public");
 copy("icons", "icons");
 copy("img", "img");
 copy("sw.js", "sw.js");
+
+// Keep the development page runnable from source. Production runs the same
+// classic scripts in document order, with JSX compiled before deployment.
+const babelPath = path.join(root, "vendor/babel/7.29.0/babel.min.js");
+const sandbox = {};
+runInNewContext(fs.readFileSync(babelPath, "utf8"), sandbox, {
+  filename: babelPath,
+});
+const indexPath = path.join(dist, "index.html");
+const index = fs.readFileSync(indexPath, "utf8");
+const scripts = index.replace(
+  /<script type="text\/babel" src="(src\/[\w-]+\.jsx)(?:\?[^"]*)?"><\/script>/g,
+  (_, source) => {
+    const code = fs.readFileSync(path.join(root, source), "utf8");
+    const compiled = sandbox.Babel.transform(code, {
+      filename: source,
+      sourceType: "script",
+      presets: ["env", "react"],
+      compact: true,
+    }).code;
+    const hash = createHash("sha256").update(compiled).digest("hex").slice(0, 12);
+    const target = source.replace(/\.jsx$/, `.compiled.js?v=${hash}`);
+    fs.writeFileSync(path.join(dist, target.split("?")[0]), compiled);
+    fs.rmSync(path.join(dist, source));
+    return `<script defer src="${target}"></script>`;
+  },
+);
+if (scripts.includes('type="text/babel"')) {
+  throw new Error("Uncompiled JSX script in production index");
+}
+fs.writeFileSync(
+  indexPath,
+  scripts.replace('<script src="vendor/babel/7.29.0/babel.min.js"></script>\n', ""),
+);
+fs.rmSync(path.join(dist, "vendor/babel"), { recursive: true, force: true });
 
 if (enableWhiteboard) {
   const whiteboardDir = path.join(root, "whiteboard");
