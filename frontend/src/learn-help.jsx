@@ -1,4 +1,4 @@
-// Learn help drawer — mentor chat + lesson-context AI assistant
+// Learn help drawer — mentor chat and AI assistant
 
 const I = window.I;
 
@@ -8,83 +8,133 @@ function mentorDisplayName(mentor) {
   return name || mentor.email || 'Ментор';
 }
 
-function lessonStatementFromData(lessonType, lessonData) {
-  if (!lessonData) return '';
-  const chunks = [];
-  if (lessonData.description) {
-    const clean = window.studentFacingText
-      ? window.studentFacingText(lessonData.description)
-      : String(lessonData.description);
-    if (clean) chunks.push(clean);
+const ASSISTANT_ATTEMPT_STATUS = {
+  correct: 'правильный ответ',
+  incorrect: 'неправильный ответ',
+  completed: 'код прошёл проверку',
+  error: 'проверка кода не пройдена',
+  timeout: 'превышено время выполнения',
+  memory_limit: 'превышен лимит памяти',
+  running: 'код проверяется',
+  pending: 'код ожидает проверки',
+};
+
+function LearnAssistantProgress({ progress, onNavigate }) {
+  if (!progress) return null;
+  const { completed_steps, total_steps, next_lesson, last_attempt } = progress;
+  const status = ASSISTANT_ATTEMPT_STATUS[last_attempt?.status];
+  const query = { course: progress.course_public_id };
+  if (next_lesson) {
+    const key = `${next_lesson.kind}-${next_lesson.public_id}`;
+    if (next_lesson.exam_public_id) {
+      query.exam = next_lesson.exam_public_id;
+      query.step = key;
+    } else {
+      query.lesson = key;
+      if (next_lesson.module_public_id) query.module = next_lesson.module_public_id;
+    }
   }
-  if (lessonData.content) chunks.push(String(lessonData.content));
-  if (lessonData.question_text) chunks.push(String(lessonData.question_text));
-  if (lessonData.instructions) chunks.push(String(lessonData.instructions));
-  return chunks.join('\n\n').trim().slice(0, 2500);
+
+  return (
+    <div className="shrink-0 space-y-1 border-b border-line bg-surface px-4 py-3 text-xs" aria-live="polite">
+      <p className="font-semibold text-fg">
+        {total_steps ? `Пройдено ${completed_steps} из ${total_steps} шагов` : 'В курсе пока нет учебных шагов'}
+      </p>
+      {status && <p className="text-secondary">Последняя попытка: {status}</p>}
+      {next_lesson ? (
+        <a
+          href={`${window.appAssetUrl('/learn')}?${new URLSearchParams(query)}`}
+          className="inline-block max-w-full break-words font-semibold text-link underline"
+          onClick={(event) => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !onNavigate) return;
+            event.preventDefault();
+            onNavigate(query);
+          }}
+        >
+          Следующий урок: {next_lesson.title}
+        </a>
+      ) : total_steps > 0 && (
+        <p className="text-secondary">
+          {completed_steps === total_steps ? 'Все шаги курса пройдены' : 'Сейчас нет доступного незавершённого урока'}
+        </p>
+      )}
+    </div>
+  );
 }
 
-function LearnAssistantPane({ context }) {
+function LearnAssistantPane({ context, contextTitle, owner, onNavigate }) {
   const [messages, setMessages] = React.useState([]);
   const [draft, setDraft] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
-  const [mode, setMode] = React.useState('');
+  const [progress, setProgress] = React.useState(null);
   const listRef = React.useRef(null);
+  const requestRef = React.useRef(null);
+
+  React.useEffect(() => () => requestRef.current?.abort(), []);
 
   React.useEffect(() => {
     const node = listRef.current;
     if (node) node.scrollTop = node.scrollHeight;
   }, [messages, busy]);
 
-  const send = async () => {
-    const text = draft.trim();
-    if (!text || busy) return;
-    setDraft('');
+  const send = async (question = draft) => {
+    const text = question.trim();
+    const sameOwner = () => window.currentUserPublicId(window.getAccessToken()) === owner;
+    if (!text || requestRef.current || !sameOwner()) return;
+    const request = new AbortController();
+    requestRef.current = request;
+    if (question === draft) setDraft('');
     setError('');
-    const history = messages.map((m) => ({ role: m.role, content: m.content }));
+    const history = messages.slice(-12).map((m) => ({ role: m.role, content: m.content }));
     setMessages((old) => [...old, { role: 'user', content: text }]);
     setBusy(true);
     try {
-      const liveContext = {
-        ...(context || {}),
-        user_code:
-          (typeof window !== 'undefined' && window.__learnAssistantCode) ||
-          context?.user_code ||
-          '',
-      };
-      const data = await window.fetchApiJson('/api/mentoring/assistant/chat/', {
+      const code = context.lesson_kind === 'coding'
+        ? window.loadTaskCodeDraft?.(context.lesson_public_id)
+        : null;
+      const postQuestion = () => window.fetchApiJson('/api/mentoring/assistant/chat/', {
         method: 'POST',
         auth: true,
-        body: { message: text, history, context: liveContext },
+        _retry: false,
+        signal: request.signal,
+        body: { message: text, history, context: { ...context, user_code: code || '' } },
       });
-      setMode(data.mode || '');
+      let data;
+      try {
+        data = await postQuestion();
+      } catch (e) {
+        if (e.status !== 401 || request.signal.aborted || !sameOwner()) throw e;
+        if (!await window.refreshAccessToken()) throw e;
+        if (request.signal.aborted || !sameOwner()) return;
+        data = await postQuestion();
+      }
+      if (request.signal.aborted || !sameOwner()) return;
+      setProgress(data.progress || null);
       setMessages((old) => [...old, { role: 'assistant', content: data.reply || 'Пустой ответ' }]);
     } catch (e) {
-      setError(e.message || 'Не удалось получить ответ');
+      if (!request.signal.aborted && sameOwner()) setError(e.message || 'Не удалось получить ответ');
     } finally {
-      setBusy(false);
+      if (!request.signal.aborted) {
+        requestRef.current = null;
+        setBusy(false);
+      }
     }
   };
+  const questions = ['Что я уже сделал?', 'Что дальше?'];
+  if (context.lesson_public_id) {
+    questions.push(context.lesson_kind === 'coding' ? 'Почему тест падает?' : 'Объясни этот урок');
+  }
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="shrink-0 border-b border-line bg-info px-4 py-3 text-xs text-secondary">
-        <div className="font-semibold text-secondary">Контекст задания</div>
-        <div className="mt-1 line-clamp-3">
-          {context?.lesson_title
-            ? `${context.lesson_kind || 'урок'}: ${context.lesson_title}`
-            : 'Откройте урок — помощник увидит условие.'}
+      {contextTitle && (
+        <div className="shrink-0 border-b border-line bg-info px-4 py-2 text-xs font-semibold text-secondary">
+          <div className="line-clamp-2">{contextTitle}</div>
         </div>
-        {mode === 'mock' || mode === 'mock_fallback' ? (
-          <div className="mt-2 text-[11px] text-warning-ink">Демо-режим (без ключа LLM)</div>
-        ) : null}
-      </div>
+      )}
+      <LearnAssistantProgress progress={progress} onNavigate={onNavigate} />
       <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 scrollbar-thin">
-        {!messages.length && (
-          <div className="rounded-xl bg-hover px-3 py-3 text-sm text-muted">
-            Спросите про текущую задачу: «с чего начать?», «почему тест падает?»
-          </div>
-        )}
         {messages.map((m, idx) => (
           <div
             key={`${m.role}-${idx}`}
@@ -97,7 +147,7 @@ function LearnAssistantPane({ context }) {
             {m.content}
           </div>
         ))}
-        {busy && <div className="text-xs text-muted">Думаю…</div>}
+        {busy && <div className="text-xs text-muted" role="status">Думаю…</div>}
       </div>
       {error && (
         <div className="mx-4 mb-2 rounded-xl bg-danger px-3 py-2 text-xs text-danger-ink ring-1 ring-line">
@@ -105,12 +155,27 @@ function LearnAssistantPane({ context }) {
         </div>
       )}
       <div className="shrink-0 border-t border-line p-3">
+        <div className="mb-2 flex flex-wrap gap-1.5">
+          {questions.map((question) => (
+            <button
+              key={question}
+              type="button"
+              onClick={() => send(question)}
+              disabled={busy}
+              className="min-h-9 rounded-lg border border-control bg-surface px-2.5 text-xs text-secondary disabled:opacity-40"
+            >
+              {question}
+            </button>
+          ))}
+        </div>
         <div className="flex gap-2">
           <textarea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             rows={2}
-            placeholder="Вопрос по заданию…"
+            maxLength={4000}
+            aria-label="Вопрос помощнику"
+            placeholder="Вопрос по уроку или прогрессу…"
             className="min-h-[44px] flex-1 resize-none rounded-xl border border-control bg-field px-3 py-2 text-sm outline-none focus:border-focus"
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
@@ -122,7 +187,7 @@ function LearnAssistantPane({ context }) {
           <button
             type="button"
             disabled={busy || !draft.trim()}
-            onClick={send}
+            onClick={() => send()}
             className="h-11 shrink-0 rounded-xl btn-grad px-4 text-sm font-semibold text-white disabled:opacity-40"
           >
             Спросить
@@ -133,24 +198,32 @@ function LearnAssistantPane({ context }) {
   );
 }
 
-function LearnHelpDrawer({ open, onClose, navigate, courseTitle, moduleTitle, lessonType, lessonData }) {
+function LearnHelpDrawer({ open, onClose, navigate, courseId, courseTitle, lessonType, lessonData }) {
   const [tab, setTab] = React.useState('mentor');
   const [mentorInfo, setMentorInfo] = React.useState(null);
   const [thread, setThread] = React.useState(null);
   const [loadError, setLoadError] = React.useState('');
   const [loading, setLoading] = React.useState(false);
   const ChatThreadView = window.ChatThreadView;
-  const token = typeof localStorage !== 'undefined' ? window.getAccessToken() : null;
+  const [token, setToken] = React.useState(() => window.getAccessToken());
+  const owner = token ? window.currentUserPublicId(token) : '';
 
-  const context = React.useMemo(() => ({
-    course_title: courseTitle || '',
-    module_title: moduleTitle || '',
-    lesson_kind: lessonType || '',
-    lesson_title: lessonData?.title || '',
-    lesson_statement: lessonStatementFromData(lessonType, lessonData),
-    lesson_public_id: lessonData?.public_id || '',
-    user_code: typeof window !== 'undefined' ? (window.__learnAssistantCode || '') : '',
-  }), [courseTitle, moduleTitle, lessonType, lessonData, open]);
+  React.useEffect(() => {
+    const sync = () => setToken(window.getAccessToken());
+    window.addEventListener('auth-changed', sync);
+    window.addEventListener('storage', sync);
+    sync();
+    return () => {
+      window.removeEventListener('auth-changed', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+
+  const context = {
+    course_public_id: courseId,
+    lesson_kind: lessonData ? lessonType : undefined,
+    lesson_public_id: lessonData?.public_id,
+  };
 
   React.useEffect(() => {
     if (!open || !token) return undefined;
@@ -204,7 +277,7 @@ function LearnHelpDrawer({ open, onClose, navigate, courseTitle, moduleTitle, le
                 ? (mentorInfo?.mentor
                   ? mentorDisplayName(mentorInfo.mentor)
                   : 'Ментор ещё не назначен')
-                : 'ИИ по текущему заданию'}
+                : 'Прогресс и помощь по заданиям'}
             </div>
           </div>
           <button
@@ -280,7 +353,16 @@ function LearnHelpDrawer({ open, onClose, navigate, courseTitle, moduleTitle, le
               <div className="p-4 text-sm text-muted">Диалог недоступен</div>
             )
           ) : (
-            <LearnAssistantPane context={context} />
+            <LearnAssistantPane
+              key={`${owner}:${courseId}:${context.lesson_public_id || ''}`}
+              owner={owner}
+              context={context}
+              contextTitle={lessonData?.title || courseTitle}
+              onNavigate={(query) => {
+                onClose?.();
+                navigate?.(window.Routes.LEARN, query);
+              }}
+            />
           )}
         </div>
       </aside>

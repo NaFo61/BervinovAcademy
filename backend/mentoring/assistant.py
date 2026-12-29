@@ -7,8 +7,20 @@ import re
 import urllib.error
 import urllib.request
 
+from common.lesson_access import course_for_lesson, lesson_access_q
 from django.conf import settings
+from django.db.models import Q
+from django.utils import timezone
+from exams.models import ExamAttempt
 
+from content.editor_registry import LESSON_KINDS, lesson_model
+from content.lesson_querysets import public_lesson_parent_q
+from mentoring.assistant_progress import (
+    build_assistant_progress,
+    find_assistant_course,
+    progress_prompt,
+    public_uuid,
+)
 from mentoring.models import (
     DEFAULT_ASSISTANT_BASE_PROMPT,
     AssistantSettings,
@@ -46,7 +58,7 @@ def _format_public_tests(challenge) -> str:
     lines = []
     for tc in challenge.test_cases.filter(is_hidden=False).order_by(
         "order_index"
-    ):
+    )[:10]:
         lines.append(
             f"#{tc.order_index}\n"
             f"Ввод:\n{tc.input_data}\n"
@@ -60,46 +72,62 @@ def _strip_html(text: str) -> str:
 
 
 def _normalize_kind(raw: str) -> str:
-    return _KIND_ALIASES.get((raw or "").strip().lower(), "")
+    return _KIND_ALIASES.get(_context_text(raw).lower(), "")
 
 
-def _load_lesson(context: dict):
+def _context_text(value) -> str:
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _load_lesson(context: dict, user=None):
     """Return ``(kind, instance)`` or ``(None, None)``."""
-    pid = (context.get("lesson_public_id") or "").strip()
+    pid = public_uuid(context.get("lesson_public_id"))
     if not pid:
         return None, None
-    kind = _normalize_kind(context.get("lesson_kind") or "")
-    from content.editor_registry import LESSON_KINDS, lesson_model
-
-    kinds = [kind] if kind in LESSON_KINDS else list(LESSON_KINDS)
+    kind = _normalize_kind(context.get("lesson_kind"))
+    kinds = (kind,) if kind else LESSON_KINDS
+    access = Q()
+    if user is not None:
+        own_exams = ExamAttempt.objects.filter(
+            Q(
+                status__in=(
+                    ExamAttempt.Status.SUBMITTED,
+                    ExamAttempt.Status.EXPIRED,
+                )
+            )
+            | Q(
+                status=ExamAttempt.Status.IN_PROGRESS,
+                expires_at__gt=timezone.now(),
+            ),
+            user=user,
+        ).values("exam_id")
+        access = (
+            public_lesson_parent_q()
+            & lesson_access_q(user)
+            & (Q(exam_id__isnull=True) | Q(exam_id__in=own_exams))
+            & Q(is_active=True)
+        )
     for k in kinds:
         model = lesson_model(k)
-        qs = model.objects.select_related(
+        qs = model.objects.filter(access).select_related(
             "course",
             "module",
             "module__course",
             "exam",
             "exam__course",
         )
-        if k == "coding":
-            qs = qs.prefetch_related("test_cases")
-        try:
-            return k, qs.get(public_id=pid)
-        except (model.DoesNotExist, ValueError, TypeError):
-            continue
+        lesson = qs.filter(public_id=pid).first()
+        if lesson is not None:
+            return k, lesson
     return None, None
 
 
 def _condition_from_lesson(kind: str, lesson) -> tuple[str, str]:
     """Return ``(condition, instructions)`` for placeholders."""
     if kind == "coding":
-        parts = []
-        if (lesson.description or "").strip():
-            parts.append(lesson.description.strip())
+        description = (lesson.description or "").strip()
         instructions = (lesson.instructions or "").strip()
-        if instructions:
-            parts.append(instructions)
-        return "\n\n".join(parts), instructions
+        return description, instructions
     if kind == "theory":
         text = _strip_html(lesson.content or "").strip()
         text = re.sub(r"\s+", " ", text)
@@ -115,16 +143,6 @@ def _condition_from_lesson(kind: str, lesson) -> tuple[str, str]:
     return question, ""
 
 
-def _course_for_lesson(lesson):
-    if getattr(lesson, "module_id", None) and lesson.module_id:
-        return lesson.module.course
-    if getattr(lesson, "course_id", None) and lesson.course_id:
-        return lesson.course
-    if getattr(lesson, "exam_id", None) and lesson.exam_id:
-        return lesson.exam.course
-    return None
-
-
 def _base_prompt_text() -> str:
     try:
         solo = AssistantSettings.objects.filter(pk=1).first()
@@ -135,54 +153,52 @@ def _base_prompt_text() -> str:
     return DEFAULT_ASSISTANT_BASE_PROMPT
 
 
-def build_prompt_values(context: dict | None) -> dict[str, str]:
-    ctx = dict(context or {})
-    kind, lesson = _load_lesson(ctx)
+def build_prompt_values(
+    context: dict | None, *, lesson_info=None, course=None
+) -> dict[str, str]:
+    ctx = context or {}
+    kind, lesson = lesson_info or _load_lesson(ctx)
 
-    title = (ctx.get("lesson_title") or "").strip()
-    course = (ctx.get("course_title") or "").strip()
-    module = (ctx.get("module_title") or "").strip()
-    condition = (ctx.get("lesson_statement") or "").strip()
-    instructions = (ctx.get("lesson_instructions") or "").strip()
-    tests = (ctx.get("tests_blurb") or "").strip()
-    code = (ctx.get("user_code") or "").strip()
-    kind_label = kind or _normalize_kind(ctx.get("lesson_kind") or "") or ""
+    title = _context_text(ctx.get("lesson_title"))
+    course_title = _context_text(ctx.get("course_title"))
+    module = _context_text(ctx.get("module_title"))
+    condition = _context_text(ctx.get("lesson_statement"))
+    instructions = _context_text(ctx.get("lesson_instructions"))
+    tests = _context_text(ctx.get("tests_blurb"))
+    code = _context_text(ctx.get("user_code"))
+    kind_label = kind or _normalize_kind(ctx.get("lesson_kind"))
 
-    if lesson:
-        if not title:
-            title = lesson.title or ""
-        course_obj = _course_for_lesson(lesson)
-        if not course and course_obj is not None:
-            course = course_obj.title or ""
-        if not module and getattr(lesson, "module_id", None):
-            module = lesson.module.title or ""
-        db_condition, db_instructions = _condition_from_lesson(kind, lesson)
-        if db_condition:
-            condition = db_condition
-        if db_instructions:
-            instructions = db_instructions
-        if kind == "coding":
-            tests = _format_public_tests(lesson)
+    if lesson is not None:
+        title = lesson.title
+        course = course_for_lesson(lesson)
+        module = lesson.module.title if lesson.module_id else ""
+        condition, instructions = _condition_from_lesson(kind, lesson)
+        tests = _format_public_tests(lesson) if kind == "coding" else ""
+    if course is not None:
+        course_title = course.title
 
     return {
         "condition": condition[:8000],
         "instructions": instructions[:8000],
         "tests": tests[:4000],
         "title": title[:500],
-        "course": course[:500],
+        "course": course_title[:500],
         "module": module[:500],
         "kind": kind_label[:64],
         "code": code[:8000],
     }
 
 
-def resolve_prompt_template(context: dict | None) -> str:
+def resolve_prompt_template(
+    context: dict | None, *, lesson_info=None, course=None
+) -> str:
     """Сборка: общий + курс + модуль + урок (пустые пропускаются)."""
     parts = [_base_prompt_text()]
-    kind, lesson = _load_lesson(context or {})
-    course_obj = _course_for_lesson(lesson) if lesson else None
-    if course_obj is not None:
-        course_prompt = (course_obj.assistant_prompt or "").strip()
+    _, lesson = lesson_info or _load_lesson(context or {})
+    if lesson is not None:
+        course = course_for_lesson(lesson)
+    if course is not None:
+        course_prompt = (course.assistant_prompt or "").strip()
         if course_prompt:
             parts.append(course_prompt)
     if lesson and getattr(lesson, "module_id", None):
@@ -196,41 +212,17 @@ def resolve_prompt_template(context: dict | None) -> str:
     return _PROMPT_SECTION_SEP.join(parts)
 
 
-def build_system_prompt(context: dict | None) -> str:
-    template = resolve_prompt_template(context)
-    values = build_prompt_values(context)
-    return render_prompt_template(template, values)
-
-
-def _context_blurb(context: dict | None) -> str:
-    """Короткое описание для mock-режима."""
-    values = build_prompt_values(context)
-    parts = []
-    if values["course"]:
-        parts.append(f"Курс: {values['course']}")
-    if values["module"]:
-        parts.append(f"Модуль: {values['module']}")
-    if values["title"]:
-        kind = values["kind"] or (context or {}).get("lesson_kind") or "урок"
-        parts.append(f"{kind}: {values['title']}")
-    if values["condition"]:
-        parts.append(f"Условие:\n{values['condition'][:1200]}")
-    if values["tests"]:
-        parts.append(f"Тесты:\n{values['tests'][:800]}")
-    return "\n".join(parts) if parts else "Контекст урока не передан."
-
-
-def _mock_reply(*, message: str, context: dict | None) -> dict:
-    blurb = _context_blurb(context)
-    reply = (
-        "Я ИИ-помощник (демо-режим без ключа LLM).\n\n"
-        f"Вопрос: {message.strip() or '—'}\n\n"
-        f"Контекст задания:\n{blurb}\n\n"
-        "Подсказка: сформулируйте, что уже пробовали и где застряли. "
-        "Когда в .env появятся OPENAI_API_KEY (например ProxyAPI) и "
-        "ASSISTANT_LLM_ENABLED=true, ответы станут от настоящей модели."
+def build_system_prompt(
+    context: dict | None, *, lesson_info=None, course=None
+) -> str:
+    lesson_info = lesson_info or _load_lesson(context or {})
+    template = resolve_prompt_template(
+        context, lesson_info=lesson_info, course=course
     )
-    return {"reply": reply, "mode": "mock", "model": None}
+    values = build_prompt_values(
+        context, lesson_info=lesson_info, course=course
+    )
+    return render_prompt_template(template, values)
 
 
 def _llm_enabled() -> bool:
@@ -240,16 +232,17 @@ def _llm_enabled() -> bool:
 
 
 def _call_openai_compatible(
-    *, message: str, history: list[dict], context: dict | None
+    *, message: str, history: list[dict], system: str
 ) -> dict:
     model = getattr(settings, "OPENAI_MODEL", "gpt-4o-mini")
     base = (getattr(settings, "OPENAI_BASE_URL", "") or "").rstrip("/")
     key = settings.OPENAI_API_KEY
-    system = build_system_prompt(context)
     messages = [{"role": "system", "content": system}]
     for item in history[-12:]:
+        if not isinstance(item, dict):
+            continue
         role = item.get("role")
-        content = (item.get("content") or "").strip()
+        content = _context_text(item.get("content"))
         if role in ("user", "assistant") and content:
             messages.append({"role": role, "content": content[:4000]})
     messages.append(
@@ -293,6 +286,7 @@ def generate_assistant_reply(
     message: str,
     history: list[dict] | None = None,
     context: dict | None = None,
+    user=None,
 ) -> dict:
     text = (message or "").strip()
     if not text:
@@ -301,19 +295,51 @@ def generate_assistant_reply(
             "mode": "mock",
             "model": None,
         }
+    context = context or {}
+    lesson_info = _load_lesson(context, user)
+    kind, lesson = lesson_info
+    course = course_for_lesson(lesson) if lesson else None
+    progress = None
+    if user is not None:
+        if lesson is None and context.get("lesson_public_id"):
+            context = {}
+        elif lesson is None:
+            course = find_assistant_course(
+                user, context.get("course_public_id")
+            )
+        if course is not None:
+            progress = build_assistant_progress(user, course, kind, lesson)
+
+    mode = "mock"
     if _llm_enabled():
+        system = build_system_prompt(
+            context, lesson_info=lesson_info, course=course
+        )
+        if user is not None:
+            system += _PROMPT_SECTION_SEP + progress_prompt(progress)
         try:
-            return _call_openai_compatible(
+            result = _call_openai_compatible(
                 message=text,
                 history=list(history or []),
-                context=context,
+                system=system,
             )
         except Exception:  # noqa: BLE001 — fallback to mock
-            mock = _mock_reply(message=text, context=context)
-            mock["reply"] = (
-                "Не удалось связаться с LLM, поэтому демо-ответ:\n\n"
-                + mock["reply"]
-            )
-            mock["mode"] = "mock_fallback"
-            return mock
-    return _mock_reply(message=text, context=context)
+            mode = "mock_fallback"
+        else:
+            if progress is not None:
+                return {**result, "progress": progress}
+            return result
+    reply = "ИИ сейчас недоступен. Попробуйте задать вопрос позже."
+    title = (
+        lesson.title if lesson else _context_text(context.get("lesson_title"))
+    )
+    if title:
+        reply += f"\n\nУрок: {title[:500]}\nВопрос: {text[:4000]}"
+    result = {
+        "reply": reply,
+        "mode": mode,
+        "model": None,
+    }
+    if progress is not None:
+        result["progress"] = progress
+    return result

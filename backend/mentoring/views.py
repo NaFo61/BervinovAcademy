@@ -270,8 +270,9 @@ class AssistantChatView(APIView):
             message=str(message),
             history=history,
             context=context,
+            user=request.user,
         )
-        return Response(result)
+        return Response(result, headers={"Cache-Control": "private, no-store"})
 
 
 class AssistantSettingsView(APIView):

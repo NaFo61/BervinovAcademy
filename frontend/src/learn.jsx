@@ -600,7 +600,7 @@ function LearnPage({ navigate, hashParams }) {
     if (courseState !== 'ok' || examParam) return;
     if (!lessonType || !lessonId) return;
     const cur = allLessons[currentIdx] || null;
-    if (!cur) return;
+    if (!cur || cur.id !== lessonId || cur.type !== lessonType) return;
     if (moduleParam !== cur.modId) {
       navigate(Routes.LEARN, { course: courseId, module: cur.modId, lesson: lessonKey(cur.type, cur.id) });
     }
@@ -1243,10 +1243,10 @@ function LearnPage({ navigate, hashParams }) {
           open={helpOpen}
           onClose={() => setHelpOpen(false)}
           navigate={navigate}
+          courseId={courseId}
           courseTitle={courseData.title}
-          moduleTitle={currentModule?.title || ''}
           lessonType={lessonType}
-          lessonData={lessonData}
+          lessonData={!inExamMode && lessonData?.public_id === lessonId ? lessonData : null}
         />
       )}
     </div>
@@ -2126,15 +2126,6 @@ function CodingLesson({ lesson, isDone, onComplete, onLogin, onRefreshLesson, na
   React.useEffect(() => {
     loadHistory();
   }, [loadHistory]);
-
-  React.useEffect(() => {
-    window.__learnAssistantCode = code || '';
-    return () => {
-      if (window.__learnAssistantCode === code) {
-        window.__learnAssistantCode = '';
-      }
-    };
-  }, [code]);
 
   const tests = (lesson.test_cases || []).slice().sort(
     (a, b) => (a.order_index || 0) - (b.order_index || 0),
