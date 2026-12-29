@@ -1819,10 +1819,17 @@ function WhiteboardPage({ navigate, hashParams, embedded = false, ownerPublicId 
       ? `/api/communication/whiteboard/users/${encodeURIComponent(ownerFromQuery)}/token/`
       : '/api/communication/whiteboard/studio/token/';
 
-    const connect = () => {
+    const connect = async () => {
       if (cancelled || stoppedRef.current || !ownerIdRef.current) return;
-      const access = window.getAccessToken();
-      if (!access) return;
+      const access = await window.getWebSocketAccessToken();
+      if (cancelled || stoppedRef.current) return;
+      if (!access) {
+        setStatus('Нет связи — рисунок сохранится');
+        if (window.getRefreshToken()) {
+          retryTimerRef.current = window.setTimeout(connect, 10000);
+        }
+        return;
+      }
       const url = `${window.getWsBase()}/ws/whiteboard/${encodeURIComponent(ownerIdRef.current)}/?token=${encodeURIComponent(access)}`;
       const ws = new WebSocket(url);
       textInFlight.current.clear();

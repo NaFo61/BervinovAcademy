@@ -298,15 +298,20 @@ function getWsBase() {
 }
 
 function openChatThreadWs(threadPublicId, onEvent) {
-  const token = getAccessToken();
-  if (!token || !threadPublicId) return () => {};
-  const url = `${getWsBase()}/ws/chat/threads/${encodeURIComponent(threadPublicId)}/?token=${encodeURIComponent(token)}`;
+  if (!getAccessToken() || !threadPublicId) return () => {};
   let ws;
   let stopped = false;
   let retryTimer = null;
 
-  const connect = () => {
+  const connect = async () => {
     if (stopped) return;
+    const token = await getWebSocketAccessToken();
+    if (stopped) return;
+    if (!token) {
+      if (getRefreshToken()) retryTimer = setTimeout(connect, 10000);
+      return;
+    }
+    const url = `${getWsBase()}/ws/chat/threads/${encodeURIComponent(threadPublicId)}/?token=${encodeURIComponent(token)}`;
     ws = new WebSocket(url);
     ws.onopen = () => {
       try { ws.send(JSON.stringify({ event: 'ping' })); } catch (_) { /* ignore */ }
@@ -347,11 +352,12 @@ function openNotificationsWs(onEvent) {
   let retryTimer = null;
   let heartbeat = null;
 
-  const connect = () => {
+  const connect = async () => {
     if (stopped) return;
-    const token = getAccessToken();
+    const token = await getWebSocketAccessToken();
+    if (stopped) return;
     if (!token) {
-      retryTimer = setTimeout(connect, 4000);
+      if (getRefreshToken()) retryTimer = setTimeout(connect, 10000);
       return;
     }
     const url = `${getWsBase()}/ws/notifications/?token=${encodeURIComponent(token)}`;
@@ -656,6 +662,23 @@ async function refreshAccessTokenDetailed() {
 
 async function refreshAccessToken() {
   return (await refreshAccessTokenDetailed()) === 'ok';
+}
+
+async function getWebSocketAccessToken() {
+  const access = getAccessToken();
+  const ttl = accessTokenTtlMs(access);
+  if (ttl > 5000) return access;
+  const refresh = getRefreshToken();
+  if (!refresh) return ttl > 0 ? access : null;
+
+  const outcome = await refreshAccessTokenDetailed();
+  const latest = getAccessToken();
+  if (accessTokenTtlMs(latest) > 0) return latest;
+  if (outcome === 'invalid' && getRefreshToken() === refresh) {
+    clearAuthTokens();
+    notifyAuthChanged();
+  }
+  return null;
 }
 
 let authKeepAliveId = null;
@@ -4054,6 +4077,7 @@ Object.assign(window, {
   getApiBase,
   getWsBase,
   getAccessToken,
+  getWebSocketAccessToken,
   getRefreshToken,
   hasAuthSession,
   isRememberAuth,
